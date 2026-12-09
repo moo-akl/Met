@@ -9,12 +9,13 @@ import {
 } from "@workspace/api-client-react";
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -24,6 +25,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DateTimePicker } from "@/components/DateTimePicker";
+import { ActivityDatePresets } from "@/components/ActivityDatePresets";
 import { EventWelcomeNoteEditor } from "@/components/EventWelcomeNoteEditor";
 import { EventPhotoUploadStatus } from "@/components/EventPhotoUploadStatus";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
@@ -287,6 +289,15 @@ function EventFormFields({
   const [isPickingPhotos, setIsPickingPhotos] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{
+    title?: string;
+    startsAt?: string;
+    endsAt?: string;
+    capacity?: string;
+  }>({});
+  const formScrollRef = useRef<ScrollView>(null);
+  const scheduleY = useRef(0);
+  const guestSettingsY = useRef(0);
   const [showOptionalDetails, setShowOptionalDetails] = useState(
     () =>
       Boolean(
@@ -314,6 +325,16 @@ function EventFormFields({
     setTitle(draft.title);
     setDescription(draft.description);
     setFormError("");
+    setFieldErrors((current) => ({ ...current, title: undefined }));
+  };
+
+  const scrollToField = (y: number) => {
+    const scrollTo = formScrollRef.current?.scrollTo;
+    if (typeof scrollTo !== "function") return;
+    scrollTo.call(formScrollRef.current, {
+      y: Math.max(0, y - 16),
+      animated: true,
+    });
   };
 
   const pickImages = async () => {
@@ -354,6 +375,7 @@ function EventFormFields({
 
   const submit = async () => {
     setFormError("");
+    setFieldErrors({});
     if (photoUploads.hasPendingUploads) {
       setFormError("Wait for photo uploads to finish before saving.");
       return;
@@ -364,15 +386,18 @@ function EventFormFields({
     }
     const cleanTitle = title.trim();
     if (!cleanTitle) {
-      setFormError("Add an event name.");
+      setFieldErrors({ title: "Add an event name." });
+      scrollToField(0);
       return;
     }
     if (mode === "create" && startsAt.getTime() <= Date.now()) {
-      setFormError("Choose a start time in the future.");
+      setFieldErrors({ startsAt: "Choose a start time in the future." });
+      scrollToField(scheduleY.current);
       return;
     }
     if (hasEndTime && endsAt.getTime() <= startsAt.getTime()) {
-      setFormError("The end time must be after the start time.");
+      setFieldErrors({ endsAt: "The end time must be after the start time." });
+      scrollToField(scheduleY.current);
       return;
     }
     const capacityLimit = capacity.trim() ? Number(capacity) : null;
@@ -380,7 +405,8 @@ function EventFormFields({
       capacityLimit !== null &&
       (!Number.isSafeInteger(capacityLimit) || capacityLimit < 1)
     ) {
-      setFormError("Capacity must be a positive whole number.");
+      setFieldErrors({ capacity: "Capacity must be a positive whole number." });
+      scrollToField(guestSettingsY.current);
       return;
     }
     const data = {
@@ -423,8 +449,10 @@ function EventFormFields({
 
   const updateStart = (date: Date) => {
     setStartsAt(date);
+    setFieldErrors((current) => ({ ...current, startsAt: undefined }));
     if (hasEndTime && endsAt <= date) {
       setEndsAt(new Date(date.getTime() + 2 * 60 * 60 * 1000));
+      setFieldErrors((current) => ({ ...current, endsAt: undefined }));
     }
   };
 
@@ -444,6 +472,7 @@ function EventFormFields({
         onBack={onBack}
       />
       <KeyboardAwareScrollViewCompat
+        ref={formScrollRef}
         contentContainerStyle={[
           styles.formContent,
           { paddingBottom: 24 },
@@ -475,9 +504,14 @@ function EventFormFields({
             description={description}
             locationLabel={t("tabs.events.localDraftVenuePlace")}
             onApplyDraft={applyLocalDraft}
-            onTitleChange={setTitle}
+            onTitleChange={(value) => {
+              setTitle(value);
+              setFieldErrors((current) => ({ ...current, title: undefined }));
+            }}
             showDraftHelper={mode === "create"}
             title={title}
+            titleError={fieldErrors.title}
+            titleErrorTestID="venue-event-title-error"
             titleLabel={t("tabs.events.eventName")}
             titleTestID="venue-event-title"
           />
@@ -565,19 +599,39 @@ function EventFormFields({
           </FormSection>
         ) : null}
 
-        <FormSection title="Schedule" colors={colors}>
-          <DateTimePicker
-            label="Starts"
-            mode="datetime"
-            value={startsAt}
-            onChange={updateStart}
-            primaryColor={colors.primary}
-            labelColor={colors.mutedForeground}
-            rowBg={colors.card}
-            valueColor={colors.text}
-            chevronColor={colors.mutedForeground}
-            isDark={isDark}
-          />
+        <View
+          onLayout={({ nativeEvent }) => {
+            scheduleY.current = nativeEvent.layout.y;
+          }}
+        >
+          <FormSection title="Schedule" colors={colors}>
+            {mode === "create" ? (
+              <ActivityDatePresets
+                onChange={updateStart}
+                testIDPrefix="venue-event"
+              />
+            ) : null}
+            <DateTimePicker
+              label="Starts"
+              mode="datetime"
+              value={startsAt}
+              onChange={updateStart}
+              primaryColor={colors.primary}
+              labelColor={colors.mutedForeground}
+              rowBg={colors.card}
+              valueColor={colors.text}
+              chevronColor={colors.mutedForeground}
+              isDark={isDark}
+            />
+            {fieldErrors.startsAt ? (
+              <Text
+                accessibilityRole="alert"
+                testID="venue-event-start-error"
+                style={[styles.fieldError, { color: colors.destructive }]}
+              >
+                {fieldErrors.startsAt}
+              </Text>
+            ) : null}
           {showOptionalDetails ? (
             <>
               <View style={styles.optionalRow}>
@@ -596,30 +650,51 @@ function EventFormFields({
                       setEndsAt(new Date(startsAt.getTime() + 2 * 60 * 60 * 1000));
                     }
                     setHasEndTime((current) => !current);
+                    setFieldErrors((current) => ({ ...current, endsAt: undefined }));
                   }}
                   colors={colors}
                 />
               </View>
               {hasEndTime ? (
-                <DateTimePicker
-                  label="Ends"
-                  mode="datetime"
-                  value={endsAt}
-                  onChange={setEndsAt}
-                  primaryColor={colors.primary}
-                  labelColor={colors.mutedForeground}
-                  rowBg={colors.card}
-                  valueColor={colors.text}
-                  chevronColor={colors.mutedForeground}
-                  isDark={isDark}
-                  optional
-                />
+                <>
+                  <DateTimePicker
+                    label="Ends"
+                    mode="datetime"
+                    value={endsAt}
+                    onChange={(date) => {
+                      setEndsAt(date);
+                      setFieldErrors((current) => ({ ...current, endsAt: undefined }));
+                    }}
+                    primaryColor={colors.primary}
+                    labelColor={colors.mutedForeground}
+                    rowBg={colors.card}
+                    valueColor={colors.text}
+                    chevronColor={colors.mutedForeground}
+                    isDark={isDark}
+                    optional
+                  />
+                  {fieldErrors.endsAt ? (
+                    <Text
+                      accessibilityRole="alert"
+                      testID="venue-event-end-error"
+                      style={[styles.fieldError, { color: colors.destructive }]}
+                    >
+                      {fieldErrors.endsAt}
+                    </Text>
+                  ) : null}
+                </>
               ) : null}
             </>
           ) : null}
-        </FormSection>
+          </FormSection>
+        </View>
 
-        <FormSection title="Guest settings" colors={colors}>
+        <View
+          onLayout={({ nativeEvent }) => {
+            guestSettingsY.current = nativeEvent.layout.y;
+          }}
+        >
+          <FormSection title="Guest settings" colors={colors}>
           <FieldLabel label="Visibility" colors={colors} />
           <View style={[styles.segment, { backgroundColor: colors.muted }]}>
             <SegmentOption
@@ -642,13 +717,25 @@ function EventFormFields({
             accessibilityLabel="Event capacity"
             testID="venue-event-capacity"
             value={capacity}
-            onChangeText={(value) => setCapacity(value.replace(/[^\d]/g, ""))}
+            onChangeText={(value) => {
+              setCapacity(value.replace(/[^\d]/g, ""));
+              setFieldErrors((current) => ({ ...current, capacity: undefined }));
+            }}
             placeholder="Unlimited"
             placeholderTextColor={colors.mutedForeground}
             keyboardType="number-pad"
             maxLength={6}
             style={inputStyle}
           />
+          {fieldErrors.capacity ? (
+            <Text
+              accessibilityRole="alert"
+              testID="venue-event-capacity-error"
+              style={[styles.fieldError, { color: colors.destructive }]}
+            >
+              {fieldErrors.capacity}
+            </Text>
+          ) : null}
 
           {showOptionalDetails ? (
             <>
@@ -686,7 +773,8 @@ function EventFormFields({
               </View>
             </>
           ) : null}
-        </FormSection>
+          </FormSection>
+        </View>
 
         <Pressable
           accessibilityRole="button"
@@ -994,6 +1082,7 @@ const styles = StyleSheet.create({
   reminderChip: { minHeight: 38, borderWidth: 1, borderRadius: 999, paddingHorizontal: 11, flexDirection: "row", alignItems: "center", gap: 6 },
   reminderText: { fontSize: 12, fontFamily: "Inter_500Medium" },
   error: { fontSize: 13, lineHeight: 19, fontFamily: "Inter_500Medium" },
+  fieldError: { fontSize: 12, lineHeight: 16, fontFamily: "Inter_500Medium" },
   saveButton: { minHeight: 52, borderRadius: 16, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 2 },
   saveText: { fontSize: 15, fontFamily: "Inter_700Bold" },
 });

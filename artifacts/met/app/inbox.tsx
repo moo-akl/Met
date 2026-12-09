@@ -2,8 +2,9 @@ import { withSocialGate } from "@/components/ProfileCompletionGate";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Feather } from "@expo/vector-icons";
 import { Stack, useRouter } from "expo-router";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Alert,
   FlatList,
   Platform,
   Pressable,
@@ -21,6 +22,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { useApp } from "@/contexts/AppContext";
 import { useColors } from "@/hooks/useColors";
 import { clearChatHistory } from "@/lib/firestore/chat";
+import { shouldShowInboxConversation } from "@/lib/inboxVisibility";
 import { getFirestoreModule, getFirestoreSdk } from "@/lib/firestore/client";
 import {
   getGetMyCommunityEventPlanChatsQueryKey,
@@ -98,6 +100,7 @@ function InboxScreen() {
   const router = useRouter();
   const { authedUid, encounters } = useApp();
   const [chats, setChats] = useState<ChatEntry[]>([]);
+  const optimisticClearedAt = useRef<Record<string, number>>({});
   const [pinned, setPinned] = useState<Set<string>>(new Set());
   const [archived, setArchived] = useState<Set<string>>(new Set());
   const [showArchived, setShowArchived] = useState(false);
@@ -172,6 +175,15 @@ function InboxScreen() {
               const readAt = toMs(lra?.[authedUid]);
               const cla = d["clearedAt"] as Record<string, unknown> | undefined;
               const clearedAt = toMs(cla?.[authedUid]);
+              if (
+                !shouldShowInboxConversation(
+                  sentAt,
+                  clearedAt,
+                  optimisticClearedAt.current[chatId] ?? 0,
+                )
+              ) {
+                continue;
+              }
               const isUnread = from !== authedUid && sentAt > readAt && sentAt > clearedAt;
 
               const peer = connectedMap.get(peerUid);
@@ -237,18 +249,61 @@ function InboxScreen() {
 
   const executeDelete = useCallback(
     async (item: ChatEntry) => {
+      if (!authedUid) {
+        Alert.alert("Could not remove conversation", "Please sign in and try again.");
+        return;
+      }
+      const clearedAt = Date.now();
+      const wasPinned = pinned.has(item.chatId);
+      const wasArchived = archived.has(item.chatId);
       const nextArchived = new Set(archived);
       nextArchived.delete(item.chatId);
       const nextPinned = new Set(pinned);
       nextPinned.delete(item.chatId);
+      optimisticClearedAt.current = {
+        ...optimisticClearedAt.current,
+        [item.chatId]: clearedAt,
+      };
+      setChats((current) => current.filter((chat) => chat.chatId !== item.chatId));
       setArchived(nextArchived);
       setPinned(nextPinned);
-      await saveSet(ARCHIVED_KEY, nextArchived);
-      await saveSet(PINNED_KEY, nextPinned);
+      setSelectedChat(null);
+      void Promise.all([
+        saveSet(ARCHIVED_KEY, nextArchived),
+        saveSet(PINNED_KEY, nextPinned),
+      ]);
       try {
-        await clearChatHistory(authedUid ?? "", item.peerUid);
-      } catch {
-        // ignore
+        await clearChatHistory(authedUid, item.peerUid);
+      } catch (error) {
+        const { [item.chatId]: _clearedAt, ...remainingClearedAt } =
+          optimisticClearedAt.current;
+        optimisticClearedAt.current = remainingClearedAt;
+        setPinned((current) => {
+          const next = new Set(current);
+          if (wasPinned) next.add(item.chatId);
+          return next;
+        });
+        setArchived((current) => {
+          const next = new Set(current);
+          if (wasArchived) next.add(item.chatId);
+          return next;
+        });
+        setChats((current) => {
+          if (current.some((chat) => chat.chatId === item.chatId)) return current;
+          return [...current, item].sort((a, b) => b.sentAt - a.sentAt);
+        });
+        void Promise.all([
+          saveSet(PINNED_KEY, wasPinned ? new Set([...pinned, item.chatId]) : pinned),
+          saveSet(
+            ARCHIVED_KEY,
+            wasArchived ? new Set([...archived, item.chatId]) : archived,
+          ),
+        ]);
+        console.warn("[inbox] failed to remove conversation", error);
+        Alert.alert(
+          "Could not remove conversation",
+          "Your chat history is still available. Please try again.",
+        );
       }
     },
     [archived, pinned, authedUid],

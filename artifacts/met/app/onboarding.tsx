@@ -1535,7 +1535,15 @@ export default function OnboardingScreen() {
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
+    <View
+      testID="onboarding-root"
+      style={[
+        styles.container,
+        {
+          backgroundColor: phase === "auth" ? colors.primary : colors.background,
+        },
+      ]}
+    >
       <KeyboardAwareScrollView
         contentContainerStyle={[
           styles.formScroll,
@@ -1583,7 +1591,11 @@ export default function OnboardingScreen() {
               }}
               hitSlop={12}
             >
-              <Feather name="chevron-left" size={24} color={colors.foreground} />
+              <Feather
+                name="chevron-left"
+                size={24}
+                color={phase === "auth" ? colors.primaryForeground : colors.foreground}
+              />
             </Pressable>
           )}
           {permissionsOnly ||
@@ -1617,7 +1629,14 @@ export default function OnboardingScreen() {
         </View>
 
         {phase === "auth" ? (
-          <View style={styles.step}>
+          <View
+            testID="onboarding-auth-card"
+            style={[
+              styles.step,
+              styles.authCard,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
             <Text style={[styles.stepTitle, { color: colors.foreground }]}>
               {t("onboarding.signInTitle")}
             </Text>
@@ -2534,6 +2553,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   step: { gap: 18 },
+  authCard: {
+    borderWidth: 1,
+    borderRadius: 24,
+    padding: 18,
+    shadowColor: "#000000",
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 4,
+  },
   stepTitle: {
     fontFamily: "Inter_700Bold",
     fontSize: 26,

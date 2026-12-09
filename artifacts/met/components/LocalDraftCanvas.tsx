@@ -20,6 +20,8 @@ type Props = {
   onTitleChange: (value: string) => void;
   showDraftHelper: boolean;
   title: string;
+  titleError?: string;
+  titleErrorTestID?: string;
   titleLabel: string;
   titleTestID: string;
 };
@@ -35,6 +37,8 @@ export default function LocalDraftCanvas({
   onTitleChange,
   showDraftHelper,
   title,
+  titleError,
+  titleErrorTestID = "activity-title-error",
   titleLabel,
   titleTestID,
 }: Props) {
@@ -44,6 +48,7 @@ export default function LocalDraftCanvas({
   const [status, setStatus] = useState("");
   const [dateCue, setDateCue] = useState("");
   const [placeCue, setPlaceCue] = useState("");
+  const [helperCollapsed, setHelperCollapsed] = useState(false);
 
   const createDraft = () => {
     const draft = makeLocalActivityDraft(idea);
@@ -58,11 +63,12 @@ export default function LocalDraftCanvas({
     setStatus(t("tabs.events.localDraftReady"));
     setDateCue(draft.dateCue ?? "");
     setPlaceCue(draft.placeCue ?? "");
+    setHelperCollapsed(true);
   };
 
   return (
     <View style={styles.container}>
-      {showDraftHelper ? (
+      {showDraftHelper && !helperCollapsed ? (
         <View
           style={[
             styles.helperCard,
@@ -183,6 +189,62 @@ export default function LocalDraftCanvas({
           ) : null}
         </View>
       ) : null}
+      {showDraftHelper && helperCollapsed ? (
+        <View style={styles.collapsedFeedback}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("tabs.events.localDraftEdit")}
+            testID="local-draft-edit"
+            onPress={() => setHelperCollapsed(false)}
+            style={({ pressed }) => [
+              styles.editIdea,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                opacity: pressed ? 0.72 : 1,
+              },
+            ]}
+          >
+            <Feather name="edit-3" size={14} color={colors.primary} />
+            <Text style={[styles.editIdeaText, { color: colors.primary }]}>
+              {t("tabs.events.localDraftEdit")}
+            </Text>
+            <Feather name="chevron-down" size={14} color={colors.mutedForeground} />
+          </Pressable>
+          {status ? (
+            <Text
+              accessibilityLiveRegion="polite"
+              testID="local-draft-status"
+              style={[styles.status, { color: colors.primary }]}
+            >
+              {status}
+            </Text>
+          ) : null}
+          {dateCue || placeCue ? (
+            <View
+              testID="local-draft-cues"
+              style={[
+                styles.cueBox,
+                {
+                  backgroundColor: colors.primarySoft,
+                  borderLeftColor: colors.primary,
+                },
+              ]}
+            >
+              {dateCue ? (
+                <Text style={[styles.cueText, { color: colors.mutedForeground }]}>
+                  {t("tabs.events.localDraftDateCue", { date: dateCue })}
+                </Text>
+              ) : null}
+              {placeCue ? (
+                <Text style={[styles.cueText, { color: colors.mutedForeground }]}>
+                  {t("tabs.events.localDraftPlaceCue", { place: placeCue })}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
 
       <View
         style={[
@@ -231,6 +293,15 @@ export default function LocalDraftCanvas({
             },
           ]}
         />
+        {titleError ? (
+          <Text
+            accessibilityRole="alert"
+            testID={titleErrorTestID}
+            style={[styles.fieldError, { color: colors.destructive }]}
+          >
+            {titleError}
+          </Text>
+        ) : null}
         <View style={styles.metaRow}>
           <Feather name="clock" size={14} color={colors.primary} />
           <Text style={[styles.metaText, { color: colors.text }]}>{dateLabel}</Text>
@@ -279,6 +350,17 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 9,
   },
+  editIdea: {
+    minHeight: 38,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 11,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+  },
+  collapsedFeedback: { gap: 6 },
+  editIdeaText: { flex: 1, fontSize: 12, fontWeight: "700" },
   helperHeading: { flexDirection: "row", alignItems: "center", gap: 9 },
   sparkleMark: {
     width: 30,
@@ -371,6 +453,7 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: "700",
   },
+  fieldError: { fontSize: 12, lineHeight: 16, marginTop: -5 },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 7 },
   metaText: { flex: 1, fontSize: 12, lineHeight: 17 },
   description: { fontSize: 12, lineHeight: 17 },

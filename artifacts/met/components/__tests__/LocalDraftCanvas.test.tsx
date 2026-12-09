@@ -74,11 +74,16 @@ describe("LocalDraftCanvas", () => {
 
     expect(screen.getByTestId("plan-title").props.value).toBe("dinner");
     expect(
-      screen.getByDisplayValue("Let's have dinner at Riverside Café tomorrow."),
+      screen.getByText("Let's have dinner at Riverside Café tomorrow."),
     ).toBeTruthy();
     expect(screen.getByText("date:tomorrow")).toBeTruthy();
     expect(screen.getByText("place:Riverside Café")).toBeTruthy();
-    expect(screen.getByTestId("local-draft-status")).toBeTruthy();
+    expect(screen.queryByTestId("local-draft-helper")).toBeNull();
+    expect(screen.getByTestId("local-draft-edit")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("local-draft-edit"));
+    expect(screen.getByTestId("local-draft-idea").props.value).toBe(
+      "Let's have dinner at Riverside Café tomorrow.",
+    );
   });
 
   it("does not apply an empty idea", async () => {

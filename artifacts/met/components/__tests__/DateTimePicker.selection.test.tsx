@@ -11,11 +11,17 @@ const mockGetLocationPermission = jest.fn();
 const mockRequestLocationPermission = jest.fn();
 const mockGetCurrentPosition = jest.fn();
 let mockOwnerEvents: unknown[] = [];
-const mockEventLocationResults = [
+const defaultEventLocationResults = [
   { placeId: "far", label: "Far place", name: "Far place", latitude: 14.75, longitude: 100.5 },
   { placeId: "near", label: "Near place", name: "Near place", latitude: 13.751, longitude: 100.5 },
   { placeId: "middle", label: "Middle place", name: "Middle place", latitude: 13.76, longitude: 100.5 },
 ];
+let mockEventLocationResults = [...defaultEventLocationResults];
+let mockEventLocationError = false;
+const mockRefetchEventLocations = jest.fn().mockResolvedValue({});
+const mockLoadRecentLocations = jest.fn().mockResolvedValue([]);
+const mockRememberRecentLocation = jest.fn().mockResolvedValue([]);
+const mockClearRecentLocations = jest.fn().mockResolvedValue(undefined);
 const mockQueryClient = {
   setQueryData: jest.fn(),
   invalidateQueries: jest.fn().mockResolvedValue(undefined),
@@ -40,6 +46,12 @@ jest.mock("@expo/vector-icons", () => {
 
 jest.mock("@/lib/i18n", () => ({
   useT: () => ({ lang: "en-GB", t: (key: string) => key }),
+}));
+jest.mock("@/lib/recentEventLocationSearches", () => ({
+  loadRecentEventLocationSearches: () => mockLoadRecentLocations(),
+  rememberEventLocationSearch: (...args: unknown[]) =>
+    mockRememberRecentLocation(...args),
+  clearRecentEventLocationSearches: () => mockClearRecentLocations(),
 }));
 jest.mock("@/contexts/ThemeContext", () => ({ useTheme: () => ({ isDark: false }) }));
 jest.mock("@/contexts/AppContext", () => ({
@@ -84,8 +96,9 @@ jest.mock("@tanstack/react-query", () => ({
   useQuery: () => ({
     data: { locations: mockEventLocationResults },
     isLoading: false,
-    isError: false,
+    isError: mockEventLocationError,
     isFetching: false,
+    refetch: mockRefetchEventLocations,
   }),
   useQueryClient: () => mockQueryClient,
 }));
@@ -183,9 +196,98 @@ beforeEach(() => {
   mockGetLocationPermission.mockResolvedValue({ granted: false });
   mockRequestLocationPermission.mockResolvedValue({ granted: false });
   mockGetCurrentPosition.mockReset();
+  mockEventLocationResults = [...defaultEventLocationResults];
+  mockEventLocationError = false;
+  mockRefetchEventLocations.mockClear();
 });
 
 describe("CommunityEventForm location suggestions", () => {
+  beforeEach(() => {
+    mockLoadRecentLocations.mockResolvedValue([]);
+    mockRememberRecentLocation.mockResolvedValue([]);
+    mockClearRecentLocations.mockResolvedValue(undefined);
+  });
+
+  it("offers recent place searches and lets users clear them", async () => {
+    mockLoadRecentLocations.mockResolvedValue(["Riverside Cafe"]);
+    let root!: renderer.ReactTestRenderer;
+    await act(async () => {
+      root = renderer.create(
+        <CommunityEventForm mode="create" planKind="hangout" />,
+      );
+      await Promise.resolve();
+    });
+
+    expect(findByTestId(root, "recent-event-location-0")).toBeTruthy();
+    await act(async () => {
+      findByTestId(root, "recent-event-location-0").props.onPress();
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    });
+    expect(
+      root.root.find(
+        (node) => node.props.accessibilityLabel === "tabs.events.location",
+      ).props.value,
+    ).toBe("Riverside Cafe");
+
+    await act(async () => {
+      root.root.find(
+        (node) => node.props.accessibilityLabel === "tabs.events.location",
+      ).props.onChangeText("");
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    });
+    act(() => {
+      findByTestId(root, "clear-recent-event-location-searches").props.onPress();
+    });
+    expect(mockClearRecentLocations).toHaveBeenCalledTimes(1);
+    act(() => root.unmount());
+  });
+
+  it("applies a quick date without changing the title or place", () => {
+    let root!: renderer.ReactTestRenderer;
+    act(() => {
+      root = renderer.create(
+        <CommunityEventForm mode="create" planKind="hangout" />,
+      );
+    });
+    const titleInput = findByTestId(root, "community-event-title");
+    act(() => titleInput.props.onChangeText("Dinner with friends"));
+    act(() => {
+      findByTestId(root, "community-event-quick-date-tomorrow").props.onPress();
+    });
+
+    expect(findByTestId(root, "community-event-title").props.value).toBe(
+      "Dinner with friends",
+    );
+    expect((root.root.findByType(DateTimePicker).props.value as Date).getHours())
+      .toBe(19);
+    act(() => root.unmount());
+  });
+
+  it("shows required Plan and Hangout fields next to their inputs", () => {
+    let root!: renderer.ReactTestRenderer;
+    act(() => {
+      root = renderer.create(
+        <CommunityEventForm mode="create" planKind="hangout" />,
+      );
+    });
+
+    act(() => {
+      findByTestId(root, "community-event-submit").props.onPress();
+    });
+    expect(findByTestId(root, "community-event-title-error").props.children)
+      .toBe("tabs.events.hangoutNameRequired");
+
+    act(() => {
+      findByTestId(root, "community-event-title").props.onChangeText("Dinner");
+    });
+    act(() => {
+      findByTestId(root, "community-event-submit").props.onPress();
+    });
+    expect(findByTestId(root, "community-event-location-error").props.children)
+      .toBe("tabs.events.planLocationRequired");
+    act(() => root.unmount());
+  });
+
   it("creates a local draft without choosing a date or confirming a place", () => {
     let root!: renderer.ReactTestRenderer;
     act(() => {
@@ -249,6 +351,39 @@ describe("CommunityEventForm location suggestions", () => {
     act(() => root.unmount());
   });
 
+  it("shows a retry action when the place provider fails", async () => {
+    mockEventLocationResults = [];
+    mockEventLocationError = true;
+
+    let root!: renderer.ReactTestRenderer;
+    act(() => {
+      root = renderer.create(
+        <CommunityEventForm mode="create" planKind="hangout" />,
+      );
+    });
+    const locationInput = root.root.find(
+      (node) => node.props.accessibilityLabel === "tabs.events.location",
+    );
+    await act(async () => {
+      locationInput.props.onChangeText("Bangkok");
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    });
+
+    expect(
+      root.root.findAllByType(Text).some(
+        (node) =>
+          node.props.children === "tabs.events.placeSearchUnavailable",
+      ),
+    ).toBe(true);
+    await act(async () => {
+      root.root.findByProps({ testID: "event-location-search-retry" }).props.onPress();
+    });
+    expect(mockRefetchEventLocations).toHaveBeenCalledTimes(1);
+    act(() => root.unmount());
+  }, 15000);
+
   it("waits for available device coordinates, ranks nearby places, and saves the selected place", async () => {
     setPlatformOS("ios");
     mockGetLocationPermission.mockResolvedValue({ granted: true });
@@ -299,6 +434,7 @@ describe("CommunityEventForm location suggestions", () => {
 
     await act(async () => {
       root.root.findByProps({ testID: "event-location-result-near" }).props.onPress();
+      await new Promise((resolve) => setTimeout(resolve, 500));
     });
     const shareInviteLinkToggle = root.root.find(
       (node) =>
@@ -490,6 +626,9 @@ describe("DateTimePicker platform behavior", () => {
       titleInput.props.onChangeText("Coffee after work");
       locationInput.props.onChangeText("Lumphini Park");
     });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    });
 
     await act(async () => {
       const submit = root.root.findAll(
@@ -594,6 +733,7 @@ describe("DateTimePicker platform behavior", () => {
     expect(mockCreateCommunityEvent).toHaveBeenCalledWith({
       data: expect.objectContaining({ startsAt: expected.toISOString() }),
     });
+    act(() => root.unmount());
   });
 
   it("commits the selected date and time only after saving the wheel picker", async () => {

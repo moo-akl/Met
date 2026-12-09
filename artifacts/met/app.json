@@ -2,7 +2,7 @@
   "expo": {
     "name": "Met",
     "slug": "met",
-    "version": "1.4",
+    "version": "1.3",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "met",
@@ -174,7 +174,7 @@
           "image": "./assets/images/icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#F7F5EF"
+          "backgroundColor": "#3DCC44"
         }
       ],
       [

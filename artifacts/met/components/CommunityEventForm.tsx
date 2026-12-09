@@ -8,6 +8,7 @@ import {
   Image,
   Platform,
   Pressable,
+  ScrollView,
   Share,
   StyleSheet,
   Text,
@@ -20,6 +21,7 @@ import * as Clipboard from "expo-clipboard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DateTimePicker } from "@/components/DateTimePicker";
+import { ActivityDatePresets } from "@/components/ActivityDatePresets";
 import LocalDraftCanvas from "@/components/LocalDraftCanvas";
 import { EventWelcomeNoteEditor } from "@/components/EventWelcomeNoteEditor";
 import { EventPhotoUploadStatus } from "@/components/EventPhotoUploadStatus";
@@ -62,6 +64,18 @@ import {
   nearestEventLocations,
   type Coordinates,
 } from "@/lib/nearestEventLocations";
+import {
+  clearRecentEventLocationSearches,
+  loadRecentEventLocationSearches,
+  rememberEventLocationSearch,
+} from "@/lib/recentEventLocationSearches";
+
+type CommunityFieldError =
+  | "title"
+  | "location"
+  | "startsAt"
+  | "audience"
+  | "passcode";
 
 type Props = {
   mode: "create" | "edit";
@@ -197,6 +211,34 @@ export default function CommunityEventForm({
   const locationLookupStarted = useRef(false);
   const [showInviteePicker, setShowInviteePicker] = useState(false);
   const [formError, setFormError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<
+    Partial<Record<CommunityFieldError, string>>
+  >({});
+  const [recentLocationSearches, setRecentLocationSearches] = useState<string[]>([]);
+  const formScrollRef = useRef<ScrollView>(null);
+  const essentialsY = useRef(0);
+  const datePickerY = useRef(0);
+  const audienceY = useRef(0);
+
+  useEffect(() => {
+    if (isEditing) return;
+    let cancelled = false;
+    void loadRecentEventLocationSearches().then((searches) => {
+      if (!cancelled) setRecentLocationSearches(searches);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isEditing]);
+
+  const scrollToField = (y: number) => {
+    const scrollTo = formScrollRef.current?.scrollTo;
+    if (typeof scrollTo !== "function") return;
+    scrollTo.call(formScrollRef.current, {
+      y: Math.max(0, y - 16),
+      animated: true,
+    });
+  };
 
   const pickImages = async () => {
     if (!authedUid || isPickingPhotos) return;
@@ -234,14 +276,19 @@ export default function CommunityEventForm({
   };
 
   useEffect(() => {
+    if (selectedPlace) {
+      setLocationQuery("");
+      return;
+    }
     const timer = setTimeout(() => setLocationQuery(location.trim()), 450);
     return () => clearTimeout(timer);
-  }, [location]);
+  }, [location, selectedPlace]);
 
   const locationSearch = useQuery({
     ...getSearchEventLocationsQueryOptions({ q: locationQuery }),
     enabled: !selectedPlace && locationQuery.length >= 3,
     staleTime: 60_000,
+    retry: 1,
   });
   const createInviteLink = useCreateCommunityEventInviteLink();
   const previewDate = startsAt.toLocaleString(lang, {
@@ -263,11 +310,13 @@ export default function CommunityEventForm({
     setTitle(draft.title);
     setDescription(draft.description);
     setFormError("");
+    setFieldErrors((current) => ({ ...current, title: undefined }));
   };
 
   const chooseActivityKind = (next: "friends" | "hangout") => {
     setActivityKind(next);
     setFormError("");
+    setFieldErrors({});
     if (next === "friends") setVerifiedExplorersOnly(false);
   };
 
@@ -423,6 +472,7 @@ export default function CommunityEventForm({
   });
 
   const toggleInvitee = (uid: string) => {
+    setFieldErrors((current) => ({ ...current, audience: undefined }));
     setInviteeUids((current) =>
       current.includes(uid)
         ? current.filter((item) => item !== uid)
@@ -432,6 +482,7 @@ export default function CommunityEventForm({
 
   const submit = () => {
     setFormError("");
+    setFieldErrors({});
     if (photoUploads.hasPendingUploads) {
       setFormError("Wait for photo uploads to finish before saving.");
       return;
@@ -441,11 +492,15 @@ export default function CommunityEventForm({
       return;
     }
     if (!title.trim()) {
-        setFormError(t(isHangout ? "tabs.events.hangoutNameRequired" : "tabs.events.eventNameRequired"));
+      setFieldErrors({
+        title: t(isHangout ? "tabs.events.hangoutNameRequired" : "tabs.events.eventNameRequired"),
+      });
+      scrollToField(0);
       return;
     }
     if (isHangout && !location.trim()) {
-      setFormError(t("tabs.events.planLocationRequired"));
+      setFieldErrors({ location: t("tabs.events.planLocationRequired") });
+      scrollToField(essentialsY.current);
       return;
     }
     const unchangedLegacyPlanLocation = Boolean(
@@ -457,11 +512,13 @@ export default function CommunityEventForm({
       initial.location === (location.trim() || null),
     );
     if (isHangout && !selectedPlace && !unchangedLegacyPlanLocation) {
-      setFormError(t("tabs.events.planPlaceSelectionRequired"));
+      setFieldErrors({ location: t("tabs.events.planPlaceSelectionRequired") });
+      scrollToField(essentialsY.current);
       return;
     }
     if (!Number.isFinite(startsAt.getTime()) || startsAt.getTime() <= Date.now()) {
-      setFormError(t("tabs.events.eventDateMustBeFuture"));
+      setFieldErrors({ startsAt: t("tabs.events.eventDateMustBeFuture") });
+      scrollToField(datePickerY.current || essentialsY.current);
       return;
     }
     if (
@@ -470,7 +527,8 @@ export default function CommunityEventForm({
       !inviteLinkEnabled
     ) {
       setShowInviteePicker(true);
-      setFormError(t("tabs.events.friendPlanInviteRequired"));
+      setFieldErrors({ audience: t("tabs.events.friendPlanInviteRequired") });
+      scrollToField(audienceY.current);
       return;
     }
     if (
@@ -479,7 +537,8 @@ export default function CommunityEventForm({
       !invitePasscode.trim() &&
       !(isEditing && initial?.invitePasscodeRequired)
     ) {
-      setFormError(t("tabs.events.passcodeRequired"));
+      setFieldErrors({ passcode: t("tabs.events.passcodeRequired") });
+      scrollToField(audienceY.current);
       return;
     }
     if (
@@ -488,11 +547,13 @@ export default function CommunityEventForm({
       invitePasscode.trim().length > 0 &&
       invitePasscode.trim().length < 6
     ) {
-      setFormError(t("tabs.events.passcodeTooShort"));
+      setFieldErrors({ passcode: t("tabs.events.passcodeTooShort") });
+      scrollToField(audienceY.current);
       return;
     }
     if (invitePasscode.trim().length > 64) {
-      setFormError(t("tabs.events.passcodeTooLong"));
+      setFieldErrors({ passcode: t("tabs.events.passcodeTooLong") });
+      scrollToField(audienceY.current);
       return;
     }
     if (
@@ -557,6 +618,9 @@ export default function CommunityEventForm({
         { backgroundColor: colors.card, borderColor: colors.border },
       ]}
       testID="community-event-essentials"
+      onLayout={({ nativeEvent }) => {
+        essentialsY.current = nativeEvent.layout.y;
+      }}
     >
       <Text style={[styles.label, { color: colors.text, marginTop: 0 }]}>
         {t("tabs.events.location")}
@@ -566,6 +630,7 @@ export default function CommunityEventForm({
         onChangeText={(value) => {
           setLocation(value);
           setSelectedPlace(null);
+            setFieldErrors((current) => ({ ...current, location: undefined }));
         }}
         onFocus={() => void captureLocationForNearbySuggestions()}
         placeholder={t(
@@ -582,6 +647,66 @@ export default function CommunityEventForm({
         ]}
         accessibilityLabel={t("tabs.events.location")}
       />
+      {fieldErrors.location ? (
+        <Text
+          accessibilityRole="alert"
+          testID="community-event-location-error"
+          style={[styles.fieldError, { color: colors.destructive }]}
+        >
+          {fieldErrors.location}
+        </Text>
+      ) : null}
+      {!location.trim() && !selectedPlace && recentLocationSearches.length > 0 ? (
+        <View style={styles.recentPlaces} testID="recent-event-location-searches">
+          <View style={styles.recentPlacesHeader}>
+            <Text style={[styles.recentPlacesTitle, { color: colors.mutedForeground }]}>
+              {t("tabs.events.recentLocationSearches")}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              testID="clear-recent-event-location-searches"
+              onPress={() => {
+                setRecentLocationSearches([]);
+                void clearRecentEventLocationSearches();
+              }}
+            >
+              <Text style={[styles.recentPlacesClear, { color: colors.primary }]}>
+                {t("tabs.events.clearRecentLocationSearches")}
+              </Text>
+            </Pressable>
+          </View>
+          <View style={styles.recentPlacesChips}>
+            {recentLocationSearches.map((query, index) => (
+              <Pressable
+                key={`${query}-${index}`}
+                accessibilityRole="button"
+                accessibilityLabel={query}
+                testID={`recent-event-location-${index}`}
+                onPress={() => {
+                  setLocation(query);
+                  setSelectedPlace(null);
+                  setFieldErrors((current) => ({ ...current, location: undefined }));
+                }}
+                style={[
+                  styles.recentPlaceChip,
+                  { backgroundColor: colors.background, borderColor: colors.border },
+                ]}
+              >
+                <Feather name="clock" size={12} color={colors.primary} />
+                <Text
+                  numberOfLines={1}
+                  style={[styles.recentPlaceText, { color: colors.text }]}
+                >
+                  {query}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={[styles.recentPlacesPrivacy, { color: colors.mutedForeground }]}>
+            {t("tabs.events.recentLocationSearchesPrivacy")}
+          </Text>
+        </View>
+      ) : null}
       {selectedPlace ? (
         <View style={styles.selectedLocation} testID="event-selected-location">
           <Feather name="check-circle" size={15} color={colors.primary} />
@@ -648,6 +773,10 @@ export default function CommunityEventForm({
                   setLocation(place.label);
                   setSelectedPlace(place);
                   setLocationQuery("");
+                  setFieldErrors((current) => ({ ...current, location: undefined }));
+                  void rememberEventLocationSearch(place.label).then(
+                    setRecentLocationSearches,
+                  );
                 }}
                 style={[styles.locationResult, { borderBottomColor: colors.border }]}
               >
@@ -675,19 +804,44 @@ export default function CommunityEventForm({
           )}
         </Text>
       )}
-      <DateTimePicker
-        label={t("tabs.events.starts")}
-        mode="datetime"
-        value={startsAt}
-        onChange={setStartsAt}
-        timePickerPresentation="sheet"
-        primaryColor={colors.primary}
-        labelColor={colors.mutedForeground}
-        rowBg={colors.background}
-        valueColor={colors.text}
-        chevronColor={colors.mutedForeground}
-        isDark={isDark}
-      />
+      <View
+        onLayout={({ nativeEvent }) => {
+          datePickerY.current = essentialsY.current + nativeEvent.layout.y;
+        }}
+      >
+        <ActivityDatePresets
+          onChange={(date) => {
+            setStartsAt(date);
+            setFieldErrors((current) => ({ ...current, startsAt: undefined }));
+          }}
+          testIDPrefix="community-event"
+        />
+        <DateTimePicker
+          label={t("tabs.events.starts")}
+          mode="datetime"
+          value={startsAt}
+          onChange={(date) => {
+            setStartsAt(date);
+            setFieldErrors((current) => ({ ...current, startsAt: undefined }));
+          }}
+          timePickerPresentation="sheet"
+          primaryColor={colors.primary}
+          labelColor={colors.mutedForeground}
+          rowBg={colors.background}
+          valueColor={colors.text}
+          chevronColor={colors.mutedForeground}
+          isDark={isDark}
+        />
+        {fieldErrors.startsAt ? (
+          <Text
+            accessibilityRole="alert"
+            testID="community-event-start-error"
+            style={[styles.fieldError, { color: colors.destructive }]}
+          >
+            {fieldErrors.startsAt}
+          </Text>
+        ) : null}
+      </View>
     </View>
   );
 
@@ -719,6 +873,7 @@ export default function CommunityEventForm({
         <View style={styles.back} />
       </View>
       <KeyboardAwareScrollViewCompat
+        ref={formScrollRef}
         style={styles.scroll}
         contentContainerStyle={[styles.form, { paddingBottom: 24 }]}
         bottomOffset={96}
@@ -806,9 +961,14 @@ export default function CommunityEventForm({
           description={description}
           locationLabel={previewLocation}
           onApplyDraft={applyLocalDraft}
-          onTitleChange={setTitle}
+          onTitleChange={(value) => {
+            setTitle(value);
+            setFieldErrors((current) => ({ ...current, title: undefined }));
+          }}
           showDraftHelper={!isEditing}
           title={title}
+          titleError={fieldErrors.title}
+          titleErrorTestID="community-event-title-error"
           titleLabel={t(isHangout ? "tabs.events.hangoutName" : "tabs.events.eventName")}
           titleTestID="community-event-title"
         />
@@ -820,6 +980,9 @@ export default function CommunityEventForm({
               { backgroundColor: colors.card, borderColor: colors.border },
             ]}
             testID="community-event-audience"
+            onLayout={({ nativeEvent }) => {
+              audienceY.current = nativeEvent.layout.y;
+            }}
           >
             <View style={styles.inviteLinkRow}>
               <Feather name="lock" size={17} color={colors.primary} />
@@ -882,10 +1045,22 @@ export default function CommunityEventForm({
                 })
               )
             ) : null}
+            {fieldErrors.audience ? (
+              <Text
+                accessibilityRole="alert"
+                testID="community-event-audience-error"
+                style={[styles.fieldError, { color: colors.destructive }]}
+              >
+                {fieldErrors.audience}
+              </Text>
+            ) : null}
             <Pressable
               accessibilityRole="checkbox"
               accessibilityState={{ checked: inviteLinkEnabled }}
-              onPress={() => setInviteLinkEnabled((current) => !current)}
+              onPress={() => {
+                setInviteLinkEnabled((current) => !current);
+                setFieldErrors((current) => ({ ...current, audience: undefined }));
+              }}
               style={styles.inviteLinkRow}
             >
               <View style={styles.inviteLinkCopy}>
@@ -904,7 +1079,10 @@ export default function CommunityEventForm({
                 <Pressable
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: requireInvitePasscode }}
-                  onPress={() => setRequireInvitePasscode((current) => !current)}
+                  onPress={() => {
+                    setRequireInvitePasscode((current) => !current);
+                    setFieldErrors((current) => ({ ...current, passcode: undefined }));
+                  }}
                   style={styles.inviteLinkRow}
                 >
                   <Text style={[styles.matchName, { color: colors.text }]}>
@@ -922,7 +1100,10 @@ export default function CommunityEventForm({
                     autoCapitalize="none"
                     autoCorrect={false}
                     maxLength={64}
-                    onChangeText={setInvitePasscode}
+                    onChangeText={(value) => {
+                      setInvitePasscode(value);
+                      setFieldErrors((current) => ({ ...current, passcode: undefined }));
+                    }}
                     placeholder={
                       isEditing && initial?.invitePasscodeRequired
                         ? t("tabs.events.passcodeKeepPlaceholder")
@@ -942,6 +1123,15 @@ export default function CommunityEventForm({
                     value={invitePasscode}
                   />
                 ) : null}
+              {fieldErrors.passcode ? (
+                <Text
+                  accessibilityRole="alert"
+                  testID="community-event-passcode-error"
+                  style={[styles.fieldError, { color: colors.destructive }]}
+                >
+                  {fieldErrors.passcode}
+                </Text>
+              ) : null}
               </View>
             ) : null}
           </View>
@@ -1363,6 +1553,7 @@ export default function CommunityEventForm({
         ) : null}
         <Pressable
           accessibilityRole="button"
+          testID="community-event-submit"
           disabled={
             isPending ||
             photoUploads.hasPendingUploads ||
@@ -1437,6 +1628,28 @@ const styles = StyleSheet.create({
     padding: 12,
     gap: 8,
   },
+  recentPlaces: { gap: 6, paddingBottom: 2 },
+  recentPlacesHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  recentPlacesTitle: { fontSize: 11, fontWeight: "600" },
+  recentPlacesClear: { fontSize: 11, fontWeight: "700" },
+  recentPlacesChips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  recentPlaceChip: {
+    maxWidth: "100%",
+    minHeight: 32,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: 9,
+  },
+  recentPlaceText: { maxWidth: 190, fontSize: 11, fontWeight: "600" },
+  recentPlacesPrivacy: { fontSize: 10, lineHeight: 14 },
+  fieldError: { fontSize: 12, lineHeight: 16 },
   essentialInput: { minHeight: 44, borderRadius: 12, paddingVertical: 9 },
   essentialHint: { paddingVertical: 0 },
   inviteeToggle: {
@@ -1481,6 +1694,9 @@ const styles = StyleSheet.create({
   selectedLocationText: { fontSize: 12, fontWeight: "600", flex: 1 },
   locationResults: { borderWidth: 1, borderTopLeftRadius: 24, borderBottomRightRadius: 20, overflow: "hidden" },
   searchStatus: { flexDirection: "row", alignItems: "center", gap: 8, padding: 12 },
+  searchError: { gap: 8, padding: 12 },
+  searchRetry: { alignSelf: "flex-start", borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 7 },
+  searchRetryText: { fontSize: 13, fontWeight: "600" },
   locationResult: {
     minHeight: 56,
     flexDirection: "row",

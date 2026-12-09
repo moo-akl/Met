@@ -1,6 +1,8 @@
 import React from "react";
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 
+import { getActivityDatePreset } from "@/lib/activityDatePresets";
+
 const mockCreateEvent = jest.fn();
 const mockUpdateEvent = jest.fn();
 const mockStartImageUpload = jest.fn();
@@ -9,6 +11,7 @@ const mockLaunchImageLibrary = jest.fn();
 const mockReplace = jest.fn();
 const mockBack = jest.fn();
 const mockInvalidateQueries = jest.fn().mockResolvedValue(undefined);
+let mockDateTimePickerProps: { label: string; value: Date }[] = [];
 let mockRouteParams: { id?: string } = {};
 let mockEventResponse: { event?: Record<string, unknown> } = {};
 
@@ -106,9 +109,14 @@ jest.mock("@/components/VenueOwnerHeader", () => ({
 }));
 
 jest.mock("@/components/DateTimePicker", () => ({
-  DateTimePicker: ({ label }: { label: string }) => {
+  DateTimePicker: (props: { label: string; value: Date }) => {
     const { Text } = require("react-native");
-    return <Text>{label}</Text>;
+    const existingIndex = mockDateTimePickerProps.findIndex(
+      (entry) => entry.label === props.label,
+    );
+    if (existingIndex >= 0) mockDateTimePickerProps[existingIndex] = props;
+    else mockDateTimePickerProps.push(props);
+    return <Text>{props.label}</Text>;
   },
 }));
 
@@ -132,8 +140,34 @@ describe("VenueOwnerEventForm", () => {
     mockLaunchImageLibrary.mockReset();
     mockRouteParams = {};
     mockEventResponse = {};
+    mockDateTimePickerProps = [];
     mockCreateEvent.mockResolvedValue({ event: { id: 42 } });
     mockUpdateEvent.mockResolvedValue({ event: { id: 42 } });
+  });
+
+  it("shows the required event name beside its input", async () => {
+    const screen = await render(<VenueOwnerEventForm mode="create" />);
+    await fireEvent.press(screen.getByTestId("venue-event-save"));
+    expect(screen.getByTestId("venue-event-title-error").props.children).toBe(
+      "Add an event name.",
+    );
+  });
+
+  it("lets venue owners schedule with a quick date", async () => {
+    const screen = await render(<VenueOwnerEventForm mode="create" />);
+    const expected = getActivityDatePreset("weekend");
+
+    await fireEvent.press(screen.getByTestId("venue-event-quick-date-weekend"));
+
+    await waitFor(() => {
+      const nextStart = mockDateTimePickerProps.find(
+        (props) => props.label === "Starts",
+      )?.value;
+      expect(nextStart).toBeInstanceOf(Date);
+      expect(nextStart?.toDateString()).toBe(expected.toDateString());
+      expect(nextStart?.getHours()).toBe(expected.getHours());
+      expect(nextStart?.getMinutes()).toBe(expected.getMinutes());
+    });
   });
 
   it("creates a venue event with its visibility and reminder settings", async () => {

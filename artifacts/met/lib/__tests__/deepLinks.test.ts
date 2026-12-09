@@ -45,8 +45,8 @@ jest.mock("expo-notifications", () => ({
   setNotificationHandler: jest.fn(),
 }));
 jest.mock("expo-splash-screen", () => ({
-  preventAutoHideAsync: jest.fn(),
-  hideAsync: jest.fn(),
+  preventAutoHideAsync: jest.fn().mockResolvedValue(undefined),
+  hideAsync: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock("@expo-google-fonts/inter", () => ({
   Inter_400Regular: "Inter_400Regular",

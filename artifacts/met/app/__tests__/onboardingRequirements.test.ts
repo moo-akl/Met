@@ -5,6 +5,9 @@ const onboardingSource = fs.readFileSync(
   path.join(__dirname, "..", "onboarding.tsx"),
   "utf8",
 );
+const appConfig = JSON.parse(
+  fs.readFileSync(path.join(__dirname, "../../app.json"), "utf8"),
+) as { expo?: { plugins?: unknown[] } };
 
 describe("signup inline requirements", () => {
   it("shows localized email guidance beside the email field when invalid", () => {
@@ -25,6 +28,25 @@ describe("signup inline requirements", () => {
     );
     expect(onboardingSource).toMatch(
       /accessibilityHint=\{[\s\S]*?t\("onboarding\.passwordMinimum"\)/,
+    );
+  });
+
+  it("uses the app green behind a readable login card and splash screen", () => {
+    expect(onboardingSource).toMatch(
+      /backgroundColor: phase === "auth" \? colors\.primary : colors\.background/,
+    );
+    expect(onboardingSource).toContain('testID="onboarding-auth-card"');
+    expect(onboardingSource).toMatch(
+      /styles\.authCard[\s\S]*?backgroundColor: colors\.card/,
+    );
+    const splashPlugin = appConfig.expo?.plugins?.find(
+      (plugin) => Array.isArray(plugin) && plugin[0] === "expo-splash-screen",
+    );
+    expect(splashPlugin).toEqual(
+      expect.arrayContaining([
+        "expo-splash-screen",
+        expect.objectContaining({ backgroundColor: "#3DCC44" }),
+      ]),
     );
   });
 });

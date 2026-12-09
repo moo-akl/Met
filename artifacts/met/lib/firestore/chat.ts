@@ -359,7 +359,7 @@ export async function clearChatHistory(
   peerUid: string,
 ): Promise<void> {
   const fs = await getFirestoreModule();
-  if (!fs) return;
+  if (!fs) throw new Error("Chat storage is unavailable.");
 
   try {
     const chatId = getChatId(myUid, peerUid);
