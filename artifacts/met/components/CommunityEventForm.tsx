@@ -195,6 +195,7 @@ export default function CommunityEventForm({
   const [deviceLocation, setDeviceLocation] = useState<Coordinates | null>(null);
   const [locationLookupPending, setLocationLookupPending] = useState(false);
   const locationLookupStarted = useRef(false);
+  const [showInviteePicker, setShowInviteePicker] = useState(false);
   const [formError, setFormError] = useState("");
 
   const pickImages = async () => {
@@ -261,7 +262,6 @@ export default function CommunityEventForm({
   }) => {
     setTitle(draft.title);
     setDescription(draft.description);
-    setShowOptionalDetails(true);
     setFormError("");
   };
 
@@ -469,6 +469,7 @@ export default function CommunityEventForm({
       inviteeUids.length === 0 &&
       !inviteLinkEnabled
     ) {
+      setShowInviteePicker(true);
       setFormError(t("tabs.events.friendPlanInviteRequired"));
       return;
     }
@@ -549,6 +550,146 @@ export default function CommunityEventForm({
     locationSearch.data?.locations ?? [],
     deviceLocation,
   );
+  const renderEssentials = () => (
+    <View
+      style={[
+        styles.essentialsCard,
+        { backgroundColor: colors.card, borderColor: colors.border },
+      ]}
+      testID="community-event-essentials"
+    >
+      <Text style={[styles.label, { color: colors.text, marginTop: 0 }]}>
+        {t("tabs.events.location")}
+      </Text>
+      <TextInput
+        value={location}
+        onChangeText={(value) => {
+          setLocation(value);
+          setSelectedPlace(null);
+        }}
+        onFocus={() => void captureLocationForNearbySuggestions()}
+        placeholder={t(
+          isHangout
+            ? "tabs.events.planLocationSearchHint"
+            : "tabs.events.locationSearchHint",
+        )}
+        placeholderTextColor={colors.mutedForeground}
+        maxLength={200}
+        style={[
+          styles.input,
+          styles.essentialInput,
+          { color: colors.text, backgroundColor: colors.background, borderColor: colors.border },
+        ]}
+        accessibilityLabel={t("tabs.events.location")}
+      />
+      {selectedPlace ? (
+        <View style={styles.selectedLocation} testID="event-selected-location">
+          <Feather name="check-circle" size={15} color={colors.primary} />
+          <Text style={[styles.selectedLocationText, { color: colors.primary }]}>
+            {selectedPlace.name}
+          </Text>
+        </View>
+      ) : null}
+      {!selectedPlace && locationQuery.length >= 3 ? (
+        <View
+          style={[
+            styles.locationResults,
+            { backgroundColor: colors.background, borderColor: colors.border },
+          ]}
+        >
+          {locationLookupPending || locationSearch.isFetching ? (
+            <View style={styles.searchStatus}>
+              <ActivityIndicator size="small" color={colors.primary} />
+              <Text style={[styles.helper, { color: colors.mutedForeground }]}>
+                {t(
+                  locationLookupPending
+                    ? "tabs.events.findingLocation"
+                    : "tabs.events.searchingPlaces",
+                )}
+              </Text>
+            </View>
+          ) : null}
+          {!locationLookupPending &&
+          !locationSearch.isFetching &&
+          matchingLocations.length === 0 ? (
+            locationSearch.isError ? (
+              <View style={styles.searchError}>
+                <Text style={[styles.helper, { color: colors.mutedForeground }]}>
+                  {t("tabs.events.placeSearchUnavailable")}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  testID="event-location-search-retry"
+                  onPress={() => void locationSearch.refetch()}
+                  style={[styles.searchRetry, { borderColor: colors.border }]}
+                >
+                  <Text style={[styles.searchRetryText, { color: colors.primary }]}>
+                    {t("common.retry")}
+                  </Text>
+                </Pressable>
+              </View>
+            ) : (
+              <Text style={[styles.helper, { color: colors.mutedForeground }]}>
+                {t(
+                  isHangout
+                    ? "tabs.events.planPlaceSelectionRequired"
+                    : "tabs.events.noPlaceResults",
+                )}
+              </Text>
+            )
+          ) : null}
+          {!locationLookupPending &&
+            matchingLocations.map((place) => (
+              <Pressable
+                key={place.placeId}
+                accessibilityRole="button"
+                testID={`event-location-result-${place.placeId}`}
+                onPress={() => {
+                  setLocation(place.label);
+                  setSelectedPlace(place);
+                  setLocationQuery("");
+                }}
+                style={[styles.locationResult, { borderBottomColor: colors.border }]}
+              >
+                <Feather name="map-pin" size={16} color={colors.primary} />
+                <View style={styles.locationResultCopy}>
+                  <Text style={[styles.locationResultName, { color: colors.text }]}>
+                    {place.name}
+                  </Text>
+                  <Text style={[styles.locationResultLabel, { color: colors.mutedForeground }]}>
+                    {place.label}
+                  </Text>
+                </View>
+              </Pressable>
+            ))}
+          <Text style={[styles.attribution, { color: colors.mutedForeground }]}>
+            © OpenStreetMap contributors
+          </Text>
+        </View>
+      ) : (
+        <Text style={[styles.helper, styles.essentialHint, { color: colors.mutedForeground }]}>
+          {t(
+            isHangout
+              ? "tabs.events.planPlaceSelectionRequired"
+              : "tabs.events.locationSearchHelper",
+          )}
+        </Text>
+      )}
+      <DateTimePicker
+        label={t("tabs.events.starts")}
+        mode="datetime"
+        value={startsAt}
+        onChange={setStartsAt}
+        timePickerPresentation="sheet"
+        primaryColor={colors.primary}
+        labelColor={colors.mutedForeground}
+        rowBg={colors.background}
+        valueColor={colors.text}
+        chevronColor={colors.mutedForeground}
+        isDark={isDark}
+      />
+    </View>
+  );
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -579,8 +720,8 @@ export default function CommunityEventForm({
       </View>
       <KeyboardAwareScrollViewCompat
         style={styles.scroll}
-        contentContainerStyle={[styles.form, { paddingBottom: insets.bottom + 24 }]}
-        bottomOffset={24}
+        contentContainerStyle={[styles.form, { paddingBottom: 24 }]}
+        bottomOffset={96}
         keyboardShouldPersistTaps="handled"
       >
         {!isEditing && creationUsage.data ? (
@@ -671,6 +812,140 @@ export default function CommunityEventForm({
           titleLabel={t(isHangout ? "tabs.events.hangoutName" : "tabs.events.eventName")}
           titleTestID="community-event-title"
         />
+        {renderEssentials()}
+        {!isHangout ? (
+          <View
+            style={[
+              styles.inviteLinkCard,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+            testID="community-event-audience"
+          >
+            <View style={styles.inviteLinkRow}>
+              <Feather name="lock" size={17} color={colors.primary} />
+              <View style={styles.inviteLinkCopy}>
+                <Text style={[styles.inviteLinkTitle, { color: colors.text }]}>
+                  {t("tabs.events.friendPlanTitle")}
+                </Text>
+                <Text style={[styles.helper, { color: colors.mutedForeground }]}>
+                  {inviteeUids.length > 0
+                    ? `${t("tabs.events.inviteMatches")} · ${inviteeUids.length}`
+                    : t("tabs.events.friendPlanHint")}
+                </Text>
+              </View>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: showInviteePicker }}
+              testID="toggle-event-invitees"
+              onPress={() => setShowInviteePicker((current) => !current)}
+              style={[
+                styles.inviteeToggle,
+                { borderColor: colors.border, backgroundColor: colors.background },
+              ]}
+            >
+              <Text style={[styles.inviteeToggleText, { color: colors.primary }]}>
+                {t("tabs.events.inviteMatches")}
+              </Text>
+              <Feather
+                name={showInviteePicker ? "chevron-up" : "chevron-down"}
+                size={16}
+                color={colors.primary}
+              />
+            </Pressable>
+            {showInviteePicker ? (
+              connections.length === 0 ? (
+                <Text style={[styles.helper, { color: colors.mutedForeground }]}>
+                  {t("tabs.events.noMatches")}
+                </Text>
+              ) : (
+                connections.map((connection) => {
+                  const selected = inviteeUids.includes(connection.id);
+                  return (
+                    <Pressable
+                      key={connection.id}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: selected }}
+                      onPress={() => toggleInvitee(connection.id)}
+                      style={[styles.matchRow, { borderBottomColor: colors.border }]}
+                    >
+                      <Text style={[styles.matchName, { color: colors.text }]}>
+                        {connection.realName}
+                      </Text>
+                      <Feather
+                        name={selected ? "check-square" : "square"}
+                        size={20}
+                        color={selected ? colors.primary : colors.mutedForeground}
+                      />
+                    </Pressable>
+                  );
+                })
+              )
+            ) : null}
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: inviteLinkEnabled }}
+              onPress={() => setInviteLinkEnabled((current) => !current)}
+              style={styles.inviteLinkRow}
+            >
+              <View style={styles.inviteLinkCopy}>
+                <Text style={[styles.inviteLinkTitle, { color: colors.text }]}>
+                  {t("tabs.events.inviteLinkTitle")}
+                </Text>
+              </View>
+              <Feather
+                name={inviteLinkEnabled ? "check-square" : "square"}
+                size={20}
+                color={inviteLinkEnabled ? colors.primary : colors.mutedForeground}
+              />
+            </Pressable>
+            {inviteLinkEnabled ? (
+              <View style={styles.passcodeSection}>
+                <Pressable
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: requireInvitePasscode }}
+                  onPress={() => setRequireInvitePasscode((current) => !current)}
+                  style={styles.inviteLinkRow}
+                >
+                  <Text style={[styles.matchName, { color: colors.text }]}>
+                    {t("tabs.events.passcodeToggle")}
+                  </Text>
+                  <Feather
+                    name={requireInvitePasscode ? "check-square" : "square"}
+                    size={20}
+                    color={requireInvitePasscode ? colors.primary : colors.mutedForeground}
+                  />
+                </Pressable>
+                {requireInvitePasscode ? (
+                  <TextInput
+                    accessibilityLabel={t("tabs.events.passcodeToggle")}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    maxLength={64}
+                    onChangeText={setInvitePasscode}
+                    placeholder={
+                      isEditing && initial?.invitePasscodeRequired
+                        ? t("tabs.events.passcodeKeepPlaceholder")
+                        : t("tabs.events.passcodePlaceholder")
+                    }
+                    placeholderTextColor={colors.mutedForeground}
+                    secureTextEntry
+                    style={[
+                      styles.input,
+                      {
+                        minHeight: 44,
+                        color: colors.text,
+                        borderColor: colors.border,
+                        backgroundColor: colors.background,
+                      },
+                    ]}
+                    value={invitePasscode}
+                  />
+                ) : null}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded: showOptionalDetails }}
@@ -782,29 +1057,7 @@ export default function CommunityEventForm({
           </View>
           </View>
         ) : null}
-        {planMode ? (
-          <View
-            style={[
-              styles.planIntro,
-              {
-                backgroundColor: isHangout ? colors.card : colors.primarySoft,
-                borderColor: isHangout ? colors.border : colors.primary,
-                borderLeftWidth: isHangout ? 1 : 4,
-              },
-            ]}
-          >
-            <Feather name={isHangout ? "users" : "lock"} size={18} color={colors.primary} />
-            <View style={styles.planIntroCopy}>
-              <Text style={[styles.planIntroTitle, { color: colors.text }]}>
-                {t(isHangout ? "tabs.events.quickPlanHint" : "tabs.events.friendPlanTitle")}
-              </Text>
-              <Text style={[styles.helper, { color: colors.mutedForeground }]}>
-                {t(isHangout ? "tabs.events.joinApprovalHint" : "tabs.events.friendPlanHint")}
-              </Text>
-            </View>
-          </View>
-        ) : null}
-        {isHangout && explorerStatus.data?.isVerifiedExplorer ? (
+        {showOptionalDetails && isHangout && explorerStatus.data?.isVerifiedExplorer ? (
           <View
             style={[
               styles.inviteLinkCard,
@@ -948,118 +1201,6 @@ export default function CommunityEventForm({
             />
           </>
         ) : null}
-        <Text style={[styles.label, { color: colors.text }]}>
-          {t("tabs.events.location")}
-        </Text>
-        <TextInput
-          value={location}
-          onChangeText={(value) => {
-            setLocation(value);
-            setSelectedPlace(null);
-          }}
-          onFocus={() => void captureLocationForNearbySuggestions()}
-          placeholder={t(
-            isHangout
-              ? "tabs.events.planLocationSearchHint"
-              : "tabs.events.locationSearchHint",
-          )}
-          placeholderTextColor={colors.mutedForeground}
-          maxLength={200}
-          style={[
-            styles.input,
-            { color: colors.text, backgroundColor: colors.card, borderColor: colors.border },
-          ]}
-          accessibilityLabel={t("tabs.events.location")}
-        />
-        {selectedPlace ? (
-          <View style={styles.selectedLocation} testID="event-selected-location">
-            <Feather name="check-circle" size={15} color={colors.primary} />
-            <Text style={[styles.selectedLocationText, { color: colors.primary }]}>
-              {selectedPlace.name}
-            </Text>
-          </View>
-        ) : null}
-        {!selectedPlace && locationQuery.length >= 3 ? (
-          <View
-            style={[
-              styles.locationResults,
-              { backgroundColor: colors.card, borderColor: colors.border },
-            ]}
-          >
-            {locationLookupPending || locationSearch.isFetching ? (
-              <View style={styles.searchStatus}>
-                <ActivityIndicator size="small" color={colors.primary} />
-                <Text style={[styles.helper, { color: colors.mutedForeground }]}>
-                  {t(
-                    locationLookupPending
-                      ? "tabs.events.findingLocation"
-                      : "tabs.events.searchingPlaces",
-                  )}
-                </Text>
-              </View>
-            ) : null}
-            {!locationLookupPending &&
-            !locationSearch.isFetching &&
-            matchingLocations.length === 0 ? (
-              <Text style={[styles.helper, { color: colors.mutedForeground }]}>
-                {t(
-                  planMode
-                    ? "tabs.events.planPlaceSelectionRequired"
-                    : "tabs.events.noPlaceResults",
-                )}
-              </Text>
-            ) : null}
-            {!locationLookupPending && matchingLocations.map((place) => (
-              <Pressable
-                key={place.placeId}
-                accessibilityRole="button"
-                testID={`event-location-result-${place.placeId}`}
-                onPress={() => {
-                  setLocation(place.label);
-                  setSelectedPlace(place);
-                  setLocationQuery("");
-                }}
-                style={[styles.locationResult, { borderBottomColor: colors.border }]}
-              >
-                <Feather name="map-pin" size={16} color={colors.primary} />
-                <View style={styles.locationResultCopy}>
-                  <Text style={[styles.locationResultName, { color: colors.text }]}>
-                    {place.name}
-                  </Text>
-                  <Text style={[styles.locationResultLabel, { color: colors.mutedForeground }]}>
-                    {place.label}
-                  </Text>
-                </View>
-              </Pressable>
-            ))}
-            <Text style={[styles.attribution, { color: colors.mutedForeground }]}>
-              © OpenStreetMap contributors
-            </Text>
-          </View>
-        ) : (
-          <Text style={[styles.helper, { color: colors.mutedForeground }]}>
-            {t(
-              isHangout
-                ? "tabs.events.planPlaceSelectionRequired"
-                : "tabs.events.locationSearchHelper",
-            )}
-          </Text>
-        )}
-
-        <DateTimePicker
-          label={t("tabs.events.starts")}
-          mode="datetime"
-          value={startsAt}
-          onChange={setStartsAt}
-          timePickerPresentation={isHangout ? "inline" : "sheet"}
-          primaryColor={colors.primary}
-          labelColor={colors.mutedForeground}
-          rowBg={colors.card}
-          valueColor={colors.text}
-          chevronColor={colors.mutedForeground}
-          isDark={isDark}
-        />
-
         {showOptionalDetails && !isHangout ? (
           <View style={{ gap: 10 }}>
             <Text style={[styles.label, { color: colors.text }]}>
@@ -1204,119 +1345,17 @@ export default function CommunityEventForm({
           </View>
         ) : null}
 
-        {!isHangout ? (
-          <>
-            <View style={styles.matchesSection}>
-            <Text style={[styles.label, { color: colors.text }]}>
-              {t("tabs.events.inviteMatches")}
-            </Text>
-            {connections.length === 0 ? (
-              <Text style={[styles.helper, { color: colors.mutedForeground }]}>
-                {t("tabs.events.noMatches")}
-              </Text>
-            ) : (
-              connections.map((connection) => {
-                const selected = inviteeUids.includes(connection.id);
-                return (
-                  <Pressable
-                    key={connection.id}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: selected }}
-                    onPress={() => toggleInvitee(connection.id)}
-                    style={[styles.matchRow, { borderBottomColor: colors.border }]}
-                  >
-                    <Text style={[styles.matchName, { color: colors.text }]}>
-                      {connection.realName}
-                    </Text>
-                    <Feather
-                      name={selected ? "check-square" : "square"}
-                      size={21}
-                      color={selected ? colors.primary : colors.mutedForeground}
-                    />
-                  </Pressable>
-                );
-              })
-            )}
-            </View>
-
-          <View
-            style={[
-              styles.inviteLinkCard,
-              { backgroundColor: colors.card, borderColor: colors.border },
-            ]}
-          >
-            <Pressable
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: inviteLinkEnabled }}
-              onPress={() => setInviteLinkEnabled((current) => !current)}
-              style={styles.inviteLinkRow}
-            >
-              <View style={styles.inviteLinkCopy}>
-                <Text style={[styles.inviteLinkTitle, { color: colors.text }]}>
-                  {t("tabs.events.inviteLinkTitle")}
-                </Text>
-                <Text style={[styles.helper, { color: colors.mutedForeground }]}>
-                  {t("tabs.events.inviteLinkDescription")}
-                </Text>
-              </View>
-              <Feather
-                name={inviteLinkEnabled ? "check-square" : "square"}
-                size={21}
-                color={inviteLinkEnabled ? colors.primary : colors.mutedForeground}
-              />
-            </Pressable>
-            {inviteLinkEnabled ? (
-              <View style={styles.passcodeSection}>
-                <Pressable
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: requireInvitePasscode }}
-                  onPress={() => setRequireInvitePasscode((current) => !current)}
-                  style={styles.inviteLinkRow}
-                >
-                  <Text style={[styles.matchName, { color: colors.text }]}>
-                    {t("tabs.events.passcodeToggle")}
-                  </Text>
-                  <Feather
-                    name={requireInvitePasscode ? "check-square" : "square"}
-                    size={21}
-                    color={requireInvitePasscode ? colors.primary : colors.mutedForeground}
-                  />
-                </Pressable>
-                {requireInvitePasscode ? (
-                  <>
-                    <TextInput
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      maxLength={64}
-                      onChangeText={setInvitePasscode}
-                      placeholder={
-                        isEditing && initial?.invitePasscodeRequired
-                          ? t("tabs.events.passcodeKeepPlaceholder")
-                          : t("tabs.events.passcodePlaceholder")
-                      }
-                      placeholderTextColor={colors.mutedForeground}
-                      secureTextEntry
-                      style={[
-                        styles.input,
-                        {
-                          color: colors.text,
-                          borderColor: colors.border,
-                          backgroundColor: colors.background,
-                        },
-                      ]}
-                      value={invitePasscode}
-                    />
-                    <Text style={[styles.helper, { color: colors.mutedForeground }]}>
-                      {t("tabs.events.passcodeShareReminder")}
-                    </Text>
-                  </>
-                ) : null}
-              </View>
-            ) : null}
-          </View>
-          </>
-        ) : null}
-
+      </KeyboardAwareScrollViewCompat>
+      <View
+        style={[
+          styles.stickyFooter,
+          {
+            paddingBottom: Math.max(insets.bottom, 10),
+            backgroundColor: colors.background,
+            borderTopColor: colors.border,
+          },
+        ]}
+      >
         {formError ? (
           <Text accessibilityRole="alert" style={[styles.error, { color: colors.destructive }]}>
             {formError}
@@ -1357,13 +1396,19 @@ export default function CommunityEventForm({
             </Text>
           )}
         </Pressable>
-      </KeyboardAwareScrollViewCompat>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  stickyFooter: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 10,
+    paddingHorizontal: 16,
+    gap: 7,
+  },
   quotaCard: {
     borderWidth: 1,
     borderRadius: 12,
@@ -1386,9 +1431,24 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 18, fontWeight: "700" },
   scroll: { flex: 1 },
   form: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 18, gap: 12 },
-  planIntro: { borderWidth: 1, borderTopLeftRadius: 28, borderBottomRightRadius: 20, padding: 16, flexDirection: "row", alignItems: "flex-start", gap: 12, marginVertical: 3 },
-  planIntroCopy: { flex: 1 },
-  planIntroTitle: { fontSize: 14, fontWeight: "700", lineHeight: 20 },
+  essentialsCard: {
+    borderWidth: 1,
+    borderRadius: 18,
+    padding: 12,
+    gap: 8,
+  },
+  essentialInput: { minHeight: 44, borderRadius: 12, paddingVertical: 9 },
+  essentialHint: { paddingVertical: 0 },
+  inviteeToggle: {
+    minHeight: 38,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 11,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  inviteeToggleText: { fontSize: 12, fontWeight: "600" },
   activityKindChoices: { flexDirection: "row", gap: 9 },
   activityKindChoice: {
     flex: 1,
@@ -1438,7 +1498,6 @@ const styles = StyleSheet.create({
   visibilityOption: { borderWidth: 1, borderTopLeftRadius: 24, borderBottomRightRadius: 18, padding: 15 },
   visibilityTitle: { fontSize: 14, fontWeight: "700" },
   visibilityText: { fontSize: 12, lineHeight: 17, marginTop: 4 },
-  matchesSection: { marginTop: 6 },
   inviteLinkCard: { borderWidth: 1, borderTopLeftRadius: 26, borderBottomRightRadius: 20, padding: 15, gap: 14, marginTop: 4 },
   inviteLinkRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   inviteLinkCopy: { flex: 1, gap: 4 },

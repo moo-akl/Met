@@ -206,10 +206,21 @@ describe("CommunityEventForm location suggestions", () => {
 
     expect(findByTestId(root, "community-event-title").props.value).toBe("dinner");
     expect(
-      root.root.find(
+      findByTestId(root, "live-invite-preview")
+        .findAllByType(Text)
+        .some((node) =>
+          node.props.children === "Let's have dinner at Riverside Café tomorrow.",
+        ),
+    ).toBe(true);
+    expect(
+      root.root.findAll(
         (node) => node.props.placeholder === "tabs.events.hangoutDescription",
-      ).props.value,
-    ).toBe("Let's have dinner at Riverside Café tomorrow.");
+      ),
+    ).toHaveLength(0);
+    expect(
+      findByTestId(root, "toggle-event-optional-details").props.accessibilityState
+        .expanded,
+    ).toBe(false);
     expect(
       root.root.find(
         (node) => node.props.accessibilityLabel === "tabs.events.location",
@@ -436,12 +447,8 @@ describe("DateTimePicker platform behavior", () => {
         <CommunityEventForm mode="create" planKind="hangout" />,
       );
     });
-    act(() => {
-      findByTestId(root, "toggle-event-optional-details").props.onPress();
-    });
-
     expect(findByTestId(root, "date-time-picker-datetime")).toBeTruthy();
-    expect(root.root.findByType(DateTimePicker).props.timePickerPresentation).toBe("inline");
+    expect(root.root.findByType(DateTimePicker).props.timePickerPresentation).toBe("sheet");
     expect(root.root.findByType(DateTimePicker).props.valueColor).toBe("#111");
     expect(root.root.findByType(DateTimePicker).props.chevronColor).toBe("#666");
     const textLabels = root.root
@@ -450,10 +457,9 @@ describe("DateTimePicker platform behavior", () => {
       .filter((child): child is string => typeof child === "string");
     expect(textLabels).toContain("tabs.events.createHangout");
     expect(
-      root.root.findByProps({ accessibilityLabel: "tabs.events.addHangoutPhoto" }),
-    ).toBeTruthy();
-    expect(textLabels).toContain("tabs.events.addPhotos");
-    expect(root.root.findByProps({ testID: "button-add-hangout-cover" })).toBeTruthy();
+      root.root.findAllByProps({ accessibilityLabel: "tabs.events.addHangoutPhoto" }),
+    ).toHaveLength(0);
+    expect(root.root.findAllByProps({ testID: "button-add-hangout-cover" })).toHaveLength(0);
     expect(textLabels).not.toContain("tabs.events.editEvent");
     expect(textLabels).not.toContain("tabs.events.eventName");
     expect(textLabels).not.toContain("tabs.events.addEventPhoto");
@@ -461,14 +467,22 @@ describe("DateTimePicker platform behavior", () => {
       (node) => node.props.placeholder === "tabs.events.hangoutName",
     );
     expect(
-      root.root.find((node) => node.props.placeholder === "tabs.events.hangoutDescription"),
-    ).toBeTruthy();
-    expect(
-      root.root.findAllByType(Text).filter((node) =>
-        node.props.children === "tabs.events.hangoutName" ||
-        node.props.children === "tabs.events.hangoutDescription",
+      root.root.findAll(
+        (node) => node.props.placeholder === "tabs.events.hangoutDescription",
       ),
-    ).toHaveLength(2);
+    ).toHaveLength(0);
+    act(() => {
+      findByTestId(root, "toggle-event-optional-details").props.onPress();
+    });
+    expect(root.root.findByProps({ testID: "button-add-hangout-cover" })).toBeTruthy();
+    expect(
+      root.root.find(
+        (node) => node.props.placeholder === "tabs.events.hangoutDescription",
+      ),
+    ).toBeTruthy();
+    act(() => {
+      findByTestId(root, "toggle-event-optional-details").props.onPress();
+    });
     const locationInput = root.root.find(
       (node) => node.props.accessibilityLabel === "tabs.events.location",
     );

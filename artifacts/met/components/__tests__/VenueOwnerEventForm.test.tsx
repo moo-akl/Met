@@ -195,9 +195,13 @@ describe("VenueOwnerEventForm", () => {
     await fireEvent.press(screen.getByTestId("local-draft-apply"));
 
     expect(screen.getByTestId("venue-event-title").props.value).toBe("dinner");
-    expect(
-      screen.getByTestId("venue-event-description").props.value,
-    ).toBe("Let's have dinner at Riverside Café tomorrow.");
+    expect(screen.queryByTestId("venue-event-description")).toBeNull();
+    await fireEvent.press(
+      screen.getByTestId("venue-event-toggle-optional-details"),
+    );
+    expect(screen.getByTestId("venue-event-description").props.value).toBe(
+      "Let's have dinner at Riverside Café tomorrow.",
+    );
     expect(screen.getByTestId("local-draft-status")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("venue-event-save"));
 

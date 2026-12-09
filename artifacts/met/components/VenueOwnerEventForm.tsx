@@ -294,6 +294,8 @@ function EventFormFields({
           (initial?.description?.trim() ||
             initial?.welcomeNote?.trim() ||
             initialGalleryUrls.length ||
+            initial?.endsAt ||
+            initial?.isPublished === false ||
             initial?.contactPhone ||
             initial?.websiteUrl ||
             initial?.publicEmail),
@@ -311,7 +313,6 @@ function EventFormFields({
   const applyLocalDraft = (draft: { title: string; description: string }) => {
     setTitle(draft.title);
     setDescription(draft.description);
-    setShowOptionalDetails(true);
     setFormError("");
   };
 
@@ -445,21 +446,21 @@ function EventFormFields({
       <KeyboardAwareScrollViewCompat
         contentContainerStyle={[
           styles.formContent,
-          { paddingBottom: insetsBottom + 28 },
+          { paddingBottom: 24 },
         ]}
-        bottomOffset={72}
+        bottomOffset={96}
         keyboardDismissMode="on-drag"
       >
-        <View style={styles.intro}>
-          <Text style={[styles.heading, { color: colors.text }]}>
-            {mode === "create" ? "Bring people together" : "Update your event"}
-          </Text>
-          <Text style={[styles.subheading, { color: colors.mutedForeground }]}>
-            {mode === "create"
-              ? "Create an event guests can find and RSVP to in Met."
-              : "Changes appear in Met for guests who can see this event."}
-          </Text>
-        </View>
+        {mode === "edit" ? (
+          <View style={styles.intro}>
+            <Text style={[styles.heading, { color: colors.text }]}>
+              Update your event
+            </Text>
+            <Text style={[styles.subheading, { color: colors.mutedForeground }]}>
+              Changes appear in Met for guests who can see this event.
+            </Text>
+          </View>
+        ) : null}
 
         <FormSection title="Event details" colors={colors}>
           <LocalDraftCanvas
@@ -482,36 +483,6 @@ function EventFormFields({
           />
         </FormSection>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ expanded: showOptionalDetails }}
-          testID="venue-event-toggle-optional-details"
-          onPress={() => setShowOptionalDetails((current) => !current)}
-          style={[
-            styles.optionalDetailsToggle,
-            { borderColor: colors.border, backgroundColor: colors.card },
-          ]}
-        >
-          <View style={styles.optionalDetailsLabel}>
-            <Feather
-              name={showOptionalDetails ? "minus-circle" : "plus-circle"}
-              size={16}
-              color={colors.primary}
-            />
-            <Text style={[styles.optionalDetailsText, { color: colors.text }]}>
-              {t(
-                showOptionalDetails
-                  ? "tabs.events.localDraftShowLess"
-                  : "tabs.events.localDraftShowMore",
-              )}
-            </Text>
-          </View>
-          <Feather
-            name={showOptionalDetails ? "chevron-up" : "chevron-down"}
-            size={16}
-            color={colors.mutedForeground}
-          />
-        </Pressable>
         {showOptionalDetails ? (
           <FormSection title="Optional details" colors={colors}>
             <FieldLabel label="Description" colors={colors} />
@@ -607,40 +578,44 @@ function EventFormFields({
             chevronColor={colors.mutedForeground}
             isDark={isDark}
           />
-          <View style={styles.optionalRow}>
-            <View style={styles.optionalCopy}>
-              <Text style={[styles.fieldLabel, { color: colors.text }]}>End time</Text>
-              <Text style={[styles.helper, { color: colors.mutedForeground }]}>
-                Optional
-              </Text>
-            </View>
-            <ToggleButton
-              selected={hasEndTime}
-              label={hasEndTime ? "Add end time" : "Add"}
-              testID="venue-event-toggle-end-time"
-              onPress={() => {
-                if (!hasEndTime && endsAt <= startsAt) {
-                  setEndsAt(new Date(startsAt.getTime() + 2 * 60 * 60 * 1000));
-                }
-                setHasEndTime((current) => !current);
-              }}
-              colors={colors}
-            />
-          </View>
-          {hasEndTime ? (
-            <DateTimePicker
-              label="Ends"
-              mode="datetime"
-              value={endsAt}
-              onChange={setEndsAt}
-              primaryColor={colors.primary}
-              labelColor={colors.mutedForeground}
-              rowBg={colors.card}
-              valueColor={colors.text}
-              chevronColor={colors.mutedForeground}
-              isDark={isDark}
-              optional
-            />
+          {showOptionalDetails ? (
+            <>
+              <View style={styles.optionalRow}>
+                <View style={styles.optionalCopy}>
+                  <Text style={[styles.fieldLabel, { color: colors.text }]}>End time</Text>
+                  <Text style={[styles.helper, { color: colors.mutedForeground }]}>
+                    Optional
+                  </Text>
+                </View>
+                <ToggleButton
+                  selected={hasEndTime}
+                  label={hasEndTime ? "Add end time" : "Add"}
+                  testID="venue-event-toggle-end-time"
+                  onPress={() => {
+                    if (!hasEndTime && endsAt <= startsAt) {
+                      setEndsAt(new Date(startsAt.getTime() + 2 * 60 * 60 * 1000));
+                    }
+                    setHasEndTime((current) => !current);
+                  }}
+                  colors={colors}
+                />
+              </View>
+              {hasEndTime ? (
+                <DateTimePicker
+                  label="Ends"
+                  mode="datetime"
+                  value={endsAt}
+                  onChange={setEndsAt}
+                  primaryColor={colors.primary}
+                  labelColor={colors.mutedForeground}
+                  rowBg={colors.card}
+                  valueColor={colors.text}
+                  chevronColor={colors.mutedForeground}
+                  isDark={isDark}
+                  optional
+                />
+              ) : null}
+            </>
           ) : null}
         </FormSection>
 
@@ -662,12 +637,6 @@ function EventFormFields({
               testID="venue-event-visibility-invite"
             />
           </View>
-          <Text style={[styles.helper, { color: colors.mutedForeground }]}>
-            {visibility === "public"
-              ? "Published events appear in Met's Events feed."
-              : "After publishing, share the invitation link from your event list."}
-          </Text>
-
           <FieldLabel label="Capacity" colors={colors} />
           <TextInput
             accessibilityLabel="Event capacity"
@@ -681,39 +650,74 @@ function EventFormFields({
             style={inputStyle}
           />
 
-          <FieldLabel label="RSVP reminders" colors={colors} />
-          <View style={styles.reminders}>
-            {([24, 2] as const).map((hours) => {
-              const selected = reminders.includes(hours);
-              return (
-                <Pressable
-                  key={hours}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: selected }}
-                  accessibilityLabel={`Remind guests ${hours} hours before`}
-                  testID={`venue-event-reminder-${hours}`}
-                  onPress={() => toggleReminder(hours)}
-                  style={[
-                    styles.reminderChip,
-                    {
-                      backgroundColor: selected ? colors.primarySoft : colors.card,
-                      borderColor: selected ? colors.primary : colors.border,
-                    },
-                  ]}
-                >
-                  <Feather
-                    name={selected ? "check-circle" : "circle"}
-                    size={16}
-                    color={selected ? colors.primary : colors.mutedForeground}
-                  />
-                  <Text style={[styles.reminderText, { color: colors.text }]}>
-                    {hours === 24 ? "24 hours before" : "2 hours before"}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          {showOptionalDetails ? (
+            <>
+              <FieldLabel label="RSVP reminders" colors={colors} />
+              <View style={styles.reminders}>
+                {([24, 2] as const).map((hours) => {
+                  const selected = reminders.includes(hours);
+                  return (
+                    <Pressable
+                      key={hours}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: selected }}
+                      accessibilityLabel={`Remind guests ${hours} hours before`}
+                      testID={`venue-event-reminder-${hours}`}
+                      onPress={() => toggleReminder(hours)}
+                      style={[
+                        styles.reminderChip,
+                        {
+                          backgroundColor: selected ? colors.primarySoft : colors.card,
+                          borderColor: selected ? colors.primary : colors.border,
+                        },
+                      ]}
+                    >
+                      <Feather
+                        name={selected ? "check-circle" : "circle"}
+                        size={16}
+                        color={selected ? colors.primary : colors.mutedForeground}
+                      />
+                      <Text style={[styles.reminderText, { color: colors.text }]}>
+                        {hours === 24 ? "24 hours before" : "2 hours before"}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </>
+          ) : null}
         </FormSection>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showOptionalDetails }}
+          testID="venue-event-toggle-optional-details"
+          onPress={() => setShowOptionalDetails((current) => !current)}
+          style={[
+            styles.optionalDetailsToggle,
+            { borderColor: colors.border, backgroundColor: colors.card },
+          ]}
+        >
+          <View style={styles.optionalDetailsLabel}>
+            <Feather
+              name={showOptionalDetails ? "minus-circle" : "plus-circle"}
+              size={16}
+              color={colors.primary}
+            />
+            <Text style={[styles.optionalDetailsText, { color: colors.text }]}>
+              {t(
+                showOptionalDetails
+                  ? "tabs.events.localDraftShowLess"
+                  : "tabs.events.localDraftShowMore",
+              )}
+            </Text>
+          </View>
+          <Feather
+            name={showOptionalDetails ? "chevron-up" : "chevron-down"}
+            size={16}
+            color={colors.mutedForeground}
+          />
+        </Pressable>
 
         {showOptionalDetails ? (
           <FormSection title="Contact" colors={colors}>
@@ -757,28 +761,41 @@ function EventFormFields({
           </FormSection>
         ) : null}
 
-        <FormSection title="Publishing" colors={colors}>
-          <View style={styles.optionalRow}>
-            <View style={styles.optionalCopy}>
-              <Text style={[styles.fieldLabel, { color: colors.text }]}>
-                {isPublished ? "Published" : "Draft"}
-              </Text>
-              <Text style={[styles.helper, { color: colors.mutedForeground }]}>
-                {isPublished
-                  ? "Guests can find this event when it's public."
-                  : "Only venue managers can see this draft."}
-              </Text>
+        {showOptionalDetails ? (
+          <FormSection title="Publishing" colors={colors}>
+            <View style={styles.optionalRow}>
+              <View style={styles.optionalCopy}>
+                <Text style={[styles.fieldLabel, { color: colors.text }]}>
+                  {isPublished ? "Published" : "Draft"}
+                </Text>
+                <Text style={[styles.helper, { color: colors.mutedForeground }]}>
+                  {isPublished
+                    ? "Guests can find this event when it's public."
+                    : "Only venue managers can see this draft."}
+                </Text>
+              </View>
+              <ToggleButton
+                selected={isPublished}
+                label={isPublished ? "Published" : "Draft"}
+                testID="venue-event-toggle-published"
+                onPress={() => setIsPublished((current) => !current)}
+                colors={colors}
+              />
             </View>
-            <ToggleButton
-              selected={isPublished}
-              label={isPublished ? "Published" : "Draft"}
-              testID="venue-event-toggle-published"
-              onPress={() => setIsPublished((current) => !current)}
-              colors={colors}
-            />
-          </View>
-        </FormSection>
+          </FormSection>
+        ) : null}
 
+      </KeyboardAwareScrollViewCompat>
+      <View
+        style={[
+          styles.stickyFooter,
+          {
+            paddingBottom: Math.max(insetsBottom, 10),
+            backgroundColor: colors.background,
+            borderTopColor: colors.border,
+          },
+        ]}
+      >
         {formError ? (
           <Text accessibilityRole="alert" style={[styles.error, { color: colors.destructive }]}>
             {formError}
@@ -821,15 +838,7 @@ function EventFormFields({
             </>
           )}
         </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          testID="venue-event-cancel"
-          onPress={onBack}
-          style={styles.cancelButton}
-        >
-          <Text style={[styles.cancelText, { color: colors.mutedForeground }]}>Cancel</Text>
-        </Pressable>
-      </KeyboardAwareScrollViewCompat>
+      </View>
     </View>
   );
 }
@@ -934,6 +943,12 @@ function SegmentOption({
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  stickyFooter: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 10,
+    paddingHorizontal: 16,
+    gap: 7,
+  },
   state: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 24 },
   stateText: { fontSize: 14, fontFamily: "Inter_500Medium", textAlign: "center" },
   retryButton: { minHeight: 42, borderWidth: 1, borderRadius: 999, justifyContent: "center", paddingHorizontal: 20 },
@@ -981,6 +996,4 @@ const styles = StyleSheet.create({
   error: { fontSize: 13, lineHeight: 19, fontFamily: "Inter_500Medium" },
   saveButton: { minHeight: 52, borderRadius: 16, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 2 },
   saveText: { fontSize: 15, fontFamily: "Inter_700Bold" },
-  cancelButton: { minHeight: 44, alignItems: "center", justifyContent: "center" },
-  cancelText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
 });
