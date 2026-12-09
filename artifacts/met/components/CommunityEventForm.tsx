@@ -20,6 +20,7 @@ import * as Clipboard from "expo-clipboard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DateTimePicker } from "@/components/DateTimePicker";
+import LocalDraftCanvas from "@/components/LocalDraftCanvas";
 import { EventWelcomeNoteEditor } from "@/components/EventWelcomeNoteEditor";
 import { EventPhotoUploadStatus } from "@/components/EventPhotoUploadStatus";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
@@ -82,7 +83,8 @@ export default function CommunityEventForm({
 }: Props) {
   const isEditing = mode === "edit" && Boolean(initial);
   const planMode = true;
-  const isHangout = planKind === "hangout";
+  const [activityKind, setActivityKind] = useState<"friends" | "hangout">(planKind);
+  const isHangout = activityKind === "hangout";
   const deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const recurrenceTimeZone = initial?.repeatFrequency
     ? initial.recurrenceTimeZone || deviceTimeZone
@@ -127,6 +129,16 @@ export default function CommunityEventForm({
         : [];
   const photoUploads = useVenueEventPhotoUploads(authedUid, initialGalleryUrls);
   const galleryPhotos = photoUploads.uploadedUrls;
+  const [showOptionalDetails, setShowOptionalDetails] = useState(
+    () =>
+      Boolean(
+        isEditing &&
+          (initial?.description?.trim() ||
+            initial?.welcomeNote?.trim() ||
+            initialGalleryUrls.length ||
+            initial?.repeatFrequency),
+      ),
+  );
   const [repeatFrequency, setRepeatFrequency] = useState<
     "daily" | "weekly" | "monthly" | null
   >(initial?.repeatFrequency ?? null);
@@ -231,6 +243,33 @@ export default function CommunityEventForm({
     staleTime: 60_000,
   });
   const createInviteLink = useCreateCommunityEventInviteLink();
+  const previewDate = startsAt.toLocaleString(lang, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  const previewLocation =
+    selectedPlace?.name ||
+    location.trim() ||
+    t("tabs.events.planLocationSearchHint");
+
+  const applyLocalDraft = (draft: {
+    title: string;
+    description: string;
+  }) => {
+    setTitle(draft.title);
+    setDescription(draft.description);
+    setShowOptionalDetails(true);
+    setFormError("");
+  };
+
+  const chooseActivityKind = (next: "friends" | "hangout") => {
+    setActivityKind(next);
+    setFormError("");
+    if (next === "friends") setVerifiedExplorersOnly(false);
+  };
 
   const captureLocationForNearbySuggestions = async () => {
     if (deviceLocation || locationLookupStarted.current) return;
@@ -574,21 +613,96 @@ export default function CommunityEventForm({
             ) : null}
           </View>
         ) : null}
-        <Text style={[styles.label, { color: colors.text }]}>
-          {t(isHangout ? "tabs.events.hangoutName" : "tabs.events.eventName")}
-        </Text>
-        <TextInput
-          value={title}
-          onChangeText={setTitle}
-          placeholder={t(isHangout ? "tabs.events.hangoutName" : "tabs.events.eventName")}
-          placeholderTextColor={colors.mutedForeground}
-          maxLength={120}
-          style={[
-            styles.input,
-            { color: colors.text, backgroundColor: colors.card, borderColor: colors.border },
-          ]}
+        {!isEditing ? (
+          <View style={styles.activityKindChoices}>
+            {([
+              ["friends", "tabs.events.friendPlanTitle", "lock"],
+              ["hangout", "tabs.events.createHangout", "users"],
+            ] as const).map(([kind, labelKey, icon]) => {
+              const selected = activityKind === kind;
+              return (
+                <Pressable
+                  key={kind}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected }}
+                  testID={`create-activity-kind-${kind}`}
+                  onPress={() => chooseActivityKind(kind)}
+                  style={[
+                    styles.activityKindChoice,
+                    {
+                      backgroundColor: selected ? colors.primarySoft : colors.card,
+                      borderColor: selected ? colors.primary : colors.border,
+                    },
+                  ]}
+                >
+                  <Feather
+                    name={icon}
+                    size={15}
+                    color={selected ? colors.primary : colors.mutedForeground}
+                  />
+                  <Text
+                    style={[
+                      styles.activityKindLabel,
+                      { color: selected ? colors.primary : colors.text },
+                    ]}
+                  >
+                    {t(labelKey)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+        <LocalDraftCanvas
+          kind={isHangout ? "hangout" : "plan"}
+          activityLabel={t(
+            isHangout ? "tabs.events.createHangout" : "tabs.events.friendPlanTitle",
+          )}
+          audienceLabel={t(
+            isHangout ? "tabs.events.joinApprovalHint" : "tabs.events.friendPlanHint",
+          )}
+          dateLabel={previewDate}
+          description={description}
+          locationLabel={previewLocation}
+          onApplyDraft={applyLocalDraft}
+          onTitleChange={setTitle}
+          showDraftHelper={!isEditing}
+          title={title}
+          titleLabel={t(isHangout ? "tabs.events.hangoutName" : "tabs.events.eventName")}
+          titleTestID="community-event-title"
         />
-        <View style={{ gap: 10 }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showOptionalDetails }}
+          testID="toggle-event-optional-details"
+          onPress={() => setShowOptionalDetails((current) => !current)}
+          style={[
+            styles.optionalDetailsToggle,
+            { borderColor: colors.border, backgroundColor: colors.card },
+          ]}
+        >
+          <View style={styles.optionalDetailsLabel}>
+            <Feather
+              name={showOptionalDetails ? "minus-circle" : "plus-circle"}
+              size={16}
+              color={colors.primary}
+            />
+            <Text style={[styles.optionalDetailsText, { color: colors.text }]}>
+              {t(
+                showOptionalDetails
+                  ? "tabs.events.localDraftShowLess"
+                  : "tabs.events.localDraftShowMore",
+              )}
+            </Text>
+          </View>
+          <Feather
+            name={showOptionalDetails ? "chevron-up" : "chevron-down"}
+            size={16}
+            color={colors.mutedForeground}
+          />
+        </Pressable>
+        {showOptionalDetails ? (
+          <View style={{ gap: 10 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             <Text style={[styles.label, { color: colors.text, marginBottom: 0 }]}>
               {t("tabs.events.planPhotos")}
@@ -666,7 +780,8 @@ export default function CommunityEventForm({
               </Pressable>
             ) : null}
           </View>
-        </View>
+          </View>
+        ) : null}
         {planMode ? (
           <View
             style={[
@@ -805,30 +920,34 @@ export default function CommunityEventForm({
         />
           </>
         ) : null}
-        <Text style={[styles.label, { color: colors.text }]}>
-          {t(isHangout ? "tabs.events.hangoutDescription" : "tabs.events.details")}
-        </Text>
-        <TextInput
-          value={description}
-          onChangeText={setDescription}
-          placeholder={t(isHangout ? "tabs.events.hangoutDescription" : "tabs.events.details")}
-          placeholderTextColor={colors.mutedForeground}
-          multiline
-          maxLength={2000}
-          style={[
-            styles.input,
-            styles.multiline,
-            { color: colors.text, backgroundColor: colors.card, borderColor: colors.border },
-          ]}
-        />
-        <EventWelcomeNoteEditor
-          value={welcomeNote}
-          onChangeText={setWelcomeNote}
-          style={welcomeNoteStyle}
-          onStyleChange={setWelcomeNoteStyle}
-          colors={colors}
-          testIDPrefix="community-event-welcome-note"
-        />
+        {showOptionalDetails ? (
+          <>
+            <Text style={[styles.label, { color: colors.text }]}>
+              {t(isHangout ? "tabs.events.hangoutDescription" : "tabs.events.details")}
+            </Text>
+            <TextInput
+              value={description}
+              onChangeText={setDescription}
+              placeholder={t(isHangout ? "tabs.events.hangoutDescription" : "tabs.events.details")}
+              placeholderTextColor={colors.mutedForeground}
+              multiline
+              maxLength={2000}
+              style={[
+                styles.input,
+                styles.multiline,
+                { color: colors.text, backgroundColor: colors.card, borderColor: colors.border },
+              ]}
+            />
+            <EventWelcomeNoteEditor
+              value={welcomeNote}
+              onChangeText={setWelcomeNote}
+              style={welcomeNoteStyle}
+              onStyleChange={setWelcomeNoteStyle}
+              colors={colors}
+              testIDPrefix="community-event-welcome-note"
+            />
+          </>
+        ) : null}
         <Text style={[styles.label, { color: colors.text }]}>
           {t("tabs.events.location")}
         </Text>
@@ -853,7 +972,7 @@ export default function CommunityEventForm({
           accessibilityLabel={t("tabs.events.location")}
         />
         {selectedPlace ? (
-          <View style={styles.selectedLocation}>
+          <View style={styles.selectedLocation} testID="event-selected-location">
             <Feather name="check-circle" size={15} color={colors.primary} />
             <Text style={[styles.selectedLocationText, { color: colors.primary }]}>
               {selectedPlace.name}
@@ -941,7 +1060,7 @@ export default function CommunityEventForm({
           isDark={isDark}
         />
 
-        {!isHangout ? (
+        {showOptionalDetails && !isHangout ? (
           <View style={{ gap: 10 }}>
             <Text style={[styles.label, { color: colors.text }]}>
               {t("tabs.events.repeatPlan")}
@@ -1270,6 +1389,31 @@ const styles = StyleSheet.create({
   planIntro: { borderWidth: 1, borderTopLeftRadius: 28, borderBottomRightRadius: 20, padding: 16, flexDirection: "row", alignItems: "flex-start", gap: 12, marginVertical: 3 },
   planIntroCopy: { flex: 1 },
   planIntroTitle: { fontSize: 14, fontWeight: "700", lineHeight: 20 },
+  activityKindChoices: { flexDirection: "row", gap: 9 },
+  activityKindChoice: {
+    flex: 1,
+    minHeight: 44,
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 7,
+  },
+  activityKindLabel: { flexShrink: 1, fontSize: 12, fontWeight: "700" },
+  optionalDetailsToggle: {
+    minHeight: 44,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  optionalDetailsLabel: { flexDirection: "row", alignItems: "center", gap: 8 },
+  optionalDetailsText: { fontSize: 13, fontWeight: "600" },
   label: { fontSize: 14, fontWeight: "700", marginTop: 6 },
   input: { minHeight: 50, borderWidth: 1, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 13, fontSize: 15 },
   multiline: { minHeight: 104, textAlignVertical: "top", borderTopLeftRadius: 22, borderBottomRightRadius: 22 },

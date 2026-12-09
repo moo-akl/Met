@@ -186,6 +186,58 @@ beforeEach(() => {
 });
 
 describe("CommunityEventForm location suggestions", () => {
+  it("creates a local draft without choosing a date or confirming a place", () => {
+    let root!: renderer.ReactTestRenderer;
+    act(() => {
+      root = renderer.create(
+        <CommunityEventForm mode="create" planKind="hangout" />,
+      );
+    });
+    const initialStart = root.root.findByType(DateTimePicker).props.value as Date;
+    const ideaInput = findByTestId(root, "local-draft-idea");
+    act(() => {
+      ideaInput.props.onChangeText(
+        "Let's have dinner at Riverside Café tomorrow.",
+      );
+    });
+    act(() => {
+      findByTestId(root, "local-draft-apply").props.onPress();
+    });
+
+    expect(findByTestId(root, "community-event-title").props.value).toBe("dinner");
+    expect(
+      root.root.find(
+        (node) => node.props.placeholder === "tabs.events.hangoutDescription",
+      ).props.value,
+    ).toBe("Let's have dinner at Riverside Café tomorrow.");
+    expect(
+      root.root.find(
+        (node) => node.props.accessibilityLabel === "tabs.events.location",
+      ).props.value,
+    ).toBe("");
+    expect(
+      (root.root.findByType(DateTimePicker).props.value as Date).getTime(),
+    ).toBe(initialStart.getTime());
+    expect(root.root.findAllByProps({ testID: "event-selected-location" })).toHaveLength(0);
+    act(() => root.unmount());
+  });
+
+  it("lets users switch between a private Plan and a public Hangout", () => {
+    let root!: renderer.ReactTestRenderer;
+    act(() => {
+      root = renderer.create(<CommunityEventForm mode="create" />);
+    });
+
+    expect(findByTestId(root, "create-activity-kind-friends").props.accessibilityState.selected)
+      .toBe(true);
+    act(() => {
+      findByTestId(root, "create-activity-kind-hangout").props.onPress();
+    });
+    expect(findByTestId(root, "create-activity-kind-hangout").props.accessibilityState.selected)
+      .toBe(true);
+    act(() => root.unmount());
+  });
+
   it("waits for available device coordinates, ranks nearby places, and saves the selected place", async () => {
     setPlatformOS("ios");
     mockGetLocationPermission.mockResolvedValue({ granted: true });
@@ -383,6 +435,9 @@ describe("DateTimePicker platform behavior", () => {
       root = renderer.create(
         <CommunityEventForm mode="create" planKind="hangout" />,
       );
+    });
+    act(() => {
+      findByTestId(root, "toggle-event-optional-details").props.onPress();
     });
 
     expect(findByTestId(root, "date-time-picker-datetime")).toBeTruthy();

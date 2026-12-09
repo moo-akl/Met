@@ -31,6 +31,7 @@ import { VenueOwnerHeader } from "@/components/VenueOwnerHeader";
 import { useApp } from "@/contexts/AppContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useColors } from "@/hooks/useColors";
+import { useT } from "@/lib/i18n";
 import { useVenueOwner } from "@/hooks/useVenueOwner";
 import {
   getActiveVenueBusinessHeaders,
@@ -40,6 +41,7 @@ import {
   normalizeCommunityEventWebsiteUrl,
 } from "@/lib/communityEventWebsite";
 import { useVenueEventPhotoUploads } from "@/lib/useVenueEventPhotoUploads";
+import LocalDraftCanvas from "@/components/LocalDraftCanvas";
 import {
   resolveEventWelcomeNoteStyle,
 } from "@/lib/eventWelcomeNoteStyle";
@@ -243,6 +245,7 @@ function EventFormFields({
   onBack: () => void;
   onSaved: (eventId: number | null) => Promise<void>;
 }) {
+  const { t, lang } = useT();
   const [title, setTitle] = useState(initial?.title ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
   const [welcomeNote, setWelcomeNote] = useState(initial?.welcomeNote ?? "");
@@ -284,6 +287,33 @@ function EventFormFields({
   const [isPickingPhotos, setIsPickingPhotos] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
+  const [showOptionalDetails, setShowOptionalDetails] = useState(
+    () =>
+      Boolean(
+        mode === "edit" &&
+          (initial?.description?.trim() ||
+            initial?.welcomeNote?.trim() ||
+            initialGalleryUrls.length ||
+            initial?.contactPhone ||
+            initial?.websiteUrl ||
+            initial?.publicEmail),
+      ),
+  );
+
+  const previewDate = startsAt.toLocaleString(lang, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+  const applyLocalDraft = (draft: { title: string; description: string }) => {
+    setTitle(draft.title);
+    setDescription(draft.description);
+    setShowOptionalDetails(true);
+    setFormError("");
+  };
 
   const pickImages = async () => {
     if (!authedUid || isPickingPhotos) return;
@@ -432,96 +462,137 @@ function EventFormFields({
         </View>
 
         <FormSection title="Event details" colors={colors}>
-          <FieldLabel label="Event name" required colors={colors} />
-          <TextInput
-            accessibilityLabel="Event name"
-            testID="venue-event-title"
-            value={title}
-            onChangeText={setTitle}
-            placeholder="e.g. Friday live music"
-            placeholderTextColor={colors.mutedForeground}
-            maxLength={120}
-            returnKeyType="next"
-            style={inputStyle}
+          <LocalDraftCanvas
+            kind="venue"
+            activityLabel={t("tabs.events.venueEvent")}
+            audienceLabel={t(
+              visibility === "public"
+                ? "tabs.events.localDraftVenuePublicAudience"
+                : "tabs.events.localDraftVenuePrivateAudience",
+            )}
+            dateLabel={previewDate}
+            description={description}
+            locationLabel={t("tabs.events.localDraftVenuePlace")}
+            onApplyDraft={applyLocalDraft}
+            onTitleChange={setTitle}
+            showDraftHelper={mode === "create"}
+            title={title}
+            titleLabel={t("tabs.events.eventName")}
+            titleTestID="venue-event-title"
           />
-          <FieldLabel label="Description" colors={colors} />
-          <TextInput
-            accessibilityLabel="Event description"
-            testID="venue-event-description"
-            value={description}
-            onChangeText={setDescription}
-            placeholder="What should guests know?"
-            placeholderTextColor={colors.mutedForeground}
-            maxLength={2000}
-            multiline
-            textAlignVertical="top"
-            style={[inputStyle, styles.multiline]}
-          />
-          <EventWelcomeNoteEditor
-            value={welcomeNote}
-            onChangeText={setWelcomeNote}
-            style={welcomeNoteStyle}
-            onStyleChange={setWelcomeNoteStyle}
-            colors={colors}
-            testIDPrefix="venue-event-welcome-note"
-          />
-          <View style={styles.photosHeading}>
-            <View style={styles.photosCopy}>
-              <FieldLabel label="Photos" colors={colors} />
-              <Text style={[styles.helper, { color: colors.mutedForeground }]}>
-                Add up to 10 event photos.
-              </Text>
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Add event photos"
-              testID="venue-event-add-photos"
-              disabled={isPickingPhotos || photoUploads.photos.length >= 10}
-              onPress={() => void pickImages()}
-              style={({ pressed }) => [
-                styles.addPhotoButton,
-                { borderColor: colors.primary, opacity: pressed ? 0.65 : 1 },
-              ]}
-            >
-              {isPickingPhotos ? (
-                <ActivityIndicator size="small" color={colors.primary} />
-              ) : (
-                <Feather name="plus" size={16} color={colors.primary} />
-              )}
-              <Text style={[styles.addPhotoText, { color: colors.primary }]}>
-                Add
-              </Text>
-            </Pressable>
-          </View>
-          {photoUploads.photos.length ? (
-            <View style={styles.photoGrid}>
-              {photoUploads.photos.map((photo, index) => (
-                <View key={photo.id} style={styles.photoItem}>
-                  <Image
-                    testID={`venue-event-photo-image-${index}`}
-                    source={{ uri: photo.localUri }}
-                    style={styles.photo}
-                  />
-                  <EventPhotoUploadStatus
-                    photo={photo}
-                    testID={`venue-event-photo-${index}`}
-                    onRetry={() => photoUploads.retryPhoto(photo.id)}
-                  />
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Remove photo ${index + 1}`}
-                    testID={`venue-event-remove-photo-${index}`}
-                    onPress={() => photoUploads.removePhoto(photo.id)}
-                    style={[styles.removePhoto, { backgroundColor: colors.card }]}
-                    hitSlop={6}
-                  >
-                    <Feather name="x" size={15} color={colors.text} />
-                  </Pressable>
-                </View>
-              ))}
-            </View>
-          ) : null}
         </FormSection>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showOptionalDetails }}
+          testID="venue-event-toggle-optional-details"
+          onPress={() => setShowOptionalDetails((current) => !current)}
+          style={[
+            styles.optionalDetailsToggle,
+            { borderColor: colors.border, backgroundColor: colors.card },
+          ]}
+        >
+          <View style={styles.optionalDetailsLabel}>
+            <Feather
+              name={showOptionalDetails ? "minus-circle" : "plus-circle"}
+              size={16}
+              color={colors.primary}
+            />
+            <Text style={[styles.optionalDetailsText, { color: colors.text }]}>
+              {t(
+                showOptionalDetails
+                  ? "tabs.events.localDraftShowLess"
+                  : "tabs.events.localDraftShowMore",
+              )}
+            </Text>
+          </View>
+          <Feather
+            name={showOptionalDetails ? "chevron-up" : "chevron-down"}
+            size={16}
+            color={colors.mutedForeground}
+          />
+        </Pressable>
+        {showOptionalDetails ? (
+          <FormSection title="Optional details" colors={colors}>
+            <FieldLabel label="Description" colors={colors} />
+            <TextInput
+              accessibilityLabel="Event description"
+              testID="venue-event-description"
+              value={description}
+              onChangeText={setDescription}
+              placeholder="What should guests know?"
+              placeholderTextColor={colors.mutedForeground}
+              maxLength={2000}
+              multiline
+              textAlignVertical="top"
+              style={[inputStyle, styles.multiline]}
+            />
+            <EventWelcomeNoteEditor
+              value={welcomeNote}
+              onChangeText={setWelcomeNote}
+              style={welcomeNoteStyle}
+              onStyleChange={setWelcomeNoteStyle}
+              colors={colors}
+              testIDPrefix="venue-event-welcome-note"
+            />
+            <View style={styles.photosHeading}>
+              <View style={styles.photosCopy}>
+                <FieldLabel label="Photos" colors={colors} />
+                <Text style={[styles.helper, { color: colors.mutedForeground }]}>
+                  Add up to 10 event photos.
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Add event photos"
+                testID="venue-event-add-photos"
+                disabled={isPickingPhotos || photoUploads.photos.length >= 10}
+                onPress={() => void pickImages()}
+                style={({ pressed }) => [
+                  styles.addPhotoButton,
+                  { borderColor: colors.primary, opacity: pressed ? 0.65 : 1 },
+                ]}
+              >
+                {isPickingPhotos ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <Feather name="plus" size={16} color={colors.primary} />
+                )}
+                <Text style={[styles.addPhotoText, { color: colors.primary }]}>
+                  Add
+                </Text>
+              </Pressable>
+            </View>
+            {photoUploads.photos.length ? (
+              <View style={styles.photoGrid}>
+                {photoUploads.photos.map((photo, index) => (
+                  <View key={photo.id} style={styles.photoItem}>
+                    <Image
+                      testID={`venue-event-photo-image-${index}`}
+                      source={{ uri: photo.localUri }}
+                      style={styles.photo}
+                    />
+                    <EventPhotoUploadStatus
+                      photo={photo}
+                      testID={`venue-event-photo-${index}`}
+                      onRetry={() => photoUploads.retryPhoto(photo.id)}
+                    />
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove photo ${index + 1}`}
+                      testID={`venue-event-remove-photo-${index}`}
+                      onPress={() => photoUploads.removePhoto(photo.id)}
+                      style={[styles.removePhoto, { backgroundColor: colors.card }]}
+                      hitSlop={6}
+                    >
+                      <Feather name="x" size={15} color={colors.text} />
+                    </Pressable>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+          </FormSection>
+        ) : null}
 
         <FormSection title="Schedule" colors={colors}>
           <DateTimePicker
@@ -644,7 +715,8 @@ function EventFormFields({
           </View>
         </FormSection>
 
-        <FormSection title="Contact" colors={colors}>
+        {showOptionalDetails ? (
+          <FormSection title="Contact" colors={colors}>
           <FieldLabel label="Phone" colors={colors} />
           <TextInput
             accessibilityLabel="Public event phone"
@@ -682,7 +754,8 @@ function EventFormFields({
             maxLength={254}
             style={inputStyle}
           />
-        </FormSection>
+          </FormSection>
+        ) : null}
 
         <FormSection title="Publishing" colors={colors}>
           <View style={styles.optionalRow}>
@@ -875,6 +948,18 @@ const styles = StyleSheet.create({
   input: { minHeight: 46, borderWidth: 1, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 11, fontSize: 15, fontFamily: "Inter_400Regular" },
   multiline: { minHeight: 96, paddingTop: 12 },
   helper: { fontSize: 12, lineHeight: 17, fontFamily: "Inter_400Regular" },
+  optionalDetailsToggle: {
+    minHeight: 44,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  optionalDetailsLabel: { flexDirection: "row", alignItems: "center", gap: 8 },
+  optionalDetailsText: { fontSize: 13, fontWeight: "600" },
   photosHeading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, marginTop: 4 },
   photosCopy: { flex: 1 },
   addPhotoButton: { minHeight: 36, borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 5 },

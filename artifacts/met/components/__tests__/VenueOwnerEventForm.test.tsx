@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 
 const mockCreateEvent = jest.fn();
 const mockUpdateEvent = jest.fn();
@@ -138,6 +138,8 @@ describe("VenueOwnerEventForm", () => {
 
   it("creates a venue event with its visibility and reminder settings", async () => {
     const screen = await render(<VenueOwnerEventForm mode="create" />);
+    expect(screen.queryByTestId("venue-event-description")).toBeNull();
+    await fireEvent.press(screen.getByTestId("venue-event-toggle-optional-details"));
     expect(screen.getByLabelText("Public event website").props.value).toBe("https://");
     await fireEvent.changeText(
       screen.getByTestId("venue-event-title"),
@@ -182,6 +184,31 @@ describe("VenueOwnerEventForm", () => {
       });
     });
     expect(mockReplace).toHaveBeenCalledWith("/venue-owner/events");
+  });
+
+  it("applies a local idea draft and keeps the description editable before saving", async () => {
+    const screen = await render(<VenueOwnerEventForm mode="create" />);
+    await fireEvent.changeText(
+      screen.getByTestId("local-draft-idea"),
+      "Let's have dinner at Riverside Café tomorrow.",
+    );
+    await fireEvent.press(screen.getByTestId("local-draft-apply"));
+
+    expect(screen.getByTestId("venue-event-title").props.value).toBe("dinner");
+    expect(
+      screen.getByTestId("venue-event-description").props.value,
+    ).toBe("Let's have dinner at Riverside Café tomorrow.");
+    expect(screen.getByTestId("local-draft-status")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("venue-event-save"));
+
+    await waitFor(() => {
+      expect(mockCreateEvent).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          title: "dinner",
+          description: "Let's have dinner at Riverside Café tomorrow.",
+        }),
+      });
+    });
   });
 
   it("edits an existing venue event in the app", async () => {
@@ -247,6 +274,7 @@ describe("VenueOwnerEventForm", () => {
     });
 
     const screen = await render(<VenueOwnerEventForm mode="create" />);
+    await fireEvent.press(screen.getByTestId("venue-event-toggle-optional-details"));
     await fireEvent.press(screen.getByTestId("venue-event-add-photos"));
 
     await waitFor(() => expect(mockStartImageUpload).toHaveBeenCalledTimes(1));
@@ -265,7 +293,9 @@ describe("VenueOwnerEventForm", () => {
       sentBytes: number,
       totalBytes: number,
     ) => void;
-    progressCallback(500, 1000);
+    await act(async () => {
+      progressCallback(500, 1000);
+    });
     await waitFor(() =>
       expect(
         screen.getByTestId("venue-event-photo-0-progress").props
