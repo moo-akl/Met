@@ -33,7 +33,7 @@ describe("signup inline requirements", () => {
 
   it("uses the app green behind a readable login card and splash screen", () => {
     expect(onboardingSource).toMatch(
-      /backgroundColor: phase === "auth" \? colors\.primary : colors\.background/,
+      /backgroundColor: phase === "auth" \? colors\.brandGreen : colors\.background/,
     );
     expect(onboardingSource).toContain('testID="onboarding-auth-card"');
     expect(onboardingSource).toMatch(
@@ -45,7 +45,7 @@ describe("signup inline requirements", () => {
     expect(splashPlugin).toEqual(
       expect.arrayContaining([
         "expo-splash-screen",
-        expect.objectContaining({ backgroundColor: "#3DCC44" }),
+        expect.objectContaining({ backgroundColor: "#92C977" }),
       ]),
     );
   });

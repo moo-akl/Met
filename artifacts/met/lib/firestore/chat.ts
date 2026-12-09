@@ -357,7 +357,11 @@ export async function deleteMessage(
 export async function clearChatHistory(
   myUid: string,
   peerUid: string,
+  lastMessageAt = 0,
 ): Promise<void> {
+  if (!myUid || !peerUid || myUid === peerUid) {
+    throw new Error("Invalid conversation participants.");
+  }
   const fs = await getFirestoreModule();
   if (!fs) throw new Error("Chat storage is unavailable.");
 
@@ -365,9 +369,13 @@ export async function clearChatHistory(
     const chatId = getChatId(myUid, peerUid);
     const fsMod = await getFirestoreSdk();
     const chatRef = fsMod.doc(fsMod.collection(fs, "chats"), chatId);
+    const clearedAt = Math.max(Date.now(), lastMessageAt + 1);
     await fsMod.setDoc(
       chatRef,
-      { clearedAt: { [myUid]: Date.now() } },
+      {
+        participants: [myUid, peerUid].sort(),
+        clearedAt: { [myUid]: clearedAt },
+      },
       { merge: true },
     );
   } catch (err) {

@@ -248,12 +248,12 @@ function InboxScreen() {
   );
 
   const executeDelete = useCallback(
-    async (item: ChatEntry) => {
+    (item: ChatEntry) => {
       if (!authedUid) {
         Alert.alert("Could not remove conversation", "Please sign in and try again.");
         return;
       }
-      const clearedAt = Date.now();
+      const clearedAt = Math.max(Date.now(), item.sentAt + 1);
       const wasPinned = pinned.has(item.chatId);
       const wasArchived = archived.has(item.chatId);
       const nextArchived = new Set(archived);
@@ -272,9 +272,7 @@ function InboxScreen() {
         saveSet(ARCHIVED_KEY, nextArchived),
         saveSet(PINNED_KEY, nextPinned),
       ]);
-      try {
-        await clearChatHistory(authedUid, item.peerUid);
-      } catch (error) {
+      void clearChatHistory(authedUid, item.peerUid, item.sentAt).catch((error) => {
         const { [item.chatId]: _clearedAt, ...remainingClearedAt } =
           optimisticClearedAt.current;
         optimisticClearedAt.current = remainingClearedAt;
@@ -304,7 +302,7 @@ function InboxScreen() {
           "Could not remove conversation",
           "Your chat history is still available. Please try again.",
         );
-      }
+      });
     },
     [archived, pinned, authedUid],
   );

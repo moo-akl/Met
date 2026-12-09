@@ -22,6 +22,7 @@ const mockRefetchEventLocations = jest.fn().mockResolvedValue({});
 const mockLoadRecentLocations = jest.fn().mockResolvedValue([]);
 const mockRememberRecentLocation = jest.fn().mockResolvedValue([]);
 const mockClearRecentLocations = jest.fn().mockResolvedValue(undefined);
+const mockSearchDevicePlaceAddresses = jest.fn();
 const mockQueryClient = {
   setQueryData: jest.fn(),
   invalidateQueries: jest.fn().mockResolvedValue(undefined),
@@ -52,6 +53,10 @@ jest.mock("@/lib/recentEventLocationSearches", () => ({
   rememberEventLocationSearch: (...args: unknown[]) =>
     mockRememberRecentLocation(...args),
   clearRecentEventLocationSearches: () => mockClearRecentLocations(),
+}));
+jest.mock("@/lib/devicePlaceSearch", () => ({
+  searchDevicePlaceAddresses: (...args: unknown[]) =>
+    mockSearchDevicePlaceAddresses(...args),
 }));
 jest.mock("@/contexts/ThemeContext", () => ({ useTheme: () => ({ isDark: false }) }));
 jest.mock("@/contexts/AppContext", () => ({
@@ -199,6 +204,7 @@ beforeEach(() => {
   mockEventLocationResults = [...defaultEventLocationResults];
   mockEventLocationError = false;
   mockRefetchEventLocations.mockClear();
+  mockSearchDevicePlaceAddresses.mockReset();
 });
 
 describe("CommunityEventForm location suggestions", () => {
@@ -288,7 +294,7 @@ describe("CommunityEventForm location suggestions", () => {
     act(() => root.unmount());
   });
 
-  it("creates a local draft without choosing a date or confirming a place", () => {
+  it("fills the time and location search from a quick draft", () => {
     let root!: renderer.ReactTestRenderer;
     act(() => {
       root = renderer.create(
@@ -299,7 +305,7 @@ describe("CommunityEventForm location suggestions", () => {
     const ideaInput = findByTestId(root, "local-draft-idea");
     act(() => {
       ideaInput.props.onChangeText(
-        "Let's have dinner at Riverside Café tomorrow.",
+        "Let's have dinner at Riverside Café tomorrow at 9 pm.",
       );
     });
     act(() => {
@@ -311,7 +317,7 @@ describe("CommunityEventForm location suggestions", () => {
       findByTestId(root, "live-invite-preview")
         .findAllByType(Text)
         .some((node) =>
-          node.props.children === "Let's have dinner at Riverside Café tomorrow.",
+          node.props.children === "Let's have dinner at Riverside Café tomorrow at 9 pm.",
         ),
     ).toBe(true);
     expect(
@@ -327,10 +333,16 @@ describe("CommunityEventForm location suggestions", () => {
       root.root.find(
         (node) => node.props.accessibilityLabel === "tabs.events.location",
       ).props.value,
-    ).toBe("");
+    ).toBe("Riverside Café");
+    const expectedStart = new Date();
+    expectedStart.setDate(expectedStart.getDate() + 1);
+    expectedStart.setHours(21, 0, 0, 0);
     expect(
       (root.root.findByType(DateTimePicker).props.value as Date).getTime(),
-    ).toBe(initialStart.getTime());
+    ).toBe(expectedStart.getTime());
+    expect(
+      (root.root.findByType(DateTimePicker).props.value as Date).getTime(),
+    ).not.toBe(initialStart.getTime());
     expect(root.root.findAllByProps({ testID: "event-selected-location" })).toHaveLength(0);
     act(() => root.unmount());
   });
@@ -383,6 +395,42 @@ describe("CommunityEventForm location suggestions", () => {
     expect(mockRefetchEventLocations).toHaveBeenCalledTimes(1);
     act(() => root.unmount());
   }, 15000);
+
+  it("offers free on-device address search when Photon returns no places", async () => {
+    mockEventLocationResults = [];
+    mockSearchDevicePlaceAddresses.mockResolvedValue([
+      {
+        placeId: "device-geocode:13.750000:100.500000",
+        label: "Central Park, Bangkok",
+        name: "Central Park",
+        latitude: 13.75,
+        longitude: 100.5,
+      },
+    ]);
+    let root!: renderer.ReactTestRenderer;
+    act(() => {
+      root = renderer.create(<CommunityEventForm mode="create" planKind="hangout" />);
+    });
+
+    const locationInput = root.root.find(
+      (node) => node.props.accessibilityLabel === "tabs.events.location",
+    );
+    act(() => {
+      locationInput.props.onChangeText("Central Park");
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+    });
+    await act(async () => {
+      findByTestId(root, "event-location-search-on-device").props.onPress();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(mockSearchDevicePlaceAddresses).toHaveBeenCalledWith("Central Park");
+    expect(findByTestId(root, "event-location-result-device-geocode:13.750000:100.500000"))
+      .toBeTruthy();
+    act(() => root.unmount());
+  });
 
   it("waits for available device coordinates, ranks nearby places, and saves the selected place", async () => {
     setPlatformOS("ios");
@@ -584,7 +632,7 @@ describe("DateTimePicker platform behavior", () => {
       );
     });
     expect(findByTestId(root, "date-time-picker-datetime")).toBeTruthy();
-    expect(root.root.findByType(DateTimePicker).props.timePickerPresentation).toBe("sheet");
+    expect(root.root.findByType(DateTimePicker).props.timePickerPresentation).toBe("wheels");
     expect(root.root.findByType(DateTimePicker).props.valueColor).toBe("#111");
     expect(root.root.findByType(DateTimePicker).props.chevronColor).toBe("#666");
     const textLabels = root.root
@@ -647,7 +695,7 @@ describe("DateTimePicker platform behavior", () => {
     act(() => root.unmount());
   }, 15000);
 
-  it("preserves the chosen time when the iOS calendar date changes and saves that exact value", async () => {
+  it("preserves the chosen time when the iOS date wheel changes and saves that value", async () => {
     let root!: renderer.ReactTestRenderer;
     act(() => {
       root = renderer.create(<CommunityEventForm mode="create" />);
@@ -664,15 +712,15 @@ describe("DateTimePicker platform behavior", () => {
       findByTestId(root, "date-time-picker-datetime").props.onPress();
     });
 
-    const initial = findByTestId(root, "date-time-picker-datetime-calendar").props.value as Date;
+    const initial = findByTestId(root, "date-time-picker-date-wheel").props.value as Date;
     const pickedDay = new Date(initial);
     pickedDay.setDate(pickedDay.getDate() + 2);
     await act(async () => {
-      findByTestId(root, "date-time-picker-datetime-calendar")
+      findByTestId(root, "date-time-picker-date-wheel")
         .props.onChange({ type: "set" }, pickedDay);
     });
 
-    const dateAfterSelection = findByTestId(root, "date-time-picker-datetime-calendar").props.value as Date;
+    const dateAfterSelection = findByTestId(root, "date-time-picker-date-wheel").props.value as Date;
     expect(dateAfterSelection.getFullYear()).toBe(pickedDay.getFullYear());
     expect(dateAfterSelection.getMonth()).toBe(pickedDay.getMonth());
     expect(dateAfterSelection.getDate()).toBe(pickedDay.getDate());
@@ -681,26 +729,21 @@ describe("DateTimePicker platform behavior", () => {
 
     const pickedTime = new Date(2000, 0, 1, 21, 37, 0, 0);
     await act(async () => {
-      findByTestId(root, "date-time-picker-edit-time").props.onPress();
-    });
-    await act(async () => {
-      findByTestId(root, "date-time-picker-time")
+      findByTestId(root, "date-time-picker-time-wheel")
         .props.onChange({ type: "set" }, pickedTime);
     });
-    const textBeforeSave = findByTestId(root, "date-time-picker-edit-time")
-      .findAll((node) => typeof node.props.children === "string")
-      .map((node) => node.props.children)
-      .join(" ");
-    expect(textBeforeSave).toContain(initial.toLocaleTimeString("en-GB", {
-      hour: "2-digit",
-      minute: "2-digit",
-    }));
+    expect(
+      (root.root.findByType(DateTimePicker).props.value as Date).getTime(),
+    ).toBe(initial.getTime());
     await act(async () => {
-      findByTestId(root, "date-time-picker-time-save").props.onPress();
+      findByTestId(root, "date-time-picker-wheels-save").props.onPress();
     });
 
     const expected = new Date(dateAfterSelection);
     expected.setHours(pickedTime.getHours(), pickedTime.getMinutes(), 0, 0);
+    expect(
+      (root.root.findByType(DateTimePicker).props.value as Date).getTime(),
+    ).toBe(expected.getTime());
     const displayedText = findByTestId(root, "date-time-picker-datetime")
       .findAll((node) => typeof node.props.children === "string")
       .map((node) => node.props.children)

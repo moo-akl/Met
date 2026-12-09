@@ -167,7 +167,11 @@ describe("inbox conversation removal", () => {
     await fireEvent.press(screen.getByTestId("action-delete"));
 
     expect(screen.queryByTestId("inbox-row-me_peer")).toBeNull();
-    expect(mockClearChatHistory).toHaveBeenCalledWith("me", "peer");
+    expect(mockClearChatHistory).toHaveBeenCalledWith(
+      "me",
+      "peer",
+      currentTime - 1_000,
+    );
 
     await act(async () => {
       mockSnapshotListener?.({ docs: [oldChat] });

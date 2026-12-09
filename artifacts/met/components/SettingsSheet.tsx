@@ -90,7 +90,7 @@ Bluetooth Data: Unique, non-identifiable numeric hashes (UID Hashes) used for de
 Authentication Data: Email addresses and login credentials managed securely via Google Firebase.
 
 2. Use of Background Location & Bluetooth (Core Disclosure)
-Met's primary purpose is to help you discover people you have physically crossed paths with. Met uses location to detect nearby encounters, including when the app is closed or not in use. When you create an event, your current location can also be used on your device to sort place suggestions by distance; it is not sent to the place-search provider.
+Met's primary purpose is to help you discover people you have physically crossed paths with. Met uses location to detect nearby encounters, including when the app is closed or not in use. When you create an event, your device may use location locally to sort place suggestions by distance. Photon by Komoot receives the text you enter for place search, not your device coordinates. If Photon returns no results, you can choose a device address search; that sends the search text to your phone's built-in geocoder.
 
 Why we need this: Without background access, the app cannot "detect" an encounter unless you have the app open in your hand at the exact moment you pass someone.
 
@@ -111,6 +111,10 @@ We do not sell your personal or location data. We use the following secure sub-p
 Google Play Services: For core Android functionality.
 
 Google Firebase: For encrypted data storage, real-time database, and authentication.
+
+Photon by Komoot: Receives text entered for event-location searches.
+
+Phone's built-in geocoder: Receives search text only when you choose device address search.
 
 5. Data Retention & Account Deletion
 We only store data for as long as your account is active.

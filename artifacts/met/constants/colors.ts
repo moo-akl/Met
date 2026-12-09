@@ -3,6 +3,7 @@ const colors = {
   dark: {
     text: "#F9FAFB",
     tint: "#3DCC44",
+    brandGreen: "#92C977",
     background: "#101912",
     foreground: "#F9FAFB",
     card: "#17221A",
@@ -29,6 +30,7 @@ const colors = {
   light: {
     text: "#203C30",
     tint: "#3DCC44",
+    brandGreen: "#92C977",
     background: "#F7F5EF",
     foreground: "#203C30",
     card: "#FFFDF8",

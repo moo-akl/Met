@@ -1540,7 +1540,7 @@ export default function OnboardingScreen() {
       style={[
         styles.container,
         {
-          backgroundColor: phase === "auth" ? colors.primary : colors.background,
+          backgroundColor: phase === "auth" ? colors.brandGreen : colors.background,
         },
       ]}
     >

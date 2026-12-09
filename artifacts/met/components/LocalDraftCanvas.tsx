@@ -14,6 +14,7 @@ type Props = {
   activityLabel: string;
   audienceLabel: string;
   dateLabel: string;
+  baseStartDate: Date;
   description: string;
   locationLabel?: string;
   onApplyDraft: (draft: LocalActivityDraft) => void;
@@ -31,6 +32,7 @@ export default function LocalDraftCanvas({
   activityLabel,
   audienceLabel,
   dateLabel,
+  baseStartDate,
   description,
   locationLabel,
   onApplyDraft,
@@ -51,7 +53,7 @@ export default function LocalDraftCanvas({
   const [helperCollapsed, setHelperCollapsed] = useState(false);
 
   const createDraft = () => {
-    const draft = makeLocalActivityDraft(idea);
+    const draft = makeLocalActivityDraft(idea, baseStartDate);
     if (!draft.title) {
       setStatus(t("tabs.events.localDraftEmpty"));
       setDateCue("");
@@ -79,11 +81,11 @@ export default function LocalDraftCanvas({
           <View style={styles.helperHeading}>
             <View
               style={[
-                styles.sparkleMark,
+                styles.draftMark,
                 { backgroundColor: colors.primarySoft },
               ]}
             >
-              <Feather name="star" size={16} color={colors.primary} />
+              <Feather name="edit-3" size={16} color={colors.primary} />
             </View>
             <View style={styles.helperCopy}>
               <Text style={[styles.helperTitle, { color: colors.text }]}>
@@ -93,18 +95,6 @@ export default function LocalDraftCanvas({
                 {t("tabs.events.localDraftSubtitle")}
               </Text>
             </View>
-            <Text
-              style={[
-                styles.localBadge,
-                {
-                  color: colors.primary,
-                  borderColor: colors.border,
-                  backgroundColor: colors.primarySoft,
-                },
-              ]}
-            >
-              {t("tabs.events.localDraftBadge")}
-            </Text>
           </View>
           <TextInput
             accessibilityLabel={t("tabs.events.localDraftTitle")}
@@ -131,9 +121,6 @@ export default function LocalDraftCanvas({
             ]}
           />
           <View style={styles.helperActions}>
-            <Text style={[styles.privacyHint, { color: colors.mutedForeground }]}>
-              {t("tabs.events.localDraftPrivacy")}
-            </Text>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t("tabs.events.localDraftAction")}
@@ -362,7 +349,7 @@ const styles = StyleSheet.create({
   collapsedFeedback: { gap: 6 },
   editIdeaText: { flex: 1, fontSize: 12, fontWeight: "700" },
   helperHeading: { flexDirection: "row", alignItems: "center", gap: 9 },
-  sparkleMark: {
+  draftMark: {
     width: 30,
     height: 30,
     borderRadius: 10,
@@ -372,16 +359,6 @@ const styles = StyleSheet.create({
   helperCopy: { flex: 1, gap: 2 },
   helperTitle: { fontSize: 13, fontWeight: "700" },
   helperSubtitle: { fontSize: 11, lineHeight: 15 },
-  localBadge: {
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 7,
-    paddingVertical: 5,
-    fontSize: 8,
-    fontWeight: "800",
-    letterSpacing: 0.4,
-    overflow: "hidden",
-  },
   ideaInput: {
     minHeight: 58,
     borderWidth: 1,
@@ -397,7 +374,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 8,
   },
-  privacyHint: { flex: 1, fontSize: 10, lineHeight: 14 },
   draftButton: {
     minHeight: 38,
     borderRadius: 19,

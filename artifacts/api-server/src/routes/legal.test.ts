@@ -116,6 +116,7 @@ describe("public privacy policy", () => {
     expect(res.text).toContain("Nearby visibility is an optional setting.");
     expect(res.text).toContain("detect your phone over Bluetooth");
     expect(res.text).toContain("GPS coordinates are not shared through this visibility feature.");
+    expect(res.text).toContain("phone’s built-in geocoder");
     expect(res.text).toContain("Turning visibility off does not erase information already shared");
     expect(res.text).toContain("approval is not a security or privacy guarantee.");
     expect(res.text).not.toContain("military-grade");

@@ -69,6 +69,7 @@ import {
   loadRecentEventLocationSearches,
   rememberEventLocationSearch,
 } from "@/lib/recentEventLocationSearches";
+import { searchDevicePlaceAddresses } from "@/lib/devicePlaceSearch";
 
 type CommunityFieldError =
   | "title"
@@ -208,6 +209,11 @@ export default function CommunityEventForm({
   const [locationQuery, setLocationQuery] = useState("");
   const [deviceLocation, setDeviceLocation] = useState<Coordinates | null>(null);
   const [locationLookupPending, setLocationLookupPending] = useState(false);
+  const [devicePlaceSearchPending, setDevicePlaceSearchPending] = useState(false);
+  const [devicePlaceSearchAttempted, setDevicePlaceSearchAttempted] = useState(false);
+  const [devicePlaceResults, setDevicePlaceResults] = useState<
+    EventLocationSearchResult[]
+  >([]);
   const locationLookupStarted = useRef(false);
   const [showInviteePicker, setShowInviteePicker] = useState(false);
   const [formError, setFormError] = useState("");
@@ -284,6 +290,11 @@ export default function CommunityEventForm({
     return () => clearTimeout(timer);
   }, [location, selectedPlace]);
 
+  useEffect(() => {
+    setDevicePlaceResults([]);
+    setDevicePlaceSearchAttempted(false);
+  }, [locationQuery]);
+
   const locationSearch = useQuery({
     ...getSearchEventLocationsQueryOptions({ q: locationQuery }),
     enabled: !selectedPlace && locationQuery.length >= 3,
@@ -306,11 +317,38 @@ export default function CommunityEventForm({
   const applyLocalDraft = (draft: {
     title: string;
     description: string;
+    startsAt?: Date;
+    placeCue?: string;
   }) => {
     setTitle(draft.title);
     setDescription(draft.description);
+    if (draft.startsAt) setStartsAt(draft.startsAt);
+    if (draft.placeCue) {
+      setLocation(draft.placeCue);
+      setSelectedPlace(null);
+    }
     setFormError("");
-    setFieldErrors((current) => ({ ...current, title: undefined }));
+    setFieldErrors((current) => ({
+      ...current,
+      title: undefined,
+      ...(draft.placeCue ? { location: undefined } : {}),
+      ...(draft.startsAt ? { startsAt: undefined } : {}),
+    }));
+  };
+
+  const searchOnDevice = async () => {
+    if (Platform.OS === "web" || locationQuery.length < 3 || devicePlaceSearchPending) {
+      return;
+    }
+    setDevicePlaceSearchPending(true);
+    setDevicePlaceSearchAttempted(true);
+    try {
+      setDevicePlaceResults(await searchDevicePlaceAddresses(locationQuery));
+    } catch {
+      setDevicePlaceResults([]);
+    } finally {
+      setDevicePlaceSearchPending(false);
+    }
   };
 
   const chooseActivityKind = (next: "friends" | "hangout") => {
@@ -607,8 +645,11 @@ export default function CommunityEventForm({
   const isPending = createEvent.isPending || updateEvent.isPending;
   const creationLimitReached =
     !isEditing && creationUsage.data?.remaining === 0;
+  const photonLocations = locationSearch.data?.locations ?? [];
+  const usingDevicePlaceResults =
+    photonLocations.length === 0 && devicePlaceResults.length > 0;
   const matchingLocations = nearestEventLocations(
-    locationSearch.data?.locations ?? [],
+    photonLocations.length > 0 ? photonLocations : devicePlaceResults,
     deviceLocation,
   );
   const renderEssentials = () => (
@@ -722,7 +763,9 @@ export default function CommunityEventForm({
             { backgroundColor: colors.background, borderColor: colors.border },
           ]}
         >
-          {locationLookupPending || locationSearch.isFetching ? (
+          {locationLookupPending ||
+          locationSearch.isFetching ||
+          devicePlaceSearchPending ? (
             <View style={styles.searchStatus}>
               <ActivityIndicator size="small" color={colors.primary} />
               <Text style={[styles.helper, { color: colors.mutedForeground }]}>
@@ -736,12 +779,23 @@ export default function CommunityEventForm({
           ) : null}
           {!locationLookupPending &&
           !locationSearch.isFetching &&
+          !devicePlaceSearchPending &&
           matchingLocations.length === 0 ? (
-            locationSearch.isError ? (
-              <View style={styles.searchError}>
+            <View style={styles.searchError}>
+              {locationSearch.isError ? (
                 <Text style={[styles.helper, { color: colors.mutedForeground }]}>
                   {t("tabs.events.placeSearchUnavailable")}
                 </Text>
+              ) : (
+                <Text style={[styles.helper, { color: colors.mutedForeground }]}>
+                  {t(
+                    isHangout
+                      ? "tabs.events.planPlaceSelectionRequired"
+                      : "tabs.events.noPlaceResults",
+                  )}
+                </Text>
+              )}
+              {locationSearch.isError ? (
                 <Pressable
                   accessibilityRole="button"
                   testID="event-location-search-retry"
@@ -752,16 +806,8 @@ export default function CommunityEventForm({
                     {t("common.retry")}
                   </Text>
                 </Pressable>
-              </View>
-            ) : (
-              <Text style={[styles.helper, { color: colors.mutedForeground }]}>
-                {t(
-                  isHangout
-                    ? "tabs.events.planPlaceSelectionRequired"
-                    : "tabs.events.noPlaceResults",
-                )}
-              </Text>
-            )
+              ) : null}
+            </View>
           ) : null}
           {!locationLookupPending &&
             matchingLocations.map((place) => (
@@ -791,9 +837,26 @@ export default function CommunityEventForm({
                 </View>
               </Pressable>
             ))}
-          <Text style={[styles.attribution, { color: colors.mutedForeground }]}>
-            © OpenStreetMap contributors
-          </Text>
+          {Platform.OS !== "web" &&
+          !devicePlaceSearchAttempted &&
+          photonLocations.length === 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              testID="event-location-search-on-device"
+              onPress={() => void searchOnDevice()}
+              style={[styles.searchRetry, { borderColor: colors.border }]}
+            >
+              <Feather name="smartphone" size={14} color={colors.primary} />
+              <Text style={[styles.searchRetryText, { color: colors.primary }]}>
+                {t("tabs.events.searchOnDevice")}
+              </Text>
+            </Pressable>
+          ) : null}
+          {!usingDevicePlaceResults ? (
+            <Text style={[styles.attribution, { color: colors.mutedForeground }]}>
+              © OpenStreetMap contributors
+            </Text>
+          ) : null}
         </View>
       ) : (
         <Text style={[styles.helper, styles.essentialHint, { color: colors.mutedForeground }]}>
@@ -824,7 +887,7 @@ export default function CommunityEventForm({
             setStartsAt(date);
             setFieldErrors((current) => ({ ...current, startsAt: undefined }));
           }}
-          timePickerPresentation="sheet"
+          timePickerPresentation="wheels"
           primaryColor={colors.primary}
           labelColor={colors.mutedForeground}
           rowBg={colors.background}
@@ -958,6 +1021,7 @@ export default function CommunityEventForm({
             isHangout ? "tabs.events.joinApprovalHint" : "tabs.events.friendPlanHint",
           )}
           dateLabel={previewDate}
+          baseStartDate={startsAt}
           description={description}
           locationLabel={previewLocation}
           onApplyDraft={applyLocalDraft}

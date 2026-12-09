@@ -245,6 +245,7 @@ const termsHtml = layout(
   <p>To provide the core “Social Radar” value, Met requires Always-On Location Access.</p>
   <p><strong>Purpose:</strong> We collect your location data even when the app is closed or not in use to facilitate proximity alerts and record encounters.</p>
   <p><strong>Privacy:</strong> We do not share your live, exact GPS coordinates with other users. We only notify users that an “Encounter” has occurred within a general proximity.</p>
+  <p><strong>Event location search:</strong> When you search for an event location, Met sends the text you enter to Photon by Komoot for place suggestions. If you choose device address search, that search text is sent to your phone’s built-in geocoder. Neither search sends your device coordinates.</p>
 
   <h2>5. User Conduct &amp; Safety</h2>
   <p>You agree not to use Met for:</p>

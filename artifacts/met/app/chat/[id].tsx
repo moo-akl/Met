@@ -1312,18 +1312,23 @@ function ChatScreen() {
         {
           text: t("chat.deleteConversationAction"),
           style: "destructive",
-          onPress: async () => {
-            try {
-              await clearChatHistory(myUid, peerUid);
-            } catch {
-              // silently ignore
-            }
+          onPress: () => {
+            const lastMessageAt = Math.max(
+              meta?.lastMessage?.sentAt ?? 0,
+              messages[messages.length - 1]?.sentAt ?? 0,
+            );
+            void clearChatHistory(myUid, peerUid, lastMessageAt).catch(() => {
+              Alert.alert(
+                t("chat.deleteConversationTitle"),
+                "Could not remove this conversation. Please try again.",
+              );
+            });
             router.back();
           },
         },
       ],
     );
-  }, [myUid, peerUid, router, t]);
+  }, [myUid, peerUid, router, t, meta?.lastMessage?.sentAt, messages]);
 
   const handleChatOptions = useCallback(() => {
     Alert.alert(

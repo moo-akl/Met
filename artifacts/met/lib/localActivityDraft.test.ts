@@ -1,17 +1,33 @@
 import { makeLocalActivityDraft } from "./localActivityDraft";
 
 describe("makeLocalActivityDraft", () => {
-  it("keeps the full idea in the description and leaves date and place for confirmation", () => {
+  it("fills the matching time and place search while keeping the full idea", () => {
+    const baseStart = new Date(2031, 5, 10, 19, 0);
     const draft = makeLocalActivityDraft(
-      "Let's have dinner at Riverside Café tomorrow.",
+      "Let's have dinner at Riverside Café tomorrow at 9 pm.",
+      baseStart,
+      new Date(2031, 5, 10, 12, 0),
     );
 
     expect(draft).toEqual({
       title: "dinner",
-      description: "Let's have dinner at Riverside Café tomorrow.",
-      dateCue: "tomorrow",
+      description: "Let's have dinner at Riverside Café tomorrow at 9 pm.",
+      startsAt: new Date(2031, 5, 11, 21, 0),
+      dateCue: "tomorrow at 9 PM",
       placeCue: "Riverside Café",
     });
+  });
+
+  it("updates only the time when no date is mentioned", () => {
+    const baseStart = new Date(2031, 5, 10, 19, 0);
+    const draft = makeLocalActivityDraft(
+      "Coffee at Riverside Café at 9:30 pm",
+      baseStart,
+      new Date(2031, 5, 9, 12, 0),
+    );
+    expect(draft.startsAt).toEqual(new Date(2031, 5, 10, 21, 30));
+    expect(draft.placeCue).toBe("Riverside Café");
+    expect(draft.title).toBe("Coffee");
   });
 
   it("returns an empty draft for whitespace-only input", () => {

@@ -321,11 +321,20 @@ function EventFormFields({
     minute: "2-digit",
   });
 
-  const applyLocalDraft = (draft: { title: string; description: string }) => {
+  const applyLocalDraft = (draft: {
+    title: string;
+    description: string;
+    startsAt?: Date;
+  }) => {
     setTitle(draft.title);
     setDescription(draft.description);
+    if (draft.startsAt) setStartsAt(draft.startsAt);
     setFormError("");
-    setFieldErrors((current) => ({ ...current, title: undefined }));
+    setFieldErrors((current) => ({
+      ...current,
+      title: undefined,
+      ...(draft.startsAt ? { startsAt: undefined } : {}),
+    }));
   };
 
   const scrollToField = (y: number) => {
@@ -501,6 +510,7 @@ function EventFormFields({
                 : "tabs.events.localDraftVenuePrivateAudience",
             )}
             dateLabel={previewDate}
+          baseStartDate={startsAt}
             description={description}
             locationLabel={t("tabs.events.localDraftVenuePlace")}
             onApplyDraft={applyLocalDraft}
@@ -614,6 +624,7 @@ function EventFormFields({
             <DateTimePicker
               label="Starts"
               mode="datetime"
+              timePickerPresentation="wheels"
               value={startsAt}
               onChange={updateStart}
               primaryColor={colors.primary}
@@ -660,6 +671,7 @@ function EventFormFields({
                   <DateTimePicker
                     label="Ends"
                     mode="datetime"
+                    timePickerPresentation="wheels"
                     value={endsAt}
                     onChange={(date) => {
                       setEndsAt(date);

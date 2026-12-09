@@ -50,6 +50,7 @@ function Harness() {
       activityLabel="Friends-only plan"
       audienceLabel="Only invited people can open the plan."
       dateLabel="Tomorrow, 7:00 PM"
+      baseStartDate={new Date(2031, 5, 10, 19, 0)}
       description={description}
       locationLabel="Choose a place"
       onApplyDraft={applyDraft}
@@ -63,6 +64,13 @@ function Harness() {
 }
 
 describe("LocalDraftCanvas", () => {
+  it("keeps the quick draft copy free of AI references", async () => {
+    const screen = await render(<Harness />);
+    expect(screen.queryByText("tabs.events.localDraftBadge")).toBeNull();
+    expect(screen.queryByText("tabs.events.localDraftPrivacy")).toBeNull();
+    expect(screen.queryByText(/AI/i)).toBeNull();
+  });
+
   it("fills the title and description from the local idea and shows confirm-only cues", async () => {
     const screen = await render(<Harness />);
 
