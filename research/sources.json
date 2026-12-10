@@ -1,0 +1,332 @@
+{
+  "sources": [
+    {
+      "key": "photon-repo",
+      "title": "GitHub - komoot/photon: an open source geocoder for OpenStreetMap data",
+      "url": "https://github.com/komoot/photon",
+      "publishedDate": null,
+      "tier": 2,
+      "evidencePath": "research/sources/photon-core-01-official-repo.md"
+    },
+    {
+      "key": "photon-api",
+      "title": "Photon API v1 documentation",
+      "url": "https://github.com/komoot/photon/blob/master/docs/api-v1.md",
+      "publishedDate": null,
+      "tier": 2,
+      "evidencePath": "research/sources/photon-core-02-api-docs.md"
+    },
+    {
+      "key": "photon-issue-867",
+      "title": "Photon Public API Is Down",
+      "url": "https://github.com/komoot/photon/issues/867",
+      "publishedDate": "2025-02-12",
+      "tier": 3,
+      "evidencePath": "research/sources/photon-core-03-issue-867.md"
+    },
+    {
+      "key": "photon-issue-910",
+      "title": "Performance issue over the last 2 weeks",
+      "url": "https://github.com/komoot/photon/issues/910",
+      "publishedDate": "2025-06-11",
+      "tier": 3,
+      "evidencePath": "research/sources/photon-core-05-issue-910.md"
+    },
+    {
+      "key": "photon-issue-976",
+      "title": "Connection refused (blocked?)",
+      "url": "https://github.com/komoot/photon/issues/976",
+      "publishedDate": "2025-11-26",
+      "tier": 3,
+      "evidencePath": "research/sources/photon-core-04-issue-976.md"
+    },
+    {
+      "key": "chibigeo-hosted-photon",
+      "title": "Is there a hosted Photon geocoding API?",
+      "url": "https://chibigeo.com/blog/is-there-a-hosted-photon-geocoding-api/",
+      "publishedDate": "2026-12-01",
+      "tier": 3,
+      "evidencePath": "research/sources/photon-core-06-hosted-demo-2026.md"
+    },
+    {
+      "key": "nodejs-http",
+      "title": "HTTP | Node.js v26.14.0 Documentation",
+      "url": "https://nodejs.org/api/http.html",
+      "publishedDate": null,
+      "tier": 2,
+      "evidencePath": "research/sources/failure-diagnosis-02-nodejs-http.md"
+    },
+    {
+      "key": "apigee-503",
+      "title": "503 Service Unavailable troubleshooting",
+      "url": "https://docs.apigee.com/api-platform/troubleshoot/runtime/503-service-unavailable?hl=es-419",
+      "publishedDate": null,
+      "tier": 2,
+      "evidencePath": "research/sources/failure-diagnosis-03-apigee-503.md"
+    },
+    {
+      "key": "gke-network-observability",
+      "title": "Troubleshoot GKE network observability",
+      "url": "https://docs.cloud.google.com/kubernetes-engine/docs/troubleshooting/network-observability",
+      "publishedDate": null,
+      "tier": 2,
+      "evidencePath": "research/sources/failure-diagnosis-snippets.md"
+    },
+    {
+      "key": "betterstack-node-timeouts",
+      "title": "A Complete Guide to Timeouts in Node.js",
+      "url": "https://betterstack.com/community/guides/scaling-nodejs/nodejs-timeouts",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/failure-diagnosis-snippets.md"
+    },
+    {
+      "key": "google-places-pricing",
+      "title": "Google Maps Platform core services pricing list",
+      "url": "https://developers.google.com/maps/billing-and-pricing/pricing?hl=en",
+      "publishedDate": "2026-11-19",
+      "tier": 3,
+      "evidencePath": "research/sources/provider-options-06-google-price-list.md"
+    },
+    {
+      "key": "google-places-billing",
+      "title": "Places API Usage and Billing",
+      "url": "https://developers.google.com/maps/documentation/places/web-service/usage-and-billing",
+      "publishedDate": "2026-11-19",
+      "tier": 3,
+      "evidencePath": "research/sources/provider-options-04-google-usage-billing.md"
+    },
+    {
+      "key": "google-places-sessions",
+      "title": "Autocomplete (New) and session pricing",
+      "url": "https://developers.google.com/maps/documentation/places/web-service/session-pricing",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/provider-options-09-google-session-pricing.md"
+    },
+    {
+      "key": "google-places-policy",
+      "title": "Policies and attributions for Places API",
+      "url": "https://developers.google.com/maps/documentation/places/web-service/policies",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/provider-options-10-google-places-policy.md"
+    },
+    {
+      "key": "mapbox-searchbox",
+      "title": "Search Box API",
+      "url": "https://docs.mapbox.com/api/search/search-box",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/provider-options-02-mapbox-search-box.md"
+    },
+    {
+      "key": "mapbox-pricing",
+      "title": "Mapbox pricing",
+      "url": "https://www.mapbox.com/pricing?language=en",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/provider-options-07-mapbox-pricing.md"
+    },
+    {
+      "key": "mapbox-searchbox-coverage",
+      "title": "Smarter global search with Mapbox Search Box API",
+      "url": "https://www.mapbox.com/blog/mapbox-search-box-api-expanded-poi-coverage-smarter-search",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/provider-options-snippets.md"
+    },
+    {
+      "key": "geoapify-pricing",
+      "title": "Pricing | Geoapify Location Platform",
+      "url": "https://www.geoapify.com/pricing",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/provider-options-03-geoapify-pricing.md"
+    },
+    {
+      "key": "geoapify-pricing-details",
+      "title": "Pricing Details | Geoapify Location Platform",
+      "url": "https://www.geoapify.com/pricing-details/",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/provider-options-08-geoapify-pricing-details.md"
+    },
+    {
+      "key": "geoapify-autocomplete",
+      "title": "Address Autocomplete API: Search As You Type",
+      "url": "https://www.geoapify.com/address-autocomplete",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/provider-options-05-geoapify-autocomplete.md"
+    },
+    {
+      "key": "geoapify-autocomplete-docs",
+      "title": "Address Autocomplete API documentation",
+      "url": "https://apidocs.geoapify.com/docs/geocoding/address-autocomplete/",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/provider-options-12-geoapify-autocomplete-docs.md"
+    },
+    {
+      "key": "stadia-autocomplete",
+      "title": "Autocomplete Search - Stadia Maps Documentation",
+      "url": "https://docs.stadiamaps.com/geocoding-search-autocomplete/autocomplete",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/provider-options-snippets.md"
+    },
+    {
+      "key": "photon-downloads",
+      "title": "Photon Downloads - planet",
+      "url": "https://download1.graphhopper.com/public/",
+      "publishedDate": null,
+      "tier": 2,
+      "evidencePath": "research/sources/self-host-photon-02-download-service.md"
+    },
+    {
+      "key": "photon-release-1",
+      "title": "Photon 1.0.0 released",
+      "url": "https://nominatim.org/2026/02/11/photon-1.0-released.html",
+      "publishedDate": "2026-02-11",
+      "tier": 2,
+      "evidencePath": "research/sources/self-host-photon-snippets.md"
+    },
+    {
+      "key": "autodesk-private-photon",
+      "title": "How to host a private Photon geocoding server for InfoAsset Online",
+      "url": "https://www.autodesk.com/support/technical/article/caas/sfdcarticles/sfdcarticles/How-to-host-a-private-Photon-geocoding-server-for-InfoAsset-Online-IAO-on-Windows.html",
+      "publishedDate": "2026-09-11",
+      "tier": 2,
+      "evidencePath": "research/sources/self-host-photon-snippets.md"
+    },
+    {
+      "key": "chibigeo-self-host-cost",
+      "title": "What does it actually cost to self-host a planet Photon?",
+      "url": "https://chibigeo.com/blog/what-planet-photon-actually-costs",
+      "publishedDate": "2026-08-07",
+      "tier": 3,
+      "evidencePath": "research/sources/self-host-photon-snippets.md"
+    },
+    {
+      "key": "photon-osm-wiki",
+      "title": "Photon - OpenStreetMap Wiki",
+      "url": "https://wiki.openstreetmap.org/wiki/Photon",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/self-host-photon-snippets.md"
+    },
+    {
+      "key": "geoapify-photon-comparison",
+      "title": "Nominatim vs Photon: Open-Source Geocoders Compared",
+      "url": "https://www.geoapify.com/nominatim-vs-photon-geocoder",
+      "publishedDate": "2019-11-13",
+      "tier": 3,
+      "evidencePath": "research/sources/self-host-photon-snippets.md"
+    },
+    {
+      "key": "nominatim-policy",
+      "title": "Nominatim Usage Policy (aka Geocoding Policy)",
+      "url": "https://operations.osmfoundation.org/policies/nominatim/",
+      "publishedDate": null,
+      "tier": 2,
+      "evidencePath": "research/sources/free-osm-options-01-nominatim-policy.md"
+    },
+    {
+      "key": "osm-attribution",
+      "title": "Licence/Attribution Guidelines",
+      "url": "https://osmfoundation.org/wiki/Licence/Attribution_Guidelines",
+      "publishedDate": "2021-06-25",
+      "tier": 2,
+      "evidencePath": "research/sources/free-osm-options-03-osmf-attribution.md"
+    },
+    {
+      "key": "osm-copyright",
+      "title": "Copyright and License | OpenStreetMap",
+      "url": "https://www.openstreetmap.org/copyright",
+      "publishedDate": null,
+      "tier": 2,
+      "evidencePath": "research/sources/free-osm-options-snippets.md"
+    },
+    {
+      "key": "dayback-geocode-fields",
+      "title": "Mapping Location and GeoCode Fields - DayBack Documentation",
+      "url": "https://docs.dayback.com/article/326-mapping-location-and-geocode-fields",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/free-osm-options-snippets.md"
+    },
+    {
+      "key": "offision-gps-checkin",
+      "title": "What a building's Google map location is used for",
+      "url": "https://offision.com/help/en/directory/how-the-google-map-location-is-used",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/free-osm-options-snippets.md"
+    },
+    {
+      "key": "geoapify-osm-geocoding",
+      "title": "OpenStreetMap Geocoding: what is & how to use",
+      "url": "https://www.geoapify.com/openstreetmap-geocoding",
+      "publishedDate": "2021-07-05",
+      "tier": 3,
+      "evidencePath": "research/sources/free-osm-options-snippets.md"
+    },
+    {
+      "key": "photon-demo-policy-commit",
+      "title": "Photon further restricts demo-server usage policy",
+      "url": "https://github.com/komoot/photon/commit/efe3bf46c57f6442eb31cfbde93d97a1c725fcc7",
+      "publishedDate": "2026-12-07",
+      "tier": 2,
+      "evidencePath": "research/sources/photon-demo-policy-commit.md"
+    },
+    {
+      "key": "aws-ec2-pricing",
+      "title": "EC2 On-Demand Instance Pricing",
+      "url": "https://aws.amazon.com/ec2/pricing/on-demand/",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/gapfill-selfhost-cost-01-aws-ec2-pricing.md"
+    },
+    {
+      "key": "google-compute-pricing",
+      "title": "VM instance pricing | Google Cloud",
+      "url": "https://cloud.google.com/compute/vm-instance-pricing",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/gapfill-selfhost-cost-02-google-compute-pricing.md"
+    },
+    {
+      "key": "geoapify-terms",
+      "title": "Geoapify Terms and Conditions",
+      "url": "https://www.geoapify.com/terms-and-conditions/",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/geoapify-terms.md"
+    },
+    {
+      "key": "shipapis-photon",
+      "title": "Photon API — free open data API (catalogued)",
+      "url": "https://shipapis.dev/api/photon-api",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/gapfill-photon-status-01-shipapis-uptime.md"
+    },
+    {
+      "key": "bytevancer-photon",
+      "title": "Photon API — Free OpenStreetMap Geocoding with Autocomplete",
+      "url": "https://bytetools.bytevancer.com/public-apis/geolocation/photon-geocoder-api",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/gapfill-photon-status-snippets.md"
+    },
+    {
+      "key": "grafana-photon-dashboard",
+      "title": "Photon dashboard",
+      "url": "https://grafana.com/grafana/dashboards/24901-photon/",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/gapfill-photon-status-snippets.md"
+    }
+  ]
+}

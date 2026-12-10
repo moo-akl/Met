@@ -24,9 +24,10 @@ async function downloadAsPng(
   filename: string,
   scale: number = 3,
 ): Promise<void> {
+  const moduleUrl: string = "https://esm.sh/html-to-image@1.11.13";
   const { toPng } = await import(
     /* @vite-ignore */
-    "https://esm.sh/html-to-image@1.11.13"
+    moduleUrl
   ) as { toPng: (el: HTMLElement, opts: Record<string, unknown>) => Promise<string> };
 
   const dataUrl = await toPng(element, {
@@ -179,7 +180,9 @@ function PreviewRenderer({
       <div ref={containerRef} style={{ display: "inline-block" }}>
         <Component />
       </div>
-      <DownloadButton targetRef={containerRef} filename={filename} />
+      {componentPath === "met-store-screenshot-studio/ScreenshotStudio" ? null : (
+        <DownloadButton targetRef={containerRef} filename={filename} />
+      )}
     </>
   );
 }

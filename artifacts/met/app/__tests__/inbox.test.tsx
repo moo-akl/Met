@@ -21,6 +21,9 @@ jest.mock("@react-native-async-storage/async-storage", () => ({
     setItem: jest.fn(async () => undefined),
   },
 }));
+const mockAsyncStorageSetItem = require(
+  "@react-native-async-storage/async-storage",
+).default.setItem as jest.Mock;
 
 jest.mock("@expo/vector-icons", () => ({
   Feather: () => null,
@@ -29,6 +32,8 @@ jest.mock("@expo/vector-icons", () => ({
 jest.mock("expo-router", () => ({
   Stack: { Screen: () => null },
   useRouter: () => mockRouter,
+  useFocusEffect: (callback: () => void | (() => void)) =>
+    require("react").useEffect(callback, []),
 }));
 
 jest.mock("react-native-safe-area-context", () => ({
@@ -128,6 +133,7 @@ describe("inbox conversation removal", () => {
   beforeEach(() => {
     mockSnapshotListener = null;
     mockClearChatHistory.mockReset();
+    mockAsyncStorageSetItem.mockClear();
     mockRouter.back.mockReset();
     mockRouter.push.mockReset();
   });
@@ -171,6 +177,12 @@ describe("inbox conversation removal", () => {
       "me",
       "peer",
       currentTime - 1_000,
+    );
+    await waitFor(() =>
+      expect(mockAsyncStorageSetItem).toHaveBeenCalledWith(
+        "inbox_cleared_at_v1:me",
+        JSON.stringify({ me_peer: currentTime }),
+      ),
     );
 
     await act(async () => {
@@ -228,7 +240,7 @@ describe("inbox conversation removal", () => {
     await fireEvent.press(screen.getByTestId("action-delete"));
 
     await waitFor(() => {
-      expect(screen.getByTestId("inbox-row-me_peer")).toBeTruthy();
+      expect(screen.queryByTestId("inbox-row-me_peer")).toBeNull();
     });
     expect(warn).toHaveBeenCalledWith(
       "[inbox] failed to remove conversation",

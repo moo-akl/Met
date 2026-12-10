@@ -1,4 +1,5 @@
 export * from "./profiles";
+export * from "./appMetadata";
 export * from "./userAccounts";
 export * from "./notificationInbox";
 export * from "./encounters";

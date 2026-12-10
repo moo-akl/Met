@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import CityFieldGuideLanding from "./CityFieldGuideLanding";
+import MetLandingHome from "./MetLandingHome";
 
 afterEach(() => {
   cleanup();
@@ -11,7 +11,7 @@ afterEach(() => {
 
 describe("Met homepage calls to action", () => {
   it("keeps venue application and venue details links on their intended routes", () => {
-    render(<CityFieldGuideLanding />);
+    render(<MetLandingHome />);
 
     const applicationLinks = [
       ["link-nav-apply", "header"],
@@ -29,6 +29,12 @@ describe("Met homepage calls to action", () => {
 
     expect(screen.getByTestId("link-venue-details").getAttribute("href")).toBe(
       "/venues",
+    );
+    expect(screen.getByRole("link", { name: "Privacy" }).getAttribute("href")).toBe(
+      "/privacy",
+    );
+    expect(screen.getByTestId("link-footer-terms").getAttribute("href")).toBe(
+      "/terms",
     );
 
     fireEvent.click(
@@ -48,13 +54,13 @@ describe("Met homepage calls to action", () => {
     const track = vi.fn();
     window.ttq = { track, page: vi.fn() };
 
-    render(<CityFieldGuideLanding />);
+    render(<MetLandingHome />);
 
-    const appStoreLink = screen.getByTestId("link-download-app-store");
-    const googlePlayLink = screen.getByTestId("link-download-google-play");
+    const appStoreLink = screen.getAllByTestId("link-download-app-store").at(-1)!;
+    const googlePlayLink = screen.getAllByTestId("link-download-google-play").at(-1)!;
 
     expect(appStoreLink.getAttribute("href")).toBe(
-      "https://apps.apple.com/vn/app/met-city-social-hubs/id6764364926",
+      "https://apps.apple.com/us/app/met-plans-hangouts-events/id6764364926",
     );
     expect(googlePlayLink.getAttribute("href")).toBe(
       "https://play.google.com/store/apps/details?id=app.met.founders",

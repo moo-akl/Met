@@ -30,6 +30,8 @@ import { getHangoutOpenPath } from "@/lib/hangoutNavigation";
 import { groupEventsByDate } from "@/lib/eventDateGroups";
 import { isPlanEvent } from "@/lib/eventFeedClassification";
 import { EventPhotoCarousel } from "@/components/EventPhotoCarousel";
+import { STORE_DEMO_FEED_EVENTS, STORE_DEMO_HANGOUTS } from "@/lib/storeEventDemo";
+import { isStoreDemoShot } from "@/lib/storeDemo";
 import {
   approximateDistanceMetersBetween,
   formatApproximateDistance,
@@ -97,6 +99,9 @@ function EventsScreen() {
   const { authedUid } = useApp();
   const params = useLocalSearchParams<{ view?: string | string[] }>();
   const requestedView = Array.isArray(params.view) ? params.view[0] : params.view;
+  const storeDemoEvents = isStoreDemoShot(11);
+  const storeDemoHangouts = isStoreDemoShot(13);
+  const storeDemo = storeDemoEvents || storeDemoHangouts;
   const [activeView, setActiveView] = useState<"plans" | "hangouts" | "events">(
     requestedView === "plans" || requestedView === "events"
       ? requestedView
@@ -127,6 +132,9 @@ function EventsScreen() {
       queryKey: [...getGetEventsFeedQueryKey(), authedUid ?? "signed-out"],
     },
   });
+  const feedEvents = storeDemo ? STORE_DEMO_FEED_EVENTS : feed.data?.events ?? [];
+  const feedLoading = !storeDemo && feed.isLoading;
+  const feedError = !storeDemo && feed.isError;
   useEventReminderCleanup(
     authedUid,
     feed.data?.events ?? [],
@@ -295,7 +303,7 @@ function EventsScreen() {
     router.setParams({ view });
   }, [router]);
 
-  const plans = useMemo(() => (feed.data?.events ?? [])
+  const plans = useMemo(() => feedEvents
     .filter((event: EventFeedItem) =>
       isPlanEvent(event) &&
       event.eventType === "member" &&
@@ -310,10 +318,10 @@ function EventsScreen() {
       ),
     )
     .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime()),
-  [feed.data?.events, authedUid]);
+  [feedEvents, authedUid]);
 
   const events = useMemo(() => {
-    const items = (feed.data?.events ?? []).filter(
+    const items = feedEvents.filter(
       (event: EventFeedItem) =>
         !isPlanEvent(event),
     );
@@ -344,7 +352,7 @@ function EventsScreen() {
       }
       return byStartTime(a, b);
     });
-  }, [feed.data?.events, userLocation]);
+  }, [feedEvents, userLocation]);
 
   const filteredEvents = useMemo(() => {
     const now = Date.now();
@@ -452,7 +460,7 @@ function EventsScreen() {
     });
   }, [hangoutFilterKey]);
   return (
-    <View style={[styles.root, { backgroundColor: colors.background }]}>
+    <View style={[styles.root, { backgroundColor: colors.background }]} pointerEvents={storeDemo ? "none" : "auto"}>
       <ScrollView
         contentContainerStyle={[styles.content, {
           paddingTop: insets.top + (Platform.OS === "web" ? 67 : 12),
@@ -625,9 +633,9 @@ function EventsScreen() {
 
         {actionError ? <Text accessibilityRole="alert" style={[styles.errorText, { color: colors.destructive }]}>{actionError}</Text> : null}
 
-        {feed.isLoading ? (
+        {feedLoading ? (
           <View style={styles.loading}><ActivityIndicator color={colors.primary} /></View>
-        ) : feed.isError ? (
+        ) : feedError ? (
           <View style={[styles.emptyCard, { backgroundColor: "transparent", borderColor: colors.border }]}>
             <Text style={[styles.emptyTitle, { color: colors.text }]}>{t("tabs.events.loadError")}</Text>
             <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>{t("tabs.events.refreshHint")}</Text>
@@ -649,7 +657,7 @@ function EventsScreen() {
           </View>
         ) : activeView === "hangouts" ? (
           <HangoutsNearbyPanel
-            hangouts={hangouts}
+            hangouts={storeDemoHangouts ? STORE_DEMO_HANGOUTS : hangouts}
             userLocation={userLocation}
             sortMode={sortMode}
             onSortModeChange={(mode) => {
@@ -659,13 +667,13 @@ function EventsScreen() {
               }
             }}
             nearestFallsBackToTime={sortMode === "nearest" && !userLocation}
-            isLoading={nearbyHangoutQuery.isLoading}
-            isLoadingMore={nearbyHangoutQuery.isFetching && hangoutPageOffset > 0}
-            isError={nearbyHangoutQuery.isError}
-            hasMore={hasMoreHangouts}
+            isLoading={!storeDemoHangouts && nearbyHangoutQuery.isLoading}
+            isLoadingMore={!storeDemoHangouts && nearbyHangoutQuery.isFetching && hangoutPageOffset > 0}
+            isError={!storeDemoHangouts && nearbyHangoutQuery.isError}
+            hasMore={!storeDemoHangouts && hasMoreHangouts}
             onLoadMore={loadMoreHangouts}
             onRetry={() => void nearbyHangoutQuery.refetch()}
-            onToggleJoinRequest={(event) => void toggleHangoutRequest(event)}
+            onToggleJoinRequest={storeDemoHangouts ? undefined : (event) => void toggleHangoutRequest(event)}
             pendingJoinRequestId={pendingHangoutId}
             currentUserUid={authedUid ?? null}
             onPressHangout={(event) => router.push(getHangoutOpenPath(

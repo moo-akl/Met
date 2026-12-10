@@ -1,15 +1,34 @@
 import * as Location from "expo-location";
 import type { EventLocationSearchResult } from "@workspace/api-client-react";
+import type { Coordinates } from "@/lib/nearestEventLocations";
 
 function clean(value: string | null | undefined): string | null {
   const cleaned = value?.trim().replace(/\s+/g, " ");
   return cleaned ? cleaned : null;
 }
 
+export async function geocodeDevicePlaceCenter(
+  query: string,
+): Promise<Coordinates | null> {
+  const matches = await Location.geocodeAsync(query.trim());
+  const match = matches.find(
+    ({ latitude, longitude }) =>
+      Number.isFinite(latitude) &&
+      Number.isFinite(longitude) &&
+      latitude >= -90 &&
+      latitude <= 90 &&
+      longitude >= -180 &&
+      longitude <= 180,
+  );
+  return match
+    ? { latitude: match.latitude, longitude: match.longitude }
+    : null;
+}
+
 /**
- * Address-only backup search using the phone's built-in geocoder.
- * It is called only after the user taps the fallback action; it does not
- * need device-location permission or an app-owned API key.
+ * Address search using the phone's built-in geocoder.
+ * It does not need device-location permission or an app-owned API key.
+ * The caller can use Photon when the device geocoder has no usable matches.
  */
 export async function searchDevicePlaceAddresses(
   query: string,

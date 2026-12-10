@@ -65,6 +65,7 @@ import {
   uploadChatAudio,
   startChatMediaUpload,
 } from "@/lib/firestore/chat";
+import { saveLocalConversationClear } from "@/lib/inboxVisibility";
 
 const MAX_CHARS = 500;
 const REACTION_EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🔥"];
@@ -1317,13 +1318,20 @@ function ChatScreen() {
               meta?.lastMessage?.sentAt ?? 0,
               messages[messages.length - 1]?.sentAt ?? 0,
             );
-            void clearChatHistory(myUid, peerUid, lastMessageAt).catch(() => {
+            const chatId = getChatId(myUid, peerUid);
+            const clearedAt = Math.max(Date.now(), lastMessageAt + 1);
+            void saveLocalConversationClear(myUid, chatId, clearedAt)
+              .catch((error) => {
+                console.warn("[chat] failed to persist local removal", error);
+              })
+              .finally(() => router.back());
+            void clearChatHistory(myUid, peerUid, lastMessageAt).catch((error) => {
+              console.warn("[chat] failed to sync conversation removal", error);
               Alert.alert(
                 t("chat.deleteConversationTitle"),
                 "Could not remove this conversation. Please try again.",
               );
             });
-            router.back();
           },
         },
       ],

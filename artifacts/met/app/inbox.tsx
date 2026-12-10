@@ -1,7 +1,7 @@
 import { withSocialGate } from "@/components/ProfileCompletionGate";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Feather } from "@expo/vector-icons";
-import { Stack, useRouter } from "expo-router";
+import { Stack, useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
@@ -22,7 +22,11 @@ import { EmptyState } from "@/components/EmptyState";
 import { useApp } from "@/contexts/AppContext";
 import { useColors } from "@/hooks/useColors";
 import { clearChatHistory } from "@/lib/firestore/chat";
-import { shouldShowInboxConversation } from "@/lib/inboxVisibility";
+import {
+  loadLocalConversationClears,
+  saveLocalConversationClear,
+  shouldShowInboxConversation,
+} from "@/lib/inboxVisibility";
 import { getFirestoreModule, getFirestoreSdk } from "@/lib/firestore/client";
 import {
   getGetMyCommunityEventPlanChatsQueryKey,
@@ -101,6 +105,7 @@ function InboxScreen() {
   const { authedUid, encounters } = useApp();
   const [chats, setChats] = useState<ChatEntry[]>([]);
   const optimisticClearedAt = useRef<Record<string, number>>({});
+  const [localClearsLoaded, setLocalClearsLoaded] = useState(false);
   const [pinned, setPinned] = useState<Set<string>>(new Set());
   const [archived, setArchived] = useState<Set<string>>(new Set());
   const [showArchived, setShowArchived] = useState(false);
@@ -129,9 +134,53 @@ function InboxScreen() {
     void loadSet(ARCHIVED_KEY).then(setArchived);
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    optimisticClearedAt.current = {};
+    setLocalClearsLoaded(false);
+    if (!authedUid) {
+      setLocalClearsLoaded(true);
+      return;
+    }
+    void loadLocalConversationClears(authedUid).then((clears) => {
+      if (cancelled) return;
+      optimisticClearedAt.current = clears;
+      setLocalClearsLoaded(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [authedUid]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!authedUid) return;
+      let cancelled = false;
+      void loadLocalConversationClears(authedUid).then((clears) => {
+        if (cancelled) return;
+        optimisticClearedAt.current = {
+          ...optimisticClearedAt.current,
+          ...clears,
+        };
+        setChats((current) =>
+          current.filter((chat) =>
+            shouldShowInboxConversation(
+              chat.sentAt,
+              0,
+              clears[chat.chatId] ?? 0,
+            ),
+          ),
+        );
+      });
+      return () => {
+        cancelled = true;
+      };
+    }, [authedUid]),
+  );
+
   // Subscribe to Firestore chats
   useEffect(() => {
-    if (!authedUid) return;
+    if (!authedUid || !localClearsLoaded) return;
     let cancelled = false;
     let unsub: (() => void) | null = null;
 
@@ -214,7 +263,7 @@ function InboxScreen() {
       cancelled = true;
       unsub?.();
     };
-  }, [authedUid, encounters]);
+  }, [authedUid, encounters, localClearsLoaded]);
 
   const togglePin = useCallback(
     async (chatId: string) => {
@@ -254,8 +303,6 @@ function InboxScreen() {
         return;
       }
       const clearedAt = Math.max(Date.now(), item.sentAt + 1);
-      const wasPinned = pinned.has(item.chatId);
-      const wasArchived = archived.has(item.chatId);
       const nextArchived = new Set(archived);
       nextArchived.delete(item.chatId);
       const nextPinned = new Set(pinned);
@@ -272,35 +319,16 @@ function InboxScreen() {
         saveSet(ARCHIVED_KEY, nextArchived),
         saveSet(PINNED_KEY, nextPinned),
       ]);
+      void saveLocalConversationClear(authedUid, item.chatId, clearedAt).catch(
+        (error) => {
+          console.warn("[inbox] failed to persist local removal", error);
+        },
+      );
       void clearChatHistory(authedUid, item.peerUid, item.sentAt).catch((error) => {
-        const { [item.chatId]: _clearedAt, ...remainingClearedAt } =
-          optimisticClearedAt.current;
-        optimisticClearedAt.current = remainingClearedAt;
-        setPinned((current) => {
-          const next = new Set(current);
-          if (wasPinned) next.add(item.chatId);
-          return next;
-        });
-        setArchived((current) => {
-          const next = new Set(current);
-          if (wasArchived) next.add(item.chatId);
-          return next;
-        });
-        setChats((current) => {
-          if (current.some((chat) => chat.chatId === item.chatId)) return current;
-          return [...current, item].sort((a, b) => b.sentAt - a.sentAt);
-        });
-        void Promise.all([
-          saveSet(PINNED_KEY, wasPinned ? new Set([...pinned, item.chatId]) : pinned),
-          saveSet(
-            ARCHIVED_KEY,
-            wasArchived ? new Set([...archived, item.chatId]) : archived,
-          ),
-        ]);
         console.warn("[inbox] failed to remove conversation", error);
         Alert.alert(
-          "Could not remove conversation",
-          "Your chat history is still available. Please try again.",
+          "Removal could not sync",
+          "The conversation is hidden on this device, but could not be synced. Check your connection and try again.",
         );
       });
     },

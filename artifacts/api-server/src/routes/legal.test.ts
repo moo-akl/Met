@@ -107,19 +107,49 @@ describe("event invitation installation handoff page", () => {
 });
 
 describe("public privacy policy", () => {
-  it("serves the canonical policy with current visibility and review disclosures", async () => {
+  it("serves the canonical policy with current location and service-provider disclosures", async () => {
     const res = await request(app).get("/privacy");
 
     expect(res.status).toBe(200);
     expect(res.headers.location).toBeUndefined();
     expect(res.headers["content-type"]).toContain("text/html");
-    expect(res.text).toContain("Nearby visibility is an optional setting.");
-    expect(res.text).toContain("detect your phone over Bluetooth");
-    expect(res.text).toContain("GPS coordinates are not shared through this visibility feature.");
-    expect(res.text).toContain("phone’s built-in geocoder");
-    expect(res.text).toContain("Turning visibility off does not erase information already shared");
+    expect(res.text).toContain("Nearby visibility is optional.");
+    expect(res.text).toContain("Privacy Policy for Met: Plans, Hangouts & Events");
+    expect(res.text).toContain("may detect your device through Bluetooth");
+    expect(res.text).toContain("do not display your raw current GPS coordinates to other users");
+    expect(res.text).toContain("does not build a continuous GPS route history");
+    expect(res.text).toContain("15 minutes without an update");
+    expect(res.text).toContain("may include the coordinates supplied when the check-in is recorded");
+    expect(res.text).toContain("approved venue owners and managers may see guest profile details");
+    expect(res.text).toContain("request IP addresses and account identifiers for temporary rate limits");
+    expect(res.text).toContain("up to one hour for some endpoints");
+    expect(res.text).toContain("Turning visibility off does not erase past encounters");
+    expect(res.text).toContain("Plans, Hangouts, and Events");
+    expect(res.text).toContain("Networks</strong>: if you create or join a Network");
+    expect(res.text).toContain("Guestbook entries do not automatically expire");
+    expect(res.text).toContain("Photon by Komoot");
+    expect(res.text).toContain("Apple or Android geocoder");
+    expect(res.text).toContain("OpenStreetMap Nominatim");
+    expect(res.text).toContain("Google Places may receive coordinates");
     expect(res.text).toContain("approval is not a security or privacy guarantee.");
     expect(res.text).not.toContain("military-grade");
+  });
+});
+
+describe("public terms", () => {
+  it("matches the current age, location, subscription, and deletion flows", async () => {
+    const res = await request(app).get("/terms");
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain("Last updated December 7, 2026");
+    expect(res.text).toContain("at least 18 years old");
+    expect(res.text).toContain("Some features use foreground location access");
+    expect(res.text).toContain("coordinates supplied when the check-in is recorded");
+    expect(res.text).toContain("Met Plus and Met Pro subscriptions");
+    expect(res.text).toContain("does not cancel a subscription purchased through Apple or Google");
+    expect(res.text).toContain("A Network record you created is not automatically deleted with your account");
+    expect(res.text).not.toContain("Always-On Location Access");
+    expect(res.text).not.toContain("MetApp Founders");
   });
 });
 
@@ -247,8 +277,21 @@ describe("public child safety standards", () => {
     expect(res.text).toContain("sexual extortion");
     expect(res.text).toContain("CSAM");
     expect(res.text).toContain("Settings → About Met → Send feedback");
+    expect(res.text).toContain("Child safety / CSAM");
+    expect(res.text).toContain("within 24 hours");
     expect(res.text).toContain("metapp.contact@gmail.com");
     expect(res.text).toContain('href="/child-safety"');
+  });
+});
+
+describe("public support page", () => {
+  it("points child-safety reporters to the correct in-app category", async () => {
+    const res = await request(app).get("/support");
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain("Settings → About Met → Send feedback");
+    expect(res.text).toContain("Child safety / CSAM");
+    expect(res.text).toContain("within 24 hours");
   });
 });
 
@@ -258,12 +301,39 @@ describe("public Met terms", () => {
 
     expect(res.status).toBe(200);
     expect(res.headers["content-type"]).toContain("text/html");
-    expect(res.text).toContain("Terms &amp; Conditions for Met");
+    expect(res.text).toContain("Terms &amp; Conditions for Met: Plans, Hangouts & Events");
+    expect(res.text).toContain("Met: Plans, Hangouts & Events mobile application");
     expect(res.text).toContain("Child sexual abuse and exploitation (CSAE)");
     expect(res.text).toContain("Met reviews and takes action on reports within 24 hours");
     expect(res.text).toContain("metapp.contact@gmail.com");
     expect(res.text).toContain('href="/privacy"');
     expect(res.text).toContain('href="/child-safety"');
+  });
+});
+
+describe("venue manager policy drafts", () => {
+  it("updates the terms draft date without mentioning an unregistered legal entity", async () => {
+    const res = await request(app).get("/venue-manager-terms");
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain("Venue Manager Terms");
+    expect(res.text).toContain("Last updated December 7, 2026");
+    expect(res.text).toContain("10 genuine guest check-ins");
+    expect(res.text).not.toContain("legal entity");
+    expect(res.text).not.toContain("governing jurisdiction");
+  });
+
+  it("describes guest information available to venue teams and links the main privacy policy", async () => {
+    const res = await request(app).get("/venue-manager-privacy");
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain("Last updated December 7, 2026");
+    expect(res.text).toContain("top-visitor counts");
+    expect(res.text).toContain("last check-in time");
+    expect(res.text).toContain("do not show visitors’ raw GPS coordinates");
+    expect(res.text).toContain('href="/privacy"');
+    expect(res.text).not.toContain("legal entity");
+    expect(res.text).not.toContain("governing jurisdiction");
   });
 });
 

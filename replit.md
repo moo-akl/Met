@@ -49,6 +49,7 @@ Met is a proximity-based social networking application for discovering and conne
 
 ## Product
 
+- **App Store and Google Play title**: Met: Plans, Hangouts & Events.
 - **Proximity-based Discovery**: Users find others they've crossed paths with.
 - **Mutual Reveal System**: Requires both users to agree to reveal identity before connecting.
 - **Profile Management**: Edit photo, name, bio, social handles; photo verification.

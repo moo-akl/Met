@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   ActivityIndicator,
@@ -24,6 +24,9 @@ import { DateTimePicker } from "@/components/DateTimePicker";
 import { ActivityDatePresets } from "@/components/ActivityDatePresets";
 import LocalDraftCanvas from "@/components/LocalDraftCanvas";
 import { EventWelcomeNoteEditor } from "@/components/EventWelcomeNoteEditor";
+import LocationPinPickerModal, {
+  ManualPinPreview,
+} from "@/components/LocationPinPickerModal";
 import { EventPhotoUploadStatus } from "@/components/EventPhotoUploadStatus";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { useApp } from "@/contexts/AppContext";
@@ -69,7 +72,10 @@ import {
   loadRecentEventLocationSearches,
   rememberEventLocationSearch,
 } from "@/lib/recentEventLocationSearches";
-import { searchDevicePlaceAddresses } from "@/lib/devicePlaceSearch";
+import {
+  geocodeDevicePlaceCenter,
+  searchDevicePlaceAddresses,
+} from "@/lib/devicePlaceSearch";
 
 type CommunityFieldError =
   | "title"
@@ -214,6 +220,13 @@ export default function CommunityEventForm({
   const [devicePlaceResults, setDevicePlaceResults] = useState<
     EventLocationSearchResult[]
   >([]);
+  const [devicePlaceSearchQuery, setDevicePlaceSearchQuery] = useState("");
+  const [showLocationPinPicker, setShowLocationPinPicker] = useState(false);
+  const [locationPinStartingPoint, setLocationPinStartingPoint] =
+    useState<Coordinates | null>(null);
+  const [locationPinCentering, setLocationPinCentering] = useState(false);
+  const devicePlaceSearchInFlight = useRef(false);
+  const devicePlaceSearchRequest = useRef(0);
   const locationLookupStarted = useRef(false);
   const [showInviteePicker, setShowInviteePicker] = useState(false);
   const [formError, setFormError] = useState("");
@@ -291,13 +304,25 @@ export default function CommunityEventForm({
   }, [location, selectedPlace]);
 
   useEffect(() => {
+    devicePlaceSearchRequest.current += 1;
+    devicePlaceSearchInFlight.current = false;
     setDevicePlaceResults([]);
     setDevicePlaceSearchAttempted(false);
+    setDevicePlaceSearchQuery("");
   }, [locationQuery]);
 
+  const deviceSearchFinishedForQuery =
+    devicePlaceSearchQuery === locationQuery &&
+    devicePlaceSearchAttempted &&
+    !devicePlaceSearchPending;
+  const shouldSearchPhoton =
+    !selectedPlace &&
+    locationQuery.length >= 3 &&
+    (Platform.OS === "web" ||
+      (deviceSearchFinishedForQuery && devicePlaceResults.length === 0));
   const locationSearch = useQuery({
     ...getSearchEventLocationsQueryOptions({ q: locationQuery }),
-    enabled: !selectedPlace && locationQuery.length >= 3,
+    enabled: shouldSearchPhoton,
     staleTime: 60_000,
     retry: 1,
   });
@@ -336,20 +361,108 @@ export default function CommunityEventForm({
     }));
   };
 
-  const searchOnDevice = async () => {
-    if (Platform.OS === "web" || locationQuery.length < 3 || devicePlaceSearchPending) {
+  const searchOnDevice = useCallback(async (query = locationQuery) => {
+    if (
+      Platform.OS === "web" ||
+      query.length < 3 ||
+      devicePlaceSearchInFlight.current
+    ) {
       return;
     }
+    devicePlaceSearchInFlight.current = true;
+    const requestId = ++devicePlaceSearchRequest.current;
     setDevicePlaceSearchPending(true);
     setDevicePlaceSearchAttempted(true);
     try {
-      setDevicePlaceResults(await searchDevicePlaceAddresses(locationQuery));
+      const results = await searchDevicePlaceAddresses(query);
+      if (requestId !== devicePlaceSearchRequest.current) return;
+      setDevicePlaceResults(Array.isArray(results) ? results : []);
+      setDevicePlaceSearchQuery(query);
     } catch {
-      setDevicePlaceResults([]);
+      if (requestId === devicePlaceSearchRequest.current) {
+        setDevicePlaceResults([]);
+        setDevicePlaceSearchQuery(query);
+      }
     } finally {
-      setDevicePlaceSearchPending(false);
+      if (requestId === devicePlaceSearchRequest.current) {
+        devicePlaceSearchInFlight.current = false;
+        setDevicePlaceSearchPending(false);
+      }
+    }
+  }, [locationQuery]);
+
+  const openLocationPinPicker = async (
+    existingPlace?: EventLocationSearchResult | null,
+  ) => {
+    setLocationPinCentering(true);
+    try {
+      if (existingPlace) {
+        setLocationPinStartingPoint({
+          latitude: existingPlace.latitude,
+          longitude: existingPlace.longitude,
+        });
+        setShowLocationPinPicker(true);
+        return;
+      }
+      const queryCenter = location.trim()
+        ? await geocodeDevicePlaceCenter(location.trim())
+        : null;
+      setLocationPinStartingPoint(queryCenter ?? deviceLocation);
+      setShowLocationPinPicker(true);
+    } catch {
+      setLocationPinStartingPoint(deviceLocation);
+      setShowLocationPinPicker(true);
+    } finally {
+      setLocationPinCentering(false);
     }
   };
+
+  const confirmLocationPin = (pin: {
+    label: string;
+    latitude: number;
+    longitude: number;
+  }) => {
+    const placeId = `manual-pin:${pin.latitude.toFixed(6)}:${pin.longitude.toFixed(6)}`;
+    const selected: EventLocationSearchResult = {
+      placeId,
+      label: pin.label,
+      name: pin.label,
+      latitude: pin.latitude,
+      longitude: pin.longitude,
+    };
+    setLocation(pin.label);
+    setSelectedPlace(selected);
+    setLocationQuery("");
+    setFieldErrors((current) => ({ ...current, location: undefined }));
+    setShowLocationPinPicker(false);
+    void rememberEventLocationSearch(pin.label).then(setRecentLocationSearches);
+  };
+
+  useEffect(() => {
+    if (
+      Platform.OS !== "web" &&
+      !selectedPlace &&
+      locationQuery.length >= 3 &&
+      devicePlaceSearchQuery !== locationQuery &&
+      !devicePlaceSearchPending
+    ) {
+      void searchOnDevice(locationQuery);
+    }
+  }, [
+    devicePlaceSearchPending,
+    devicePlaceSearchQuery,
+    locationQuery,
+    searchOnDevice,
+    selectedPlace,
+  ]);
+
+  useEffect(
+    () => () => {
+      devicePlaceSearchRequest.current += 1;
+      devicePlaceSearchInFlight.current = false;
+    },
+    [],
+  );
 
   const chooseActivityKind = (next: "friends" | "hangout") => {
     setActivityKind(next);
@@ -645,11 +758,15 @@ export default function CommunityEventForm({
   const isPending = createEvent.isPending || updateEvent.isPending;
   const creationLimitReached =
     !isEditing && creationUsage.data?.remaining === 0;
-  const photonLocations = locationSearch.data?.locations ?? [];
+  const photonLocations = shouldSearchPhoton
+    ? locationSearch.data?.locations ?? []
+    : [];
   const usingDevicePlaceResults =
-    photonLocations.length === 0 && devicePlaceResults.length > 0;
+    Platform.OS !== "web" &&
+    devicePlaceSearchQuery === locationQuery &&
+    devicePlaceResults.length > 0;
   const matchingLocations = nearestEventLocations(
-    photonLocations.length > 0 ? photonLocations : devicePlaceResults,
+    usingDevicePlaceResults ? devicePlaceResults : photonLocations,
     deviceLocation,
   );
   const renderEssentials = () => (
@@ -749,12 +866,38 @@ export default function CommunityEventForm({
         </View>
       ) : null}
       {selectedPlace ? (
-        <View style={styles.selectedLocation} testID="event-selected-location">
-          <Feather name="check-circle" size={15} color={colors.primary} />
-          <Text style={[styles.selectedLocationText, { color: colors.primary }]}>
-            {selectedPlace.name}
-          </Text>
-        </View>
+        <>
+          <View style={styles.selectedLocation} testID="event-selected-location">
+            <Feather name="check-circle" size={15} color={colors.primary} />
+            <Text style={[styles.selectedLocationText, { color: colors.primary }]}>
+              {selectedPlace.name}
+            </Text>
+            {selectedPlace.placeId.startsWith("manual-pin:") ? (
+              <Pressable
+                accessibilityRole="button"
+                testID="event-location-adjust-pin"
+                accessibilityLabel={t("tabs.events.adjustMapPin")}
+                onPress={() => void openLocationPinPicker(selectedPlace)}
+                style={[styles.adjustPinButton, { borderColor: colors.border }]}
+              >
+                <Feather name="edit-2" size={13} color={colors.primary} />
+                <Text style={[styles.adjustPinText, { color: colors.primary }]}>
+                  {t("tabs.events.adjustMapPin")}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+          {selectedPlace.placeId.startsWith("manual-pin:") ? (
+            <ManualPinPreview
+              latitude={selectedPlace.latitude}
+              longitude={selectedPlace.longitude}
+              label={selectedPlace.label}
+              actionLabel={t("tabs.events.adjustMapPin")}
+              attribution={t("tabs.events.openStreetMapAttribution")}
+              onPress={() => void openLocationPinPicker(selectedPlace)}
+            />
+          ) : null}
+        </>
       ) : null}
       {!selectedPlace && locationQuery.length >= 3 ? (
         <View
@@ -765,7 +908,10 @@ export default function CommunityEventForm({
         >
           {locationLookupPending ||
           locationSearch.isFetching ||
-          devicePlaceSearchPending ? (
+          devicePlaceSearchPending ||
+          (Platform.OS !== "web" &&
+            locationQuery.length >= 3 &&
+            devicePlaceSearchQuery !== locationQuery) ? (
             <View style={styles.searchStatus}>
               <ActivityIndicator size="small" color={colors.primary} />
               <Text style={[styles.helper, { color: colors.mutedForeground }]}>
@@ -780,9 +926,11 @@ export default function CommunityEventForm({
           {!locationLookupPending &&
           !locationSearch.isFetching &&
           !devicePlaceSearchPending &&
+          (Platform.OS === "web" ||
+            devicePlaceSearchQuery === locationQuery) &&
           matchingLocations.length === 0 ? (
             <View style={styles.searchError}>
-              {locationSearch.isError ? (
+              {shouldSearchPhoton && locationSearch.isError ? (
                 <Text style={[styles.helper, { color: colors.mutedForeground }]}>
                   {t("tabs.events.placeSearchUnavailable")}
                 </Text>
@@ -795,7 +943,7 @@ export default function CommunityEventForm({
                   )}
                 </Text>
               )}
-              {locationSearch.isError ? (
+              {shouldSearchPhoton && locationSearch.isError ? (
                 <Pressable
                   accessibilityRole="button"
                   testID="event-location-search-retry"
@@ -804,6 +952,24 @@ export default function CommunityEventForm({
                 >
                   <Text style={[styles.searchRetryText, { color: colors.primary }]}>
                     {t("common.retry")}
+                  </Text>
+                </Pressable>
+              ) : null}
+              {Platform.OS !== "web" ? (
+                <Pressable
+                  accessibilityRole="button"
+                  testID="event-location-open-pin-picker"
+                  disabled={locationPinCentering}
+                  onPress={() => void openLocationPinPicker()}
+                  style={[styles.searchRetry, { borderColor: colors.border }]}
+                >
+                  {locationPinCentering ? (
+                    <ActivityIndicator size="small" color={colors.primary} />
+                  ) : (
+                    <Feather name="map-pin" size={14} color={colors.primary} />
+                  )}
+                  <Text style={[styles.searchRetryText, { color: colors.primary }]}>
+                    {t("tabs.events.choosePinOnMap")}
                   </Text>
                 </Pressable>
               ) : null}
@@ -838,12 +1004,14 @@ export default function CommunityEventForm({
               </Pressable>
             ))}
           {Platform.OS !== "web" &&
-          !devicePlaceSearchAttempted &&
+          deviceSearchFinishedForQuery &&
+          devicePlaceResults.length === 0 &&
+          !locationSearch.isFetching &&
           photonLocations.length === 0 ? (
             <Pressable
               accessibilityRole="button"
               testID="event-location-search-on-device"
-              onPress={() => void searchOnDevice()}
+              onPress={() => void searchOnDevice(locationQuery)}
               style={[styles.searchRetry, { borderColor: colors.border }]}
             >
               <Feather name="smartphone" size={14} color={colors.primary} />
@@ -852,7 +1020,7 @@ export default function CommunityEventForm({
               </Text>
             </Pressable>
           ) : null}
-          {!usingDevicePlaceResults ? (
+          {!usingDevicePlaceResults && photonLocations.length > 0 ? (
             <Text style={[styles.attribution, { color: colors.mutedForeground }]}>
               © OpenStreetMap contributors
             </Text>
@@ -867,6 +1035,18 @@ export default function CommunityEventForm({
           )}
         </Text>
       )}
+      <LocationPinPickerModal
+        visible={showLocationPinPicker}
+        initialCoordinate={locationPinStartingPoint}
+        initialLabel={location.trim()}
+        title={t("tabs.events.choosePinOnMap")}
+        instructions={t("tabs.events.moveMapToChoosePin")}
+        labelPlaceholder={t("tabs.events.manualPlaceLabel")}
+        confirmLabel={t("tabs.events.confirmPin")}
+        attribution={t("tabs.events.openStreetMapAttribution")}
+        onCancel={() => setShowLocationPinPicker(false)}
+        onConfirm={confirmLocationPin}
+      />
       <View
         onLayout={({ nativeEvent }) => {
           datePickerY.current = essentialsY.current + nativeEvent.layout.y;
@@ -1756,6 +1936,16 @@ const styles = StyleSheet.create({
   multiline: { minHeight: 104, textAlignVertical: "top", borderTopLeftRadius: 22, borderBottomRightRadius: 22 },
   selectedLocation: { flexDirection: "row", alignItems: "center", gap: 6, paddingTop: 2 },
   selectedLocationText: { fontSize: 12, fontWeight: "600", flex: 1 },
+  adjustPinButton: {
+    minHeight: 32,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 8,
+  },
+  adjustPinText: { fontSize: 11, fontWeight: "700" },
   locationResults: { borderWidth: 1, borderTopLeftRadius: 24, borderBottomRightRadius: 20, overflow: "hidden" },
   searchStatus: { flexDirection: "row", alignItems: "center", gap: 8, padding: 12 },
   searchError: { gap: 8, padding: 12 },

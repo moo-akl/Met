@@ -29,333 +29,473 @@ id = "77slVHvtkAaNWSn3JKhny"
 uri = "file://docs/MET_BUSINESS.md"
 type = "text"
 title = "Met — Competitor Map & Monetization Plan"
+logical_id = "649da099-7ef1-4413-9f62-561fb5505f24"
 
 [[outputs]]
 id = "j3cVe71wwx4RVTprSYAyK"
 uri = "file://artifacts/met/store-assets/screenshots/02_home.png"
 type = "image"
 title = "Screenshot 1 — Home Feed (lead with this one)"
+logical_id = "afc15d21-7f30-4765-8bce-b2eeca687fbb"
 
 [[outputs]]
 id = "llhgSxkJ9tiLPNKpNVV6a"
 uri = "file://artifacts/met/store-assets/screenshots/03_recent.png"
 type = "image"
 title = "Screenshot 2 — Recent Encounters"
+logical_id = "21430131-0322-4cfd-8d0f-112cca7786b5"
 
 [[outputs]]
 id = "OxwErTxvejDQDCtLQD_Wq"
 uri = "file://artifacts/met/store-assets/screenshots/04_requests.png"
 type = "image"
 title = "Screenshot 4 — Connection Requests"
+logical_id = "8b40ce9d-ab66-44d3-a2ea-ac18606fe3dd"
 
 [[outputs]]
 id = "nPXQA9T8CJV2OQw59oFs2"
 uri = "file://artifacts/met/store-assets/screenshots/05_connections.png"
 type = "image"
 title = "Screenshot 3 — Connections"
+logical_id = "b5bcbfe6-c20c-4232-b28d-5212a9dff12c"
 
 [[outputs]]
 id = "qLMd1BFlRIHqmcFb8ZRlB"
 uri = "file://artifacts/met/store-assets/screenshots/06_profile.png"
 type = "image"
 title = "Screenshot 5 — Profile"
+logical_id = "9c12db91-c456-4b9d-82ae-548eaad8c5f0"
 
 [[outputs]]
 id = "YJ6Cj6n51bmJPZWCcq1fw"
 uri = "file://artifacts/met/store-assets/iap-review/paywall.png"
 type = "image"
 title = "paywall.png — 1290×2796 (iPhone 6.7\" standard)"
+logical_id = "6591dcb5-88af-47ce-8da2-fab7414b1874"
 
 [[outputs]]
 id = "6fduhaLO3AxSd4EH2xNpM"
 uri = "file://artifacts/met/store-assets/play-store/icon_512.png"
 type = "image"
 title = "App Icon (512×512)"
+logical_id = "3b27f307-cae7-411f-818a-ca5eee6038b8"
 
 [[outputs]]
 id = "2BYdctEbsCjy12BCkZBB4"
 uri = "file://artifacts/met/store-assets/play-store/feature_graphic_1024x500.png"
 type = "image"
 title = "Feature Graphic (1024×500)"
+logical_id = "e3b3214f-cd23-475e-9871-c6dd2194d565"
 
 [[outputs]]
 id = "qxL0MfdBY0TB8oLstsXU7"
 uri = "file://artifacts/met/store-assets/asc-resolution-reply.md"
 type = "text"
 title = "App Store Connect — Resolution Center Reply"
+logical_id = "a7c9b21a-cc43-4043-a35e-682bc2af26bd"
 
 [[outputs]]
 id = "mXh7dPddqjqAn9dZx0Alk"
 uri = "file://attached_assets/met_plus_monthly.svg"
 type = "image"
 title = "1 — Met Plus Monthly ($2.99)"
+logical_id = "22a9fc3e-8e71-42db-a4dc-b80b9339045a"
 
 [[outputs]]
 id = "RqCor5nUNyJl9Kc15Fxce"
 uri = "file://attached_assets/met_plus_yearly.svg"
 type = "image"
 title = "2 — Met Plus Yearly ($29.99)"
+logical_id = "817cd9a0-3f4c-48c4-91da-40e115ba5742"
 
 [[outputs]]
 id = "2mpJvjP8sB-09RGZyLTVe"
 uri = "file://attached_assets/met_pro_monthly.svg"
 type = "image"
 title = "3 — Met Pro Monthly ($4.99)"
+logical_id = "7a9826d3-9568-49b8-9f78-3cc8b84e6bb2"
 
 [[outputs]]
 id = "H5lEHwznvWQxJR5IayTwn"
 uri = "file://attached_assets/met_pro_yearly.svg"
 type = "image"
 title = "4 — Met Pro Yearly ($49.99)"
+logical_id = "978f6939-a256-4771-b5ac-e5b8546eb47a"
 
 [[outputs]]
 id = "4apTLAArEVt6OSBIeBJSa"
 uri = "file://attached_assets/screenshots/plus_monthly.png"
 type = "image"
 title = "1 — Plus Monthly ($2.99/mo)"
+logical_id = "43a32273-0319-4ed8-bb0d-ad1175fe7dd7"
 
 [[outputs]]
 id = "fZfaReb99csFHkNy6NwVZ"
 uri = "file://attached_assets/screenshots/plus_yearly.png"
 type = "image"
 title = "2 — Plus Yearly ($29.99/yr)"
+logical_id = "c51c46ec-8be6-48cc-95bf-b376810df00a"
 
 [[outputs]]
 id = "WOQtKKnCcr1XJ8_Qd9YJG"
 uri = "file://attached_assets/screenshots/pro_monthly.png"
 type = "image"
 title = "3 — Pro Monthly ($4.99/mo)"
+logical_id = "0ca0a9d5-2f6e-4f01-80c2-0fd8583b4ca4"
 
 [[outputs]]
 id = "FvbmNUy5Z2IXrS1Y1b9y1"
 uri = "file://attached_assets/screenshots/pro_yearly.png"
 type = "image"
 title = "4 — Pro Yearly ($49.99/yr)"
+logical_id = "ca5f9ab8-8e1f-46ec-b81c-be650f761401"
 
 [[outputs]]
 id = "P7L_RiL8WohnxTta3VtvP"
 uri = "file://attached_assets/screenshots/plus_view.png"
 type = "image"
 title = "Met Plus — $2.99/mo · $29.99/yr"
+logical_id = "c31c594f-9e02-4083-918d-2b51142039dc"
 
 [[outputs]]
 id = "LAVm7j0U9JpWT0O1dbWtk"
 uri = "file://attached_assets/screenshots/pro_view.png"
 type = "image"
 title = "Met Pro — $4.99/mo · $49.99/yr"
+logical_id = "532d1ffe-831d-4a82-99f9-e2db51b92418"
 
 [[outputs]]
 id = "OgtyREPqI_yUwfRV5Vc_z"
 uri = "file://attached_assets/screenshots/6.9in/plus_view.png"
 type = "image"
 title = "Plus — 6.9\" iPhone 16 Pro Max (1320×2868)"
+logical_id = "49e2bcfa-9036-4dbd-be91-9815b0329a8e"
 
 [[outputs]]
 id = "CDbDyDi_QjbgacuhFThL-"
 uri = "file://attached_assets/screenshots/6.9in/pro_view.png"
 type = "image"
 title = "Pro — 6.9\" iPhone 16 Pro Max (1320×2868)"
+logical_id = "52ee81f4-c729-4d7b-922b-ad4b8f55a5e2"
 
 [[outputs]]
 id = "DM4VfoOD8FjUSZq0sTb-u"
 uri = "file://attached_assets/screenshots/6.7in/plus_view.png"
 type = "image"
 title = "Plus — 6.7\" iPhone 14/15 Pro Max (1290×2796)"
+logical_id = "a51ab587-b877-4d83-b602-f1042e2602ba"
 
 [[outputs]]
 id = "4MP-ODMm1nF_BXYrYjUt4"
 uri = "file://attached_assets/screenshots/6.7in/pro_view.png"
 type = "image"
 title = "Pro — 6.7\" iPhone 14/15 Pro Max (1290×2796)"
+logical_id = "ad293e13-b4e5-4af7-ae59-e158290abe2f"
 
 [[outputs]]
 id = "ybgVEI7tu3lchiDYVOibF"
 uri = "file://attached_assets/screenshots/6.5in/plus_view.png"
 type = "image"
 title = "Plus — 6.5\" iPhone XS Max/11 Pro Max (1242×2688)"
+logical_id = "649da654-567c-4ef3-bf47-9f4864d668cc"
 
 [[outputs]]
 id = "xq_x9DgJgyw8zqazMk5GL"
 uri = "file://attached_assets/screenshots/6.5in/pro_view.png"
 type = "image"
 title = "Pro — 6.5\" iPhone XS Max/11 Pro Max (1242×2688)"
+logical_id = "bfd4fb2b-5fcb-4b17-b1ea-24cb9d76d1f5"
 
 [[outputs]]
 id = "aoPHGrS-s_7ahaJU9ILOB"
 uri = "file://attached_assets/met_facebook_cover.png"
 type = "image"
 title = "Met — Facebook Cover Photo"
+logical_id = "525771d0-67f0-4778-9dc4-64b6cbf41126"
 
 [[outputs]]
 id = "qNTaqxz_Nei3syLo1Vcp1"
 uri = "file://artifacts/met-promo-video/public/audio/bg_music.mp3"
 type = "audio"
 title = "background music"
+logical_id = "0dfc4e1f-4433-4258-87d2-f81a78558b69"
 
 [[outputs]]
 id = "AgXOmDUDTiXRqwTcFNGR2"
 uri = "file://marketing/screenshots/01_onboarding.jpg"
 type = "image"
 title = "Onboarding"
+logical_id = "470d4d3a-3817-4227-9544-3aef0a7fdb56"
 
 [[outputs]]
 id = "5Uji9Gcyny7L-VYuKy-eV"
 uri = "file://marketing/screenshots/02_discover.jpg"
 type = "image"
 title = "Discover Nearby"
+logical_id = "d1d22a8d-bfcd-4ffa-bd8c-a2665ac20e7a"
 
 [[outputs]]
 id = "h9cMaISkvVFf3PnnjcZZG"
 uri = "file://marketing/screenshots/03_recent.jpg"
 type = "image"
 title = "Recent Encounters"
+logical_id = "96921d2c-9319-4432-ab9a-9bc48bcc19f2"
 
 [[outputs]]
 id = "-0KgznGdQjz_emkeDzgNd"
 uri = "file://marketing/screenshots/04_connections.jpg"
 type = "image"
 title = "Connections"
+logical_id = "f1f1b7eb-81e7-408f-995b-7c0ecfffa305"
 
 [[outputs]]
 id = "cKwhdck7h65zH2ji0dOL3"
 uri = "file://marketing/screenshots/05_profile.jpg"
 type = "image"
 title = "Profile"
+logical_id = "2d2a1129-7f4e-4861-b86d-cb0431656643"
 
 [[outputs]]
 id = "TFZ5ImTxPv8W3eiTXc-nK"
 uri = "file://marketing/screenshots/06_paywall.jpg"
 type = "image"
 title = "Met Plus"
+logical_id = "536bf357-2082-439d-9b44-9f5a2b32cc33"
 
 [[outputs]]
 id = "2kA-pXalGF_-7H0nFeGQH"
 uri = "file://marketing/screenshots/07_referrals.jpg"
 type = "image"
 title = "Referrals"
+logical_id = "5bd262dd-f44b-4ffc-980b-c1608f8af613"
 
 [[outputs]]
 id = "EiGobn3bZDbY7mboM19ga"
 uri = "file://screenshots/scene1.jpg"
 type = "image"
 title = "Scene 1 — Hook: You walk past them every day"
+logical_id = "17761b01-5c0f-4451-975c-79c4fc3840da"
 
 [[outputs]]
 id = "6pKWHLJ_qgfjCm-Db0czd"
 uri = "file://screenshots/scene2.jpg"
 type = "image"
 title = "Scene 2 — Proximity Detection: Detect who's nearby"
+logical_id = "6d637bd7-515b-49ad-9302-4b4e377d7f6d"
 
 [[outputs]]
 id = "mltnUkKFdnEBGRHxUGKLI"
 uri = "file://screenshots/scene3.jpg"
 type = "image"
 title = "Scene 3 — Encounter Log: Every crossing, logged"
+logical_id = "4342e024-a36f-4a4f-8544-e3f6d62bbed9"
 
 [[outputs]]
 id = "qocuZkmAU_WssDalGKY0r"
 uri = "file://screenshots/scene4.jpg"
 type = "image"
 title = "Scene 4 — Mutual Reveal: Reveal when you're ready"
+logical_id = "79b10dd2-b73f-439f-8c98-aceb97c71313"
 
 [[outputs]]
 id = "T28IYTwzHn3IVon3VtZFM"
 uri = "file://screenshots/scene5.jpg"
 type = "image"
 title = "Scene 5 — Social Linking: Link your socials"
+logical_id = "1a5d885b-ae75-40ae-b8d9-cf8ae1f918d5"
 
 [[outputs]]
 id = "ZIvSkipTMQn62JC0G5Ctv"
 uri = "file://screenshots/scene6.jpg"
 type = "image"
 title = "Scene 6 — Private Networks: Your circles, your rules"
+logical_id = "0a10092d-15ce-4f1d-9a12-68a81229b6c7"
 
 [[outputs]]
 id = "VrV2630-JQd7Sg_gEnF7v"
 uri = "file://screenshots/scene7.jpg"
 type = "image"
 title = "Scene 7 — Privacy First: Non-negotiable"
+logical_id = "24b5a633-62df-4ad9-ba67-46bb83aa5399"
 
 [[outputs]]
 id = "qE3o8Sg1qHkPMamDCkfjK"
 uri = "file://screenshots/scene8.jpg"
 type = "image"
 title = "Scene 8 — Connections: Turn encounters into real connections"
+logical_id = "54945ce6-4054-451f-8c50-a68fc571dbdc"
 
 [[outputs]]
 id = "2e1UqcqJJDC8YqhkugX0e"
 uri = "file://screenshots/scene9.jpg"
 type = "image"
 title = "Scene 9 — Outro: Met logo reveal"
+logical_id = "f9974c3f-5450-445b-9bab-158394c151da"
 
 [[outputs]]
 id = "slUwCsMYEm5yPH0VtG6Cw"
 uri = "file://screenshots/ad-radar.jpg"
 type = "image"
 title = "Ad 1 — Radar (Discover Nearby)"
+logical_id = "0ef812ae-8857-4eeb-99e8-457f249dceff"
 
 [[outputs]]
 id = "bkOrzOkGfDhdNIl_MoN4j"
 uri = "file://screenshots/ad-encounters.jpg"
 type = "image"
 title = "Ad 2 — Encounters"
+logical_id = "6a909f22-1297-4100-9d62-f3abfc2ca378"
 
 [[outputs]]
 id = "pDH1pMyCDVzJnXkZOYkIH"
 uri = "file://screenshots/ad-reveal.jpg"
 type = "image"
 title = "Ad 3 — Reveal"
+logical_id = "263f7270-6631-4797-97fb-b23915cce627"
 
 [[outputs]]
 id = "xWGp5Gp9qkHX_FVVihngw"
 uri = "file://screenshots/ad-profile.jpg"
 type = "image"
 title = "Ad 4 — Profile"
+logical_id = "98d6362d-5fd0-456d-88d1-f085c16b6738"
 
 [[outputs]]
 id = "1CkZkoKAVLSEBQjeVdZjg"
 uri = "file://screenshots/ad-connections.jpg"
 type = "image"
 title = "Ad 5 — Connections"
+logical_id = "74505d2d-ff9e-47b7-8067-09540bde7deb"
 
 [[outputs]]
 id = "0htj2GdtE4u1pxhdC9TUr"
 uri = "file://screenshots/met-screenshot-1.jpg"
 type = "image"
 title = "Screenshot 1 — Discover (1284×2778)"
+logical_id = "8d1afc4a-528a-4542-9075-eb1157e81c2f"
 
 [[outputs]]
 id = "oM0smjJQYzapCqUn8bbYA"
 uri = "file://screenshots/met-screenshot-2.jpg"
 type = "image"
 title = "Screenshot 2 — Connect (1284×2778)"
+logical_id = "ac81f30f-6202-4eb9-8b75-4d13b6d70ab3"
 
 [[outputs]]
 id = "VRVw-tHk-Shp3Tj1-G4kX"
 uri = "file://screenshots/met-screenshot-3.jpg"
 type = "image"
 title = "Screenshot 3 — Pioneer (1284×2778)"
+logical_id = "9825840e-fef8-4863-977e-a3e6bb37b083"
 
 [[outputs]]
 id = "GPeq5tslRV72gu7WtsQ3X"
 uri = "file://screenshots/appstore-chat.jpg"
 type = "image"
 title = "Chat — 1242×2688"
+logical_id = "66bf071b-8b89-4226-9082-36d7af6b02f2"
 
 [[outputs]]
 id = "ClSp1zUQqCsGdSBqIFZdI"
 uri = "file://screenshots/appstore-leaderboard.jpg"
 type = "image"
 title = "Leaderboard — 1242×2688"
+logical_id = "4853ec11-0cf9-4114-af6f-718d72bd486d"
 
 [[outputs]]
 id = "XVT98TLw4XUNyqroZA9ZP"
 uri = "file://screenshots/appstore-profile.jpg"
 type = "image"
 title = "Profile — 1242×2688"
+logical_id = "d9b49c28-639c-4c75-892a-89ca92b2b0f3"
 
 [[outputs]]
 id = "00Sit3TEc1iTpKlspI4w6"
 uri = "file://screenshots/appstore-heatmap.jpg"
 type = "image"
 title = "Heatmap — 1242×2688"
+logical_id = "55c07395-397a-455c-b67c-a0b9594a4fae"
+
+[[outputs]]
+id = "l72o27ocGv9yrKg8JaEEP"
+uri = "file://generated-artifacts/app-store-media/Met-App-Store-Universal-Plans-Events-5244x2950.png"
+type = "image"
+title = "Met App Store — Plans & Events"
+description = "Double-size centered composition; 5244 × 2950 px PNG. Extends beyond Apple’s safe area, so review crop behavior before upload."
+logical_id = "ae71a653-7852-4a0f-b3ff-0b60c8aea72e"
+content_hash = "sha256:1931432a432bb446a6901af37f3ab5ae8fda675a3944d6528686c9027612e3e7"
+size = 10655482
+mtime_ms = 1796619743490
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:6af4c78c-ed33-4099-89ad-3023553b0294/ae71a653-7852-4a0f-b3ff-0b60c8aea72e/b70e3298-ce89-4dbb-9d2c-64580d4af2c6"
+storage_version_token = "1796619794786700"
+content_type = "image/png"
+
+[[outputs]]
+id = "GSKkVWN22xBmWjbn8RplL"
+uri = "file://generated-artifacts/app-store-media/Met-App-Store-Universal-Encounters-5244x2950.png"
+type = "image"
+title = "Met App Store — Encounters"
+description = "Double-size centered composition; 5244 × 2950 px PNG. Extends beyond Apple’s safe area, so review crop behavior before upload."
+logical_id = "d3aee9bb-1d29-47fe-818f-ba16c5929e17"
+content_hash = "sha256:1432c4340f931dfa78f237cfce5343fa28f98e4a28ea66bd8bd2c281365c68e1"
+size = 7623257
+mtime_ms = 1796619748426
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:6af4c78c-ed33-4099-89ad-3023553b0294/d3aee9bb-1d29-47fe-818f-ba16c5929e17/92b20ed9-fc88-45d6-8dc9-a657c05da8f6"
+storage_version_token = "1796619796229854"
+content_type = "image/png"
+
+[[outputs]]
+id = "DSA8V_NeUEOJFSNUQkW_d"
+uri = "file://generated-artifacts/app-store-media/Met-App-Store-Universal-Venues-5244x2950.png"
+type = "image"
+title = "Met App Store — Venues"
+description = "Double-size centered composition; 5244 × 2950 px PNG. Extends beyond Apple’s safe area, so review crop behavior before upload."
+logical_id = "c2e5e309-cfac-4298-b648-b9a174c0247c"
+content_hash = "sha256:d02171ff54cd4ac6aab6c0ca25b85ea7376b5a25ba67fe320d7e9fb26974ee5e"
+size = 12177797
+mtime_ms = 1796619754802
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:6af4c78c-ed33-4099-89ad-3023553b0294/c2e5e309-cfac-4298-b648-b9a174c0247c/ccb8eb81-763d-432e-bfe6-a2b9e512e718"
+storage_version_token = "1796619797636983"
+content_type = "image/png"
+
+[[outputs]]
+id = "a4dsN1wyod5CsHKA2IrYM"
+uri = "file://artifacts/met-landing/public/opengraph.jpg"
+type = "image"
+title = "Met social share image"
+description = "1200×630 Open Graph/Twitter preview in the approved green-and-cream visual style."
+logical_id = "76773292-ffc2-4e77-bab7-6d2305150d53"
+content_hash = "sha256:6be9a2112cd2b59efd241559c61e9bd01dc81521c35486c42dc6275006b6373f"
+size = 113498
+mtime_ms = 1796740665998
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:6af4c78c-ed33-4099-89ad-3023553b0294/76773292-ffc2-4e77-bab7-6d2305150d53/e5eeedc2-3d33-440f-9e9d-76b51103ec32"
+storage_version_token = "1796740787356416"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "393k8feZVTtpvVOhGjkX4"
+uri = "file://research/notes.md"
+type = "text"
+title = "Research Notes: Photon Search Reliability"
+description = "Study plan, scope, confirmed initial observations, and open questions for the Photon location-search failure."
+logical_id = "220e2bc5-9441-4019-a086-c55ba17f2ffe"
+content_hash = "sha256:7bf4aca6859e333fee63b51db6013d1400b58da79392a25f1db7670172a902c6"
+size = 4578
+mtime_ms = 1796745153939
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:6af4c78c-ed33-4099-89ad-3023553b0294/220e2bc5-9441-4019-a086-c55ba17f2ffe/28b86d3c-3c2d-4e3b-808d-3cb8c45a1c55"
+storage_version_token = "1796745168602504"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "47sDAHJ4gBjdLNRLNvgov"
+uri = "file://research/photon-location-search.md"
+type = "text"
+title = "Photon Location Search Reliability Study"
+description = "A cited 36-source study of the timeout evidence, provider options, cost and data terms, self-hosting, and which fixes can reach current installs without a mobile build."
+logical_id = "58623fa4-31c4-4b4d-8b3d-a96b743f7edb"
+content_hash = "sha256:8d89d73eb8f282395c72a8052773075d3fdc3efe1610524ce923709a1adc7850"
+size = 39009
+mtime_ms = 1796746984163
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:6af4c78c-ed33-4099-89ad-3023553b0294/58623fa4-31c4-4b4d-8b3d-a96b743f7edb/59a68076-a4af-43ba-aa84-34a735a56ea2"
+storage_version_token = "1796747074393960"
+content_type = "text/markdown"

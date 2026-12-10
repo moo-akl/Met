@@ -18,6 +18,7 @@ const defaultEventLocationResults = [
 ];
 let mockEventLocationResults = [...defaultEventLocationResults];
 let mockEventLocationError = false;
+let mockLocationSearchEnabled: boolean | undefined;
 const mockRefetchEventLocations = jest.fn().mockResolvedValue({});
 const mockLoadRecentLocations = jest.fn().mockResolvedValue([]);
 const mockRememberRecentLocation = jest.fn().mockResolvedValue([]);
@@ -98,13 +99,16 @@ jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 jest.mock("@tanstack/react-query", () => ({
-  useQuery: () => ({
-    data: { locations: mockEventLocationResults },
-    isLoading: false,
-    isError: mockEventLocationError,
-    isFetching: false,
-    refetch: mockRefetchEventLocations,
-  }),
+  useQuery: (options: { enabled?: boolean } = {}) => {
+    mockLocationSearchEnabled = options.enabled;
+    return {
+      data: { locations: mockEventLocationResults },
+      isLoading: false,
+      isError: mockEventLocationError,
+      isFetching: false,
+      refetch: mockRefetchEventLocations,
+    };
+  },
   useQueryClient: () => mockQueryClient,
 }));
 jest.mock("@workspace/api-client-react", () => ({
@@ -146,7 +150,21 @@ jest.mock("expo-location", () => ({
   getForegroundPermissionsAsync: (...args: unknown[]) => mockGetLocationPermission(...args),
   requestForegroundPermissionsAsync: (...args: unknown[]) => mockRequestLocationPermission(...args),
   getCurrentPositionAsync: (...args: unknown[]) => mockGetCurrentPosition(...args),
+  geocodeAsync: jest.fn().mockResolvedValue([]),
 }));
+jest.mock("react-native-maps", () => {
+  const React = require("react");
+  const { View } = require("react-native");
+  return {
+    __esModule: true,
+    default: (props: Record<string, unknown>) =>
+      React.createElement(View, {
+        ...props,
+        testID: props.testID ?? "mock-location-picker-map",
+      }),
+    UrlTile: () => null,
+  };
+});
 jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn() }));
 jest.mock("@/lib/api/client", () => ({
   api: {
@@ -203,6 +221,7 @@ beforeEach(() => {
   mockGetCurrentPosition.mockReset();
   mockEventLocationResults = [...defaultEventLocationResults];
   mockEventLocationError = false;
+  mockLocationSearchEnabled = undefined;
   mockRefetchEventLocations.mockClear();
   mockSearchDevicePlaceAddresses.mockReset();
 });
@@ -344,6 +363,7 @@ describe("CommunityEventForm location suggestions", () => {
       (root.root.findByType(DateTimePicker).props.value as Date).getTime(),
     ).not.toBe(initialStart.getTime());
     expect(root.root.findAllByProps({ testID: "event-selected-location" })).toHaveLength(0);
+    expect(root.root.findAllByProps({ testID: "manual-pin-map-preview" })).toHaveLength(0);
     act(() => root.unmount());
   });
 
@@ -380,7 +400,7 @@ describe("CommunityEventForm location suggestions", () => {
       locationInput.props.onChangeText("Bangkok");
     });
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await new Promise((resolve) => setTimeout(resolve, 800));
     });
 
     expect(
@@ -396,8 +416,108 @@ describe("CommunityEventForm location suggestions", () => {
     act(() => root.unmount());
   }, 15000);
 
-  it("offers free on-device address search when Photon returns no places", async () => {
+  it("lets users choose and save a labeled map pin when search has no results", async () => {
     mockEventLocationResults = [];
+    mockSearchDevicePlaceAddresses.mockResolvedValue([]);
+    let root!: renderer.ReactTestRenderer;
+    act(() => {
+      root = renderer.create(
+        <CommunityEventForm mode="create" planKind="hangout" />,
+      );
+    });
+
+    act(() => {
+      root.root.find(
+        (node) => node.props.accessibilityLabel === "tabs.events.location",
+      ).props.onChangeText("Riverside meetup spot");
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 800));
+    });
+    expect(findByTestId(root, "event-location-open-pin-picker")).toBeTruthy();
+
+    await act(async () => {
+      findByTestId(root, "event-location-open-pin-picker").props.onPress();
+      await Promise.resolve();
+    });
+    const map = findByTestId(root, "location-pin-picker-map-surface");
+    act(() => {
+      map.props.onRegionChangeComplete({
+        latitude: 13.7563,
+        longitude: 100.5018,
+        latitudeDelta: 0.02,
+        longitudeDelta: 0.02,
+      });
+    });
+    act(() => {
+      findByTestId(root, "location-pin-label").props.onChangeText("");
+    });
+    expect(findByTestId(root, "location-pin-confirm").props.disabled).toBe(true);
+    act(() => {
+      findByTestId(root, "location-pin-label").props.onChangeText(
+        "Riverside Canal entrance",
+      );
+    });
+    act(() => {
+      findByTestId(root, "community-event-title").props.onChangeText("Meet at the river");
+    });
+    await act(async () => {
+      findByTestId(root, "location-pin-confirm").props.onPress();
+      await Promise.resolve();
+    });
+    expect(findByTestId(root, "event-selected-location")).toBeTruthy();
+
+    expect(findByTestId(root, "manual-pin-map-preview")).toBeTruthy();
+    await act(async () => {
+      findByTestId(root, "manual-pin-map-preview").props.onPress();
+      await Promise.resolve();
+    });
+    expect(findByTestId(root, "location-pin-label").props.value).toBe(
+      "Riverside Canal entrance",
+    );
+    expect(
+      findByTestId(root, "location-pin-picker-map-surface").props.initialRegion,
+    ).toMatchObject({ latitude: 13.7563, longitude: 100.5018 });
+    expect(
+      findByTestId(root, "location-pin-coordinates").findByType(Text).props.children,
+    ).toEqual(
+      ["13.75630", ", ", "100.50180"],
+    );
+    act(() => {
+      findByTestId(root, "location-pin-picker-map-surface").props.onRegionChangeComplete({
+        latitude: 14,
+        longitude: 101,
+        latitudeDelta: 0.02,
+        longitudeDelta: 0.02,
+      });
+    });
+    act(() => {
+      findByTestId(root, "location-pin-cancel").props.onPress();
+    });
+    expect(
+      root.root.find(
+        (node) => node.props.accessibilityLabel === "tabs.events.location",
+      ).props.value,
+    ).toBe("Riverside Canal entrance");
+    expect(findByTestId(root, "event-location-adjust-pin")).toBeTruthy();
+    expect(findByTestId(root, "manual-pin-map-preview")).toBeTruthy();
+
+    act(() => {
+      findByTestId(root, "community-event-submit").props.onPress();
+    });
+    expect(mockCreateCommunityEvent).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        location: "Riverside Canal entrance",
+        locationPlaceId: "manual-pin:13.756300:100.501800",
+        latitude: 13.7563,
+        longitude: 100.5018,
+        joinApprovalRequired: true,
+      }),
+    });
+    act(() => root.unmount());
+  }, 15000);
+
+  it("uses the free device geocoder first and shows its matches", async () => {
     mockSearchDevicePlaceAddresses.mockResolvedValue([
       {
         placeId: "device-geocode:13.750000:100.500000",
@@ -419,16 +539,36 @@ describe("CommunityEventForm location suggestions", () => {
       locationInput.props.onChangeText("Central Park");
     });
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 700));
-    });
-    await act(async () => {
-      findByTestId(root, "event-location-search-on-device").props.onPress();
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => setTimeout(resolve, 800));
     });
 
     expect(mockSearchDevicePlaceAddresses).toHaveBeenCalledWith("Central Park");
+    expect(mockLocationSearchEnabled).toBe(false);
     expect(findByTestId(root, "event-location-result-device-geocode:13.750000:100.500000"))
       .toBeTruthy();
+    act(() => root.unmount());
+  });
+
+  it("falls back to free Photon when the device geocoder has no matches", async () => {
+    mockSearchDevicePlaceAddresses.mockResolvedValue([]);
+    let root!: renderer.ReactTestRenderer;
+    act(() => {
+      root = renderer.create(<CommunityEventForm mode="create" planKind="hangout" />);
+    });
+
+    const locationInput = root.root.find(
+      (node) => node.props.accessibilityLabel === "tabs.events.location",
+    );
+    await act(async () => {
+      locationInput.props.onChangeText("Central Park");
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 800));
+    });
+
+    expect(mockSearchDevicePlaceAddresses).toHaveBeenCalledWith("Central Park");
+    expect(mockLocationSearchEnabled).toBe(true);
+    expect(locationResultTestIds(root)).toContain("event-location-result-near");
     act(() => root.unmount());
   });
 
@@ -458,7 +598,7 @@ describe("CommunityEventForm location suggestions", () => {
       locationInput.props.onChangeText("City park");
     });
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await new Promise((resolve) => setTimeout(resolve, 800));
     });
 
     expect(mockGetLocationPermission).toHaveBeenCalledTimes(1);
@@ -482,8 +622,9 @@ describe("CommunityEventForm location suggestions", () => {
 
     await act(async () => {
       root.root.findByProps({ testID: "event-location-result-near" }).props.onPress();
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await new Promise((resolve) => setTimeout(resolve, 800));
     });
+    expect(root.root.findAllByProps({ testID: "manual-pin-map-preview" })).toHaveLength(0);
     const shareInviteLinkToggle = root.root.find(
       (node) =>
         node.props.accessibilityRole === "checkbox" &&
@@ -525,7 +666,7 @@ describe("CommunityEventForm location suggestions", () => {
       locationInput.props.onChangeText("City park");
     });
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await new Promise((resolve) => setTimeout(resolve, 800));
     });
 
     expect(locationResultTestIds(root)).toEqual([

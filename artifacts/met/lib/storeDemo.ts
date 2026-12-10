@@ -11,6 +11,9 @@ export const STORE_DEMO_CAPTURE_PATHS = {
   revealedConnection: `/connection/${STORE_DEMO_IDS.connection}?demo=1&storeShot=8`,
   chat: `/chat/${STORE_DEMO_IDS.chat}?demo=1&storeShot=9`,
   profile: "/profile?demo=1&storeShot=10",
+  events: "/events?demo=1&storeShot=11&view=events",
+  plans: "/plans?demo=1&storeShot=12",
+  hangouts: "/events?demo=1&storeShot=13&view=hangouts",
 } as const;
 
 /** True only for the Expo web screenshot sandbox; native and production stay live. */

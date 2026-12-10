@@ -34,6 +34,38 @@ const colors = {
 };
 
 describe("EventWelcomeNoteEditor", () => {
+  it("keeps the note as the primary task and hides customization until requested", async () => {
+    const screen = await render(
+      <EventWelcomeNoteEditor
+        value="A little note for guests."
+        onChangeText={jest.fn()}
+        style={style}
+        onStyleChange={jest.fn()}
+        colors={colors as ReturnType<typeof useColors>}
+        testIDPrefix="welcome-note"
+      />,
+    );
+
+    expect(screen.getByTestId("welcome-note").props.maxLength).toBe(300);
+    expect(screen.getByText("25/300")).toBeTruthy();
+    expect(screen.getByTestId("welcome-note-customize").props.accessibilityState)
+      .toEqual({ expanded: false });
+    expect(screen.queryByTestId("welcome-note-font-classic")).toBeNull();
+    expect(screen.queryByTestId("welcome-note-preview")).toBeNull();
+
+    await fireEvent.press(screen.getByTestId("welcome-note-customize"));
+
+    expect(screen.getByTestId("welcome-note-customize").props.accessibilityState)
+      .toEqual({ expanded: true });
+    expect(screen.getByTestId("welcome-note-font-classic")).toBeTruthy();
+    expect(screen.getByTestId("welcome-note-preview-body").props.children)
+      .toBe("A little note for guests.");
+
+    await fireEvent.press(screen.getByTestId("welcome-note-customize"));
+    expect(screen.queryByTestId("welcome-note-font-classic")).toBeNull();
+    expect(screen.queryByTestId("welcome-note-preview")).toBeNull();
+  });
+
   it("offers accessible style choices and previews the shared guest card", async () => {
     const onStyleChange = jest.fn();
     const Harness = () => {
@@ -55,6 +87,8 @@ describe("EventWelcomeNoteEditor", () => {
     };
     const screen = await render(<Harness />);
 
+    expect(screen.queryByTestId("welcome-note-font-classic")).toBeNull();
+    await fireEvent.press(screen.getByTestId("welcome-note-customize"));
     expect(screen.getByTestId("welcome-note-font-classic").props.accessibilityState)
       .toEqual({ checked: true });
     expect(screen.getByTestId("welcome-note-preview-body").props.children)
@@ -120,6 +154,7 @@ describe("EventWelcomeNoteEditor", () => {
     };
     const screen = await render(<Harness />);
 
+    await fireEvent.press(screen.getByTestId("welcome-note-customize"));
     await fireEvent.press(screen.getByTestId("welcome-note-card-guestbook"));
 
     expect(onStyleChange).toHaveBeenLastCalledWith({
@@ -170,6 +205,7 @@ describe("EventWelcomeNoteEditor", () => {
     );
     const screen = await render(<Harness />);
 
+    await fireEvent.press(screen.getByTestId("narrow-welcome-note-customize"));
     const card = screen.getByTestId("narrow-welcome-note-preview-card");
     const body = screen.getByTestId("narrow-welcome-note-preview-body");
     expect(StyleSheet.flatten(card.props.style)).toMatchObject({

@@ -4,11 +4,36 @@ jest.mock("expo-location", () => ({
 }));
 
 import * as Location from "expo-location";
-import { searchDevicePlaceAddresses } from "../devicePlaceSearch";
+import {
+  geocodeDevicePlaceCenter,
+  searchDevicePlaceAddresses,
+} from "../devicePlaceSearch";
 
 describe("searchDevicePlaceAddresses", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  it("returns a valid map starting point from the typed place query", async () => {
+    jest.mocked(Location.geocodeAsync).mockResolvedValue([
+      { latitude: 95, longitude: 181 },
+      { latitude: 13.75, longitude: 100.5 },
+    ]);
+
+    await expect(geocodeDevicePlaceCenter("Riverside Café")).resolves.toEqual({
+      latitude: 13.75,
+      longitude: 100.5,
+    });
+    expect(Location.geocodeAsync).toHaveBeenCalledWith("Riverside Café");
+  });
+
+  it("returns no map starting point when geocoding finds no valid coordinates", async () => {
+    jest.mocked(Location.geocodeAsync).mockResolvedValue([
+      { latitude: Number.NaN, longitude: 20 },
+      { latitude: -91, longitude: 0 },
+    ]);
+
+    await expect(geocodeDevicePlaceCenter("unknown place")).resolves.toBeNull();
   });
 
   it("turns native geocoder matches into selectable address results", async () => {

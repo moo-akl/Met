@@ -20,17 +20,18 @@ import {
   UsersRound,
   X,
 } from "lucide-react";
-import { DownloadButtons, Mark } from "../components/MetLandingParts";
+import "./_group.css";
+import { DownloadButtons, Mark } from "./components/MetLandingParts";
 import {
   venueApplicationHref,
-} from "../lib/analytics";
+} from "./lib/analytics";
 
 const images = {
-  map: "/images/met-home-2026.png",
-  checkin: "/images/met-checkin-2026.png",
-  community: "/images/met-community-2026.png",
-  encounters: "/images/met-encounters-2026.png",
-  venue: "/images/met-venue-2026.png",
+  map: "/__mockup/images/met-home-2026.png",
+  checkin: "/__mockup/images/met-checkin-2026.png",
+  community: "/__mockup/images/met-community-2026.png",
+  encounters: "/__mockup/images/met-encounters-2026.png",
+  venue: "/__mockup/images/met-venue-2026.png",
 };
 
 const sampleCaption = "Met product screen · fictional sample data";
@@ -701,7 +702,7 @@ export default function CityFieldGuideLanding() {
               <article className="group overflow-hidden rounded-[24px] border border-[#dce3d5] bg-[#fcfaf2] transition-transform hover:-translate-y-1">
                 <a href="/guides/sossusvlei/" data-testid="card-home-guide-sossusvlei" className="block">
                   <img
-                    src="/images/travel-guides/sossusvlei.jpg"
+                    src="/__mockup/images/travel-guides/sossusvlei.jpg"
                     alt="Red dunes rise above the open desert at Sossusvlei"
                     width={1280}
                     height={853}
@@ -730,7 +731,7 @@ export default function CityFieldGuideLanding() {
               <article className="group overflow-hidden rounded-[24px] border border-[#dce3d5] bg-[#fcfaf2] transition-transform hover:-translate-y-1">
                 <a href="/guides/alhambra/" data-testid="card-home-guide-alhambra" className="block">
                   <img
-                    src="/images/travel-guides/alhambra.jpg"
+                    src="/__mockup/images/travel-guides/alhambra.jpg"
                     alt="The Alhambra palace complex above Granada at dusk"
                     width={1280}
                     height={854}
@@ -759,7 +760,7 @@ export default function CityFieldGuideLanding() {
               <article className="group overflow-hidden rounded-[24px] border border-[#dce3d5] bg-[#fcfaf2] transition-transform hover:-translate-y-1">
                 <a href="/guides/kinkaku-ji/" data-testid="card-home-guide-kinkakuji" className="block">
                   <img
-                    src="/images/travel-guides/kinkaku-ji.jpg"
+                    src="/__mockup/images/travel-guides/kinkaku-ji.jpg"
                     alt="Kyoto’s Golden Pavilion reflected in a pond at Kinkaku-ji"
                     width={1280}
                     height={1920}

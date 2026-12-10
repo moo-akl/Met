@@ -1,5 +1,5 @@
 import { Feather } from "@expo/vector-icons";
-import React from "react";
+import React, { useState } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -42,6 +42,7 @@ export function EventWelcomeNoteEditor({
   testIDPrefix,
 }: Props) {
   const { t } = useT();
+  const [showAppearance, setShowAppearance] = useState(false);
   const updateStyle = <K extends keyof EventWelcomeNoteStyle>(
     key: K,
     nextValue: EventWelcomeNoteStyle[K],
@@ -80,6 +81,51 @@ export function EventWelcomeNoteEditor({
         ]}
       />
 
+      {value.length > 0 ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("tabs.events.welcomeNoteClear")}
+          testID={`${testIDPrefix}-clear`}
+          onPress={() => onChangeText("")}
+          style={({ pressed }) => [
+            styles.clearButton,
+            { opacity: pressed ? 0.72 : 1 },
+          ]}
+        >
+          <Feather name="x-circle" size={15} color={colors.destructive} />
+          <Text style={[styles.clearText, { color: colors.destructive }]}>
+            {t("tabs.events.welcomeNoteClear")}
+          </Text>
+        </Pressable>
+      ) : null}
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: showAppearance }}
+        accessibilityLabel={t("tabs.events.welcomeNoteCustomizeAppearance")}
+        testID={`${testIDPrefix}-customize`}
+        onPress={() => setShowAppearance((current) => !current)}
+        style={({ pressed }) => [
+          styles.customizeButton,
+          {
+            backgroundColor: colors.card,
+            borderColor: colors.border,
+            opacity: pressed ? 0.78 : 1,
+          },
+        ]}
+      >
+        <Text style={[styles.customizeText, { color: colors.text }]}>
+          {t("tabs.events.welcomeNoteCustomizeAppearance")}
+        </Text>
+        <Feather
+          name={showAppearance ? "chevron-up" : "chevron-down"}
+          size={17}
+          color={colors.mutedForeground}
+        />
+      </Pressable>
+
+      {showAppearance ? (
+        <>
       <Text accessibilityRole="header" style={[styles.groupHeading, { color: colors.text }]}>
         {t("tabs.events.welcomeNoteStyleTitle")}
       </Text>
@@ -228,6 +274,7 @@ export function EventWelcomeNoteEditor({
       </View>
 
       <View
+        accessible
         accessibilityLabel={t("tabs.events.welcomeNotePreview")}
         testID={`${testIDPrefix}-preview`}
         style={[
@@ -252,23 +299,7 @@ export function EventWelcomeNoteEditor({
           dismissTestID={`${testIDPrefix}-preview-dismiss`}
         />
       </View>
-
-      {value.length > 0 ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t("tabs.events.welcomeNoteClear")}
-          testID={`${testIDPrefix}-clear`}
-          onPress={() => onChangeText("")}
-          style={({ pressed }) => [
-            styles.clearButton,
-            { opacity: pressed ? 0.72 : 1 },
-          ]}
-        >
-          <Feather name="x-circle" size={15} color={colors.destructive} />
-          <Text style={[styles.clearText, { color: colors.destructive }]}>
-            {t("tabs.events.welcomeNoteClear")}
-          </Text>
-        </Pressable>
+        </>
       ) : null}
     </View>
   );
@@ -383,5 +414,19 @@ const styles = StyleSheet.create({
   clearText: {
     fontFamily: "Inter_600SemiBold",
     fontSize: 13,
+  },
+  customizeButton: {
+    minHeight: 48,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 2,
+  },
+  customizeText: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 14,
   },
 });

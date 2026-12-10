@@ -9,6 +9,8 @@ import { MetText as Text } from "@/components/MetText";
 import { useColors } from "@/hooks/useColors";
 import { useT } from "@/lib/i18n";
 import { isPlanEvent } from "@/lib/eventFeedClassification";
+import { STORE_DEMO_FEED_EVENTS } from "@/lib/storeEventDemo";
+import { isStoreDemoShot } from "@/lib/storeDemo";
 import { useEventReminderCleanup } from "@/hooks/useEventReminderCleanup";
 import {
   getGetEventsFeedQueryKey,
@@ -22,6 +24,7 @@ export default function PlansScreen() {
   const router = useRouter();
   const { t } = useT();
   const { authedUid } = useApp();
+  const storeDemo = isStoreDemoShot(12);
   const [planFilter, setPlanFilter] = useState<"all" | "hosting" | "invitations">("all");
   const [dateFilter, setDateFilter] = useState<"all" | "week">("all");
   const [dateOptionsOpen, setDateOptionsOpen] = useState(false);
@@ -33,13 +36,14 @@ export default function PlansScreen() {
       queryKey: [...getGetEventsFeedQueryKey(), authedUid ?? "signed-out"],
     },
   });
+  const feedEvents = storeDemo ? STORE_DEMO_FEED_EVENTS : feed.data?.events ?? [];
   useEventReminderCleanup(
     authedUid,
     feed.data?.events ?? [],
     feed.isSuccess && !feed.isFetching,
     feed.refetch,
   );
-  const plans = useMemo(() => (feed.data?.events ?? [])
+  const plans = useMemo(() => feedEvents
     .filter((event: EventFeedItem) =>
       isPlanEvent(event) &&
       event.visibility === "invite_only" &&
@@ -56,14 +60,14 @@ export default function PlansScreen() {
       const now = Date.now();
       return startsAt >= now && startsAt < now + 7 * 24 * 60 * 60 * 1000;
     })
-    .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime()), [feed.data?.events, authedUid, dateFilter, planFilter]);
+    .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime()), [feedEvents, authedUid, dateFilter, planFilter]);
 
   const openPlan = (event: EventFeedItem) => {
     router.push(`/event-details/member/${event.id}` as never);
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.background }]}>
+    <View style={[styles.root, { backgroundColor: colors.background }]} pointerEvents={storeDemo ? "none" : "auto"}>
       <View style={[styles.header, { paddingTop: insets.top + (Platform.OS === "web" ? 67 : 8) }]}>
         <Pressable accessibilityRole="button" accessibilityLabel={t("common.back")} testID="button-back-plans" onPress={() => router.back()} style={styles.back}>
           <Feather name="arrow-left" size={22} color={colors.text} />
@@ -159,9 +163,9 @@ export default function PlansScreen() {
             ))}
           </View>
         ) : null}
-        {!authedUid || feed.isLoading ? (
+        {(!authedUid && !storeDemo) || (!storeDemo && feed.isLoading) ? (
           <View style={styles.state}><ActivityIndicator color={colors.primary} /><Text style={[styles.stateText, { color: colors.mutedForeground }]}>{t("plans.loading")}</Text></View>
-        ) : feed.isError ? (
+        ) : !storeDemo && feed.isError ? (
           <Pressable accessibilityRole="button" testID="plans-retry" onPress={() => void feed.refetch()} style={[styles.empty, { backgroundColor: colors.primarySoft }]}>
             <Feather name="refresh-cw" size={22} color={colors.primary} />
             <Text style={[styles.emptyTitle, { color: colors.text }]}>{t("plans.screenLoadError")}</Text>

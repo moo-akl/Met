@@ -20,7 +20,7 @@ function trackDownload(store: "android" | "ios", location: string) {
 }
 
 const APP_STORE_URL =
-  "https://apps.apple.com/vn/app/met-city-social-hubs/id6764364926";
+  "https://apps.apple.com/us/app/met-plans-hangouts-events/id6764364926";
 const GOOGLE_PLAY_URL =
   "https://play.google.com/store/apps/details?id=app.met.founders";
 
@@ -36,10 +36,10 @@ export const stagger: Variants = {
 
 export function Mark({ light = false }: { light?: boolean }) {
   return (
-    <span className={`flex items-center gap-2 ${light ? "text-[#f8f4e9]" : "text-[#173b31]"}`}>
+    <span className={`flex items-center gap-2 ${light ? "text-[#f7f6ef]" : "text-[#0e4026]"}`}>
       <span
         className={`grid h-8 w-8 place-items-center rounded-[11px] ${
-          light ? "bg-[#d8ff68] text-[#173b31]" : "bg-[#173b31] text-[#d8ff68]"
+          light ? "bg-[#25c94a] text-[#0e4026]" : "bg-[#0e4026] text-[#25c94a]"
         }`}
       >
         <span className="text-[17px] font-black tracking-[-0.14em]">M</span>
@@ -106,11 +106,11 @@ export function DownloadButtons({ compact = false, location }: { compact?: boole
         rel="noreferrer"
         data-testid="link-download-app-store"
         onClick={() => trackDownload("ios", location)}
-        className="group inline-flex items-center gap-3 rounded-[18px] bg-[#173b31] px-4 py-3 text-left text-[#f8f4e9] shadow-[0_12px_24px_rgba(23,59,49,0.16)] transition-transform hover:-translate-y-1"
+        className="group inline-flex items-center gap-3 rounded-[18px] bg-[#0e4026] px-4 py-3 text-left text-[#f7f6ef] shadow-[0_12px_24px_rgba(14,64,38,0.16)] transition-transform hover:-translate-y-1"
       >
-        <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#d8ff68] text-[#173b31] text-sm font-black">A</span>
+        <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#25c94a] text-[#0e4026] text-sm font-black">A</span>
         <span>
-          <span className="block font-['Space_Mono'] text-[8px] uppercase tracking-[0.12em] text-[#a9c1a5]">Download on the</span>
+          <span className="block font-['Space_Mono'] text-[8px] uppercase tracking-[0.12em] text-[#f7f6ef]/70">Download on the</span>
           <span className="block font-['DM_Sans'] text-sm font-extrabold">App Store</span>
         </span>
         <ExternalLink size={14} className="ml-1 text-[#d8ff68]" />
@@ -121,14 +121,14 @@ export function DownloadButtons({ compact = false, location }: { compact?: boole
         rel="noreferrer"
         data-testid="link-download-google-play"
         onClick={() => trackDownload("android", location)}
-        className="group inline-flex items-center gap-3 rounded-[18px] border border-[#8da886] bg-[#f8f4e9] px-4 py-3 text-left text-[#173b31] transition-transform hover:-translate-y-1"
+        className="group inline-flex items-center gap-3 rounded-[18px] border border-[#0e4026]/25 bg-[#f7f6ef] px-4 py-3 text-left text-[#0e4026] transition-transform hover:-translate-y-1"
       >
-        <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#ef725a] text-[#173b31] text-sm font-black">G</span>
+        <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#25c94a] text-[#0e4026] text-sm font-black">G</span>
         <span>
-          <span className="block font-['Space_Mono'] text-[8px] uppercase tracking-[0.12em] text-[#66806c]">Get it on</span>
+          <span className="block font-['Space_Mono'] text-[8px] uppercase tracking-[0.12em] text-[#0e4026]/70">Get it on</span>
           <span className="block font-['DM_Sans'] text-sm font-extrabold">Google Play</span>
         </span>
-        <ExternalLink size={14} className="ml-1 text-[#ef725a]" />
+        <ExternalLink size={14} className="ml-1 text-[#0e4026]" />
       </a>
     </div>
   );

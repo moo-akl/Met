@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Met — App Store Media: Encounters</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: light;
+      --met-deep: #07522f;
+      --met-forest: #11743e;
+      --met-green: #22c55e;
+      --ink: #17221b;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: var(--met-forest);
+    }
+
+    body {
+      font-family: "DM Sans", sans-serif;
+      color: #fff;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    .artboard {
+      position: relative;
+      isolation: isolate;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: var(--met-forest);
+      background-image: linear-gradient(112deg, #07522f 0%, #0d8747 50%, #22c55e 100%);
+    }
+
+    .artboard::before {
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      content: "";
+      background:
+        radial-gradient(ellipse 38% 64% at 18% 32%, rgba(111, 255, 161, .13), transparent 78%),
+        radial-gradient(ellipse 43% 68% at 82% 67%, rgba(210, 255, 146, .10), transparent 78%);
+      pointer-events: none;
+    }
+
+    .artboard::after {
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      content: "";
+      background:
+        radial-gradient(circle at 72% 21%, rgba(221, 255, 176, .11) 0, rgba(221, 255, 176, .035) 7%, transparent 15%),
+        radial-gradient(circle at 24% 78%, rgba(196, 255, 205, .10) 0, rgba(196, 255, 205, .035) 8%, transparent 17%),
+        radial-gradient(circle at 58% 88%, rgba(226, 255, 188, .08) 0, rgba(226, 255, 188, .025) 6%, transparent 13%);
+      pointer-events: none;
+    }
+
+    .safe-content {
+      position: absolute;
+      left: 36.63%;
+      top: 33.695%;
+      width: 26.74%;
+      height: 32.61%;
+      padding: .25vw;
+      display: flex;
+      align-items: center;
+      gap: 3.2%;
+      transform: scale(2);
+      transform-origin: center;
+    }
+
+    .story {
+      min-width: 0;
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+    }
+
+    .app-mark {
+      display: block;
+      width: clamp(18px, 1.9vw, 3.5vw);
+      height: auto;
+      aspect-ratio: 1;
+      margin: 0 0 .75vw;
+      object-fit: cover;
+      border-radius: 23%;
+      box-shadow: 0 .22vw .7vw rgba(0, 0, 0, .18);
+    }
+
+    .headline {
+      max-width: 100%;
+      margin: 0;
+      font-size: clamp(18px, 1.9vw, 3.4vw);
+      font-weight: 800;
+      line-height: 1.02;
+      letter-spacing: -.045em;
+      text-wrap: balance;
+    }
+
+    .supporting {
+      max-width: 100%;
+      margin: .72vw 0 0;
+      color: rgba(255, 255, 255, .92);
+      font-size: clamp(10px, 1.02vw, 1.8vw);
+      font-weight: 600;
+      line-height: 1.26;
+      letter-spacing: -.02em;
+      text-wrap: balance;
+    }
+
+    .device {
+      position: relative;
+      flex: 0 0 auto;
+      height: 98%;
+      width: auto;
+      aspect-ratio: .5;
+      padding: .36vw;
+      border: .18vw solid #131a17;
+      border-radius: 2vw;
+      background: #151b18;
+      box-shadow:
+        0 1.1vw 2.1vw rgba(0, 0, 0, .34),
+        inset 0 0 0 .08vw rgba(255, 255, 255, .30);
+    }
+
+    .screen {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      border-radius: 1.55vw;
+      background: #f8f4e9;
+    }
+
+    .encounter-screen {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      object-position: center;
+      border-radius: 1.55vw;
+    }
+
+    .safe-guide {
+      display: none;
+      position: absolute;
+      z-index: 5;
+      left: 36.63%;
+      top: 22.37%;
+      width: 26.74%;
+      height: 32.61%;
+      border: 1px dashed rgba(255, 255, 255, .82);
+      pointer-events: none;
+    }
+
+    body.preview .safe-guide { display: block; }
+
+    @media (max-width: 760px) {
+      .safe-content { gap: 3%; }
+      .app-mark { margin-bottom: .75vw; }
+      .device { border-radius: 2vw; }
+      .screen { border-radius: 1.55vw; }
+    }
+  </style>
+</head>
+<body>
+  <main class="artboard" aria-label="Met App Store artwork">
+    <section class="safe-content" aria-label="A mutual connection begins with two yeses">
+      <div class="story">
+        <img class="app-mark" src="/__mockup/images/met-app-icon.png" alt="Met app icon">
+        <h1 class="headline">From crossing paths to saying hello.</h1>
+        <p class="supporting">A connection takes two yeses.</p>
+      </div>
+      <div class="device" role="img" aria-label="Met encounter profile and connection request">
+        <div class="screen">
+          <img class="encounter-screen" src="/__mockup/images/met-appstore-encounter-detail.jpg" alt="">
+        </div>
+      </div>
+    </section>
+    <div class="safe-guide" aria-hidden="true"></div>
+  </main>
+  <script>
+    if (new URLSearchParams(window.location.search).get("preview") === "1") {
+      document.body.classList.add("preview");
+    }
+  </script>
+</body>
+</html>

@@ -55,9 +55,9 @@ function sanitizeUrl(url: string): string {
 
 const SUPPORT_EMAIL = "metapp.contact@gmail.com";
 const COMPANY_NAME = "Met";
-const APP_NAME = "Met: We Crossed Paths";
-const PLAY_LISTING_NAME = "Met: Plans, Hangouts & Events";
-const LAST_UPDATED = "November 26, 2026";
+const APP_NAME = "Met: Plans, Hangouts & Events";
+const PLAY_LISTING_NAME = APP_NAME;
+const LAST_UPDATED = "December 7, 2026";
 
 const baseStyles = `
   :root {
@@ -191,7 +191,7 @@ const supportHtml = layout(
   <p>You're invisible until you choose to be seen. To change your visibility, open Settings → Discovery. To block someone, tap the three-dot menu on any encounter or connection and choose Block.</p>
 
   <h2>Reporting a problem</h2>
-  <p>Send feedback or a safety concern from Met by opening Settings → About Met → Send feedback. You can also report a profile or email us at <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>. We review reports within 24 hours.</p>
+  <p>Send feedback or a safety concern from Met by opening Settings → About Met → Send feedback. For child-safety concerns, choose “Child safety / CSAM.” You can also report a profile or email us at <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>. We review reports within 24 hours.</p>
   <p>Read our <a href="/child-safety">Child Safety Standards</a> for our rules against child sexual abuse and exploitation and how to report concerns.</p>
 
   <p class="muted" style="margin-top:32px">${APP_NAME} · Last updated ${LAST_UPDATED}</p>
@@ -215,7 +215,7 @@ const childSafetyHtml = layout(
   <p>If a child appears to be in immediate danger, contact local emergency services or law enforcement.</p>
 
   <h2>How Met responds</h2>
-  <p>We review safety reports and take appropriate action. When we become aware of CSAE or CSAM, we will restrict access to the content, remove it from Met, and take action on accounts involved. We cooperate with competent authorities and meet reporting or preservation obligations where required by applicable law.</p>
+  <p>We review and act on safety reports within 24 hours. When we become aware of CSAE or CSAM, we will restrict access to the content, remove it from Met, and take action on accounts involved. We cooperate with competent authorities and meet reporting or preservation obligations where required by applicable law.</p>
   <p>For child-safety questions, contact <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>. Met’s designated child-safety point of contact is provided to Google Play through Play Console.</p>
 
   <p class="muted" style="margin-top:32px">${PLAY_LISTING_NAME} · Last updated ${LAST_UPDATED}</p>
@@ -224,30 +224,29 @@ const childSafetyHtml = layout(
 );
 
 const termsHtml = layout(
-  "Terms & Conditions for Met",
+  `Terms & Conditions for ${APP_NAME}`,
   `
-  <h1>Terms &amp; Conditions for Met</h1>
-  <p class="muted">Last updated April 27, 2026</p>
+  <h1>Terms &amp; Conditions for ${APP_NAME}</h1>
+  <p class="muted">Last updated ${LAST_UPDATED}</p>
 
   <h2>1. Introduction &amp; Acceptance</h2>
-  <p>By downloading or using the Met mobile application (“the App”), you agree to be bound by these Terms &amp; Conditions. If you do not agree, do not use the App. These terms constitute a legally binding agreement between you and MetApp Founders.</p>
+  <p>These Terms govern your access to and use of the ${APP_NAME} mobile application (“the App”). By using the App, you agree to these Terms. If you do not agree, do not use the App.</p>
 
   <h2>2. Eligibility</h2>
   <p><strong>Age:</strong> You must be at least 18 years old to use Met. By using the App, you represent and warrant that you meet this age requirement.</p>
-  <p><strong>Verification:</strong> You agree to provide accurate information and may be required to complete AI-powered face verification to maintain account standing.</p>
+  <p><strong>Account information:</strong> Keep the information you provide accurate and secure. Met may ask you to verify that your profile photo meets the App’s requirements.</p>
 
-  <h2>3. Description of Service: The “Social Radar”</h2>
-  <p>Met is a social discovery platform that uses Background Location and Bluetooth Low Energy (BLE) to detect when users “cross paths” in the real world.</p>
-  <p><strong>Encounters:</strong> An “Encounter” is recorded when two users are within a specific proximity.</p>
-  <p><strong>Visibility:</strong> You can toggle your visibility at any time. When “Ghost Mode” is active, your location will not be broadcast to others.</p>
+  <h2>3. The Service</h2>
+  <p>Met helps people discover nearby users and venues, record encounters and check-ins, and create or join Networks, Plans, Hangouts, and Events. Some features use foreground location access. Bluetooth discovery may continue in the background on supported devices when you have enabled visibility and granted the required permissions. Met does not provide a continuous GPS route history.</p>
+  <p>Your profile visibility, mutual-reveal choices, event audience settings, and venue features control which profile details or content other users can see. Met’s normal screens do not display your raw current GPS coordinates to other users. Location-based venue check-ins create separate visit records that may include the coordinates supplied when the check-in is recorded.</p>
 
-  <h2>4. Location &amp; Background Data Usage</h2>
-  <p>To provide the core “Social Radar” value, Met requires Always-On Location Access.</p>
-  <p><strong>Purpose:</strong> We collect your location data even when the app is closed or not in use to facilitate proximity alerts and record encounters.</p>
-  <p><strong>Privacy:</strong> We do not share your live, exact GPS coordinates with other users. We only notify users that an “Encounter” has occurred within a general proximity.</p>
-  <p><strong>Event location search:</strong> When you search for an event location, Met sends the text you enter to Photon by Komoot for place suggestions. If you choose device address search, that search text is sent to your phone’s built-in geocoder. Neither search sends your device coordinates.</p>
+  <h2>4. User Content</h2>
+  <p>You retain ownership of content you submit, including profile details, social links, event descriptions and photos, messages, reviews, and venue Guestbook notes and photos. You give Met permission to store, process, and display that content as needed to operate the features you choose and to the audiences those features allow. Do not post content you do not have the right to share.</p>
 
-  <h2>5. User Conduct &amp; Safety</h2>
+  <h2>5. Subscriptions</h2>
+  <p>Met Plus and Met Pro subscriptions may be offered on monthly or yearly billing periods. Prices and terms are shown in the App before purchase. Subscriptions purchased through the Apple App Store or Google Play are billed by that store and renew automatically unless canceled through your store account under the store’s cancellation rules. Manage cancellations and request refunds through the store that processed the purchase. Deleting your Met account does not cancel a store subscription.</p>
+
+  <h2>6. User Conduct &amp; Safety</h2>
   <p>You agree not to use Met for:</p>
   <ul>
     <li>Stalking, harassing, or intimidating any individual.</li>
@@ -257,12 +256,14 @@ const termsHtml = layout(
   </ul>
   <p><strong>Real-world safety:</strong> You are solely responsible for your interactions with other users. Met facilitates digital discovery but does not vet the physical safety of every user. Always meet in public, well-lit places.</p>
 
-  <h2>6. Objectionable Content &amp; Reporting</h2>
+  <h2>7. Objectionable Content &amp; Reporting</h2>
   <p>Met has a zero-tolerance policy for objectionable content or abusive users.</p>
-  <p><strong>User content:</strong> You own the content you post, but you grant Met a license to display it.</p>
-  <p><strong>Reporting:</strong> Users can report profiles for inappropriate behavior. Child-safety reports can be sent in-app from Settings → About Met → Send feedback. Do not attach or forward sexual images or videos of minors. Met reviews and takes action on reports within 24 hours, and may remove content or suspend accounts for safety violations.</p>
+  <p><strong>Reporting:</strong> Users can report profiles for inappropriate behavior. Child-safety reports can be sent in-app from Settings → About Met → Send feedback → “Child safety / CSAM.” Do not attach or forward sexual images or videos of minors. Met reviews and takes action on reports within 24 hours, and may remove content or suspend accounts for safety violations.</p>
 
-  <h2>7. Limitation of Liability</h2>
+  <h2>8. Account Deletion</h2>
+  <p>You can request deletion in the App. Your account is hidden while deletion is pending and can be restored by signing in with the same account within 30 days. After that recovery period, Met deletes account-linked data and user content. A Network record you created is not automatically deleted with your account; its name, description, location, and internal creator reference may remain after your membership is removed. If you manage a venue, the deletion flow lets you choose whether its venue profile is kept or deleted. Deleting your Met account does not cancel a subscription purchased through Apple or Google.</p>
+
+  <h2>9. Limitation of Liability</h2>
   <p>TO THE MAXIMUM EXTENT PERMITTED BY LAW, MET SHALL NOT BE LIABLE FOR ANY DAMAGES RESULTING FROM:</p>
   <ul>
     <li>Physical or emotional harm arising from real-world meetings between users.</li>
@@ -270,23 +271,23 @@ const termsHtml = layout(
     <li>Any technical failure of the “Social Radar” to accurately detect proximity.</li>
   </ul>
 
-  <h2>8. Account Termination</h2>
+  <h2>10. Account Termination</h2>
   <p>We reserve the right to suspend or delete your account at our sole discretion, without notice, if we believe you have violated these Terms or pose a safety risk to the community.</p>
 
-  <h2>9. Changes to Terms</h2>
-  <p>We may update these terms in 2026 to reflect new technology or regulations. Continued use of the App after changes constitutes acceptance of the new terms.</p>
+  <h2>11. Changes to These Terms</h2>
+  <p>We may update these Terms as the App changes or as required. We will post the revised Terms with an updated date and provide in-app notice of material changes where appropriate. Continued use after the effective date means you accept the revised Terms, to the extent permitted by law.</p>
 
-  <h2>10. Contact Us</h2>
+  <h2>12. Contact Us</h2>
   <p>For support or to report a violation, contact <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>.</p>
 
-  <p class="muted" style="margin-top:32px">${APP_NAME} · Last updated April 27, 2026</p>
+  <p class="muted" style="margin-top:32px">${APP_NAME} · Last updated ${LAST_UPDATED}</p>
   `,
 );
 
 const privacyHtml = layout(
-  "Privacy Policy",
+  `Privacy Policy for ${APP_NAME}`,
   `
-  <h1>Privacy Policy</h1>
+  <h1>Privacy Policy for ${APP_NAME}</h1>
   <p class="muted">Last updated ${LAST_UPDATED}</p>
 
   <p>Nearby visibility is off until you choose to opt in. This page explains what data we collect, why, and what you can do about it.</p>
@@ -294,39 +295,50 @@ const privacyHtml = layout(
   <h2>1. Who we are</h2>
   <p>${COMPANY_NAME} ("we", "us", "our") provides the ${APP_NAME} mobile application. You can reach us at <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>.</p>
 
-  <h2>2. What we collect</h2>
+  <h2>2. Information we collect</h2>
   <ul>
     <li><strong>Account data</strong>: your email address (when you sign up with email), or a unique identifier from your Apple/Google account if you use those sign-in options.</li>
-    <li><strong>Profile data</strong>: the name, bio, photo, and social handles you choose to share. You decide what to put here.</li>
-    <li><strong>Location data</strong>: your approximate and precise location, used to detect nearby encounters. If you allow location access while creating an event, your device also uses it locally to sort place suggestions by distance; coordinates are not sent to the place-search provider for this feature. We do not store a continuous history of your location.</li>
-    <li><strong>Encounter data</strong>: anonymous records of when and (approximately) where you crossed paths with other ${COMPANY_NAME} users. These are visible only to you and the other party (after mutual reveal).</li>
-    <li><strong>Subscription data</strong>: if you subscribe to Met Plus or Met Pro, our payment partner (RevenueCat) records your subscription status and a device identifier so we can keep your subscription in sync across your devices.</li>
-    <li><strong>Diagnostic data</strong>: basic crash and error reports so we can fix problems. These do not contain personal content.</li>
-    <li><strong>Feedback and safety reports</strong>: the category and message you submit in the app, plus your account identifier, so we can review concerns, protect users, and respond. Do not submit or forward sexual images or videos of minors.</li>
+    <li><strong>Profile data</strong>: your name, bio, photo, social links, interests, and other profile details you choose to provide.</li>
+    <li><strong>Location and proximity data</strong>: when you grant foreground location permission and enable nearby visibility, the app sends your current location to Met’s API for GPS-based matching. The API updates one latest presence point rather than building a route history; nearby matching ignores it after 15 minutes without an update, and turning visibility off clears it. GPS-based matching runs while the app is active; Bluetooth discovery may continue in the background on supported devices. Met does not build a continuous GPS route history.</li>
+    <li><strong>Venue check-ins</strong>: location-based check-in records include the venue and time and may include the coordinates supplied when the check-in is recorded. These discrete visit records support verification, venue lists, rewards, and related features; they are separate from continuous GPS tracking.</li>
+    <li><strong>Venue guest lists and reports</strong>: approved venue owners and managers may see guest profile details shown in the venue guest list, such as display name, photo, bio, and interests, along with visit counts and last check-in time. Venue dashboards can show visit trends, top visitors, and RSVP totals. Met’s venue guest lists and dashboards do not display visitors’ raw GPS coordinates.</li>
+    <li><strong>Encounters and connections</strong>: encounter records are linked internally to the accounts involved and include timing and encounter metadata. They are separate from the live presence point and are not a continuous route history. Profile details and social links are governed by visibility and mutual-reveal controls.</li>
+    <li><strong>Plans, Hangouts, and Events</strong>: titles, descriptions, dates, locations, privacy and invite settings, invitations, RSVPs, join requests, attendance, and related conversations.</li>
+    <li><strong>Networks</strong>: if you create or join a Network, Met processes its name, description, category, membership, and any neighborhood location and radius provided for the Network.</li>
+    <li><strong>Content you submit</strong>: messages, photos, voice messages, venue Guestbook notes and photos, reviews, ratings, and reports. Content may be visible to the audience for the feature where you post it.</li>
+    <li><strong>Device and service data</strong>: push-notification tokens and preferences, subscription status and identifiers, and diagnostic or security logs needed to operate and protect Met. Met also processes request IP addresses and account identifiers for temporary rate limits and abuse prevention. Counters expire after their configured window, generally one minute and up to one hour for some endpoints. Security logs may contain a shortened identifier; a troubleshooting log may include the request key if a rate-limit service fails.</li>
+    <li><strong>Feedback and safety reports</strong>: the category and message you submit, plus your account identifier, so Met can review concerns and respond. Do not submit or forward sexual images or videos of minors.</li>
   </ul>
 
   <h2>3. Nearby visibility</h2>
-  <p>Nearby visibility is an optional setting. When you turn it on, nearby ${COMPANY_NAME} users can detect your phone over Bluetooth and see your name and profile photo. GPS coordinates are not shared through this visibility feature.</p>
-  <p>Turn visibility off in the app to stop participating in new nearby discovery. The app stops local proximity activity and asks our services to update your account's visibility. If the app cannot confirm that the change reached every service, it will warn you; your account may remain visible on another device until the change is confirmed. Turning visibility off does not erase information already shared, past encounters, or existing connections.</p>
+  <p>Nearby visibility is optional. When enabled, nearby users may detect your device through Bluetooth and may encounter your profile according to the App’s visibility and mutual-reveal controls. Met’s normal screens do not display your raw current GPS coordinates to other users. GPS access is foreground-only; Bluetooth may operate in the background on supported devices.</p>
+  <p>Turn visibility off in the App to stop participating in new nearby discovery. The App asks Met’s services to update your visibility and clear your current presence. If it cannot confirm the change, it will warn you. Turning visibility off does not erase past encounters, check-ins, content already shared, or existing connections.</p>
 
   <h2>4. What we don't do</h2>
   <ul>
     <li>We do not sell your data.</li>
     <li>We do not show you ads.</li>
     <li>We do not track you across other apps or websites.</li>
-    <li>We do not share your GPS coordinates with nearby users through the visibility feature.</li>
   </ul>
 
   <h2>5. Who we share data with</h2>
   <ul>
-    <li><strong>Firebase (Google)</strong>: handles authentication and stores your account/profile data. Firebase's privacy practices: <a href="https://firebase.google.com/support/privacy" target="_blank" rel="noopener">firebase.google.com/support/privacy</a>.</li>
-    <li><strong>RevenueCat</strong>: handles subscription state. Their privacy notice: <a href="https://www.revenuecat.com/privacy" target="_blank" rel="noopener">revenuecat.com/privacy</a>.</li>
-    <li><strong>Apple &amp; Google</strong>: process subscription payments and (if you choose to use them) sign-in.</li>
+    <li><strong>Replit</strong>: hosts Met’s API and related service infrastructure.</li>
+    <li><strong>Firebase and Google</strong>: provide authentication, database, media storage, and push-notification services. Google Cloud Vision checks profile photos for safety and face requirements. Google Places may receive coordinates for some venue lookups and check-in flows. Google privacy information: <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">policies.google.com/privacy</a>.</li>
+    <li><strong>Apple or Android geocoder</strong>: on iOS and Android, the search text you enter for an event location is sent first to the phone’s built-in geocoding service to find address suggestions. This search does not send your device coordinates.</li>
+    <li><strong>Photon by Komoot</strong>: if the phone geocoder has no usable matches, Photon receives the same event-location search text as a fallback and returns place suggestions. Web event-location searches use Photon directly. These event-search requests do not send your device coordinates. See <a href="https://www.komoot.com/privacy" target="_blank" rel="noopener">Komoot’s privacy information</a>.</li>
+    <li><strong>OpenStreetMap Nominatim</strong>: may receive coordinates when you resolve or create a neighborhood network, to return the corresponding neighborhood name. See <a href="https://osmfoundation.org/wiki/Privacy_Policy" target="_blank" rel="noopener">OpenStreetMap Foundation’s privacy policy</a>.</li>
+    <li><strong>Rate-limiting service</strong>: Met may use Redis or an equivalent service to hold temporary request counters keyed by IP address or account identifier. These counters expire at the configured rate-limit window.</li>
+    <li><strong>Expo</strong>: routes push notifications for devices using Expo push tokens. Push providers receive the token and notification content needed to deliver a notification. See <a href="https://expo.dev/privacy" target="_blank" rel="noopener">expo.dev/privacy</a>.</li>
+    <li><strong>RevenueCat</strong>: processes subscription status and identifiers so purchases can be synchronized. See <a href="https://www.revenuecat.com/privacy" target="_blank" rel="noopener">revenuecat.com/privacy</a>.</li>
+    <li><strong>Apple and Google</strong>: provide sign-in and process App Store or Google Play purchases and push delivery, when those services are used.</li>
+    <li><strong>Email providers</strong>: configured email services, including Gmail or SMTP, may deliver account notices and venue-related messages.</li>
   </ul>
-  <p>We do not share your data with anyone else.</p>
+  <p>These providers process data to provide their services to Met. We do not sell your personal data.</p>
 
   <h2>6. How long we keep your data</h2>
-  <p>We keep your account data for as long as your account exists. When you request account deletion in Settings, we hide the account and retain its data, event-creation history, and subscription association for 30 days so you can restore it by signing in with the same account. After 30 days, we permanently delete account data, including member-created events and their related records. Deleting a Met account does not cancel an Apple App Store or Google Play subscription; cancel it through the store if you do not want future renewals.</p>
+  <p>We keep account and activity data while your account is active. A current presence point is updated rather than stored as a continuous route; the nearby service ignores it after 15 minutes without an update, and turning visibility off clears it. Discrete venue check-ins and content you post are retained while your account is active unless removed earlier. Event photos are scheduled for removal 12 hours after an event ends; Plan chat photos and voice messages are scheduled for removal after 12 hours. Guestbook entries do not automatically expire, but can be removed through account deletion or moderation.</p>
+  <p>When you request account deletion in Settings, we hide the account and retain account data, activity, event-creation history, and subscription association for 30 days so you can restore it by signing in with the same account. After 30 days, we delete account-linked data and user content. A Network record you created is not automatically deleted with your account; its name, description, location, and internal creator reference may remain after your membership is removed. If you manage a venue, the deletion flow lets you choose whether its venue profile is kept or deleted; a venue profile you choose to keep remains separate from the personal account. Deleting a Met account does not cancel an Apple App Store or Google Play subscription; cancel it through the store if you do not want future renewals.</p>
 
   <h2>7. Your rights</h2>
   <p>You can:</p>
@@ -339,13 +351,13 @@ const privacyHtml = layout(
   <p>Residents of the EU/EEA, UK, California, and other jurisdictions with data-protection laws have additional rights under their local laws (right to object, right to portability, right to lodge a complaint with a supervisory authority). Email us to exercise any of these.</p>
 
   <h2>8. Children</h2>
-  <p>${COMPANY_NAME} is not intended for anyone under 17. We do not knowingly collect data from children under 13. If you believe a child has created an account, email <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a> and we will remove it.</p>
+  <p>Met is for people who are at least 18 years old. Do not create an account if you are under 18. If we learn that an under-18 person has an account, contact <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a> so we can take appropriate action.</p>
 
   <h2>9. Security</h2>
   <p>Your data is transmitted over HTTPS and stored in encrypted form by our service providers. We use safeguards intended to protect information, but no system can guarantee absolute security. App Store and Google Play review submissions against their platform requirements; approval is not a security or privacy guarantee.</p>
 
   <h2>10. International transfers</h2>
-  <p>Our service providers (Firebase, RevenueCat) operate servers in multiple countries. Your data may be transferred to and processed in countries other than your own.</p>
+  <p>Our service providers may process data in countries other than your own. The laws that apply to those transfers and the protections available to you depend on your location and the relevant service provider.</p>
 
   <h2>11. Changes to this policy</h2>
   <p>If we make material changes to this policy, we'll post the new version here and update the "Last updated" date at the top. For substantial changes we'll also notify you in the app.</p>
@@ -359,9 +371,9 @@ const venueManagerTermsHtml = layout(
   "Venue Manager Terms",
   `
   <h1>Venue Manager Terms</h1>
-  <p class="muted">Review draft · Version venue-2026-09</p>
+  <p class="muted">Review draft · Last updated ${LAST_UPDATED}</p>
   <div class="card">
-    <p><strong>Draft for review.</strong> These general terms are presented for product and legal review and are not a final legal agreement. They do not identify a legal entity or governing jurisdiction. Please contact us with questions at <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>.</p>
+    <p><strong>Draft for review.</strong> These general terms are presented for product and legal review and are not a final legal agreement. Please contact us with questions at <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>.</p>
   </div>
 
   <h2>1. Using Venue Manager</h2>
@@ -391,26 +403,27 @@ const venueManagerPrivacyHtml = layout(
   "Venue Manager Privacy",
   `
   <h1>Venue Manager Privacy</h1>
-  <p class="muted">Review draft · Version venue-2026-09</p>
+  <p class="muted">Review draft · Last updated ${LAST_UPDATED}</p>
   <div class="card">
-    <p><strong>Draft for review.</strong> This general overview is intended to help venue owners and team members understand information involved in Venue Manager. It is not a final privacy notice and does not identify a legal entity or governing jurisdiction. Contact <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a> with questions.</p>
+    <p><strong>Draft for review.</strong> This general overview is intended to help venue owners and team members understand information involved in Venue Manager. It is not a final privacy notice. Contact <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a> with questions.</p>
   </div>
 
   <h2>1. Information that may be used</h2>
   <ul>
     <li><strong>Account and access details</strong>, such as name, business email, password credentials, membership role, invitations, and account-security events.</li>
-    <li><strong>Venue listing information</strong>, such as venue name, contact and location details, description, images, opening hours, events, rewards, and announcements that you or your team provide.</li>
-    <li><strong>Service activity</strong>, such as listing changes, QR-verified check-in totals, and operational logs needed to provide, secure, and support the portal.</li>
+    <li><strong>Venue listing information</strong>, such as venue name, contact and location details, description, images, opening hours, events, rewards, announcements, and Guestbook content that you or your team provide.</li>
+    <li><strong>Visitor and event activity</strong>, such as venue check-in totals and trends, top-visitor counts, RSVP totals, event attendance, and guest-list profile details including display name, photo, bio, interests, and last check-in time. Venue guest lists and dashboards do not show visitors’ raw GPS coordinates; the <a href="/privacy">main Met Privacy Policy</a> explains location data stored by the service.</li>
+    <li><strong>Service activity</strong>, such as listing changes, invitations, QR-verified check-in totals, and operational logs needed to provide, secure, and support the portal. Met may process request IP addresses and account identifiers for temporary rate limits and abuse prevention.</li>
   </ul>
 
   <h2>2. How information may be used</h2>
-  <p>Information is used to operate accounts and team access, display and manage venue listings and content, measure activation and service use, respond to support requests, protect the service, and meet applicable requirements. Public listing fields and published content may be visible to Met guests.</p>
+  <p>Information is used to operate accounts and team access, display and manage venue listings and content, provide guest lists and venue activity reports, measure activation and service use, respond to support requests, protect the service, and meet applicable requirements. Public listing fields and published content may be visible to Met guests. Guest-list and visitor-report details are available only to venue owners and managers with access to that venue.</p>
 
   <h2>3. Sharing and service providers</h2>
-  <p>Information may be handled by service providers that support hosting, authentication, email delivery, storage, and security. It may also be shared when needed to protect people or the service, respond to a valid request, or support a business transfer. Confirm provider details and applicable disclosures during legal review.</p>
+  <p>Information may be handled by service providers that support hosting, authentication, email delivery, storage, place lookup, subscription services, notifications, and rate limiting. The <a href="/privacy">main Met Privacy Policy</a> lists the providers used by the mobile app. Information may also be shared when needed to protect people or the service or respond to a valid request. Confirm the production provider and retention details for rate limiting during legal review.</p>
 
   <h2>4. Retention and security</h2>
-  <p>Information is retained for as long as needed to operate the listing, maintain account and security records, resolve issues, or meet applicable requirements. Access controls and other safeguards are used to protect information, but no online service can promise absolute security. Specific retention periods and safeguards should be confirmed before publication.</p>
+  <p>Information is retained for as long as needed to operate the listing, maintain account and security records, resolve issues, or meet applicable requirements. Met’s main Privacy Policy explains retention of visitor check-in records and user account data. Access controls and other safeguards are used to protect information, but no online service can promise absolute security. Specific retention periods and safeguards should be confirmed before this review draft is finalized.</p>
 
   <h2>5. Choices and requests</h2>
   <p>Owners and team members can keep account and listing details current through available portal controls. For access, correction, deletion, or other privacy requests, email <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>. We may need to verify a request before acting on it.</p>

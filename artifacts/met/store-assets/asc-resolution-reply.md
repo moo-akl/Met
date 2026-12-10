@@ -2,7 +2,7 @@
 
 **Submission:** 537e45b6-4512-484e-b837-d6238a11b393 (Build #11)
 **New build for review:** Build #12 (uploaded)
-**App:** Met: We Crossed Paths (ASC App ID 6764364926)
+**App:** Met: Plans, Hangouts & Events (ASC App ID 6764364926)
 
 ---
 
@@ -20,7 +20,7 @@ We want to clarify how Met handles user data, since we believe the previous revi
 - The app records anonymous Bluetooth proximity events on-device. These are surfaced to the user only as a list of past "encounters" (people they crossed paths with), with **no GPS coordinates, no addresses, and no map view** anywhere in the app.
 - A user's profile is only revealed to another user **after both users mutually consent** to connect.
 - We have removed any UI element that could be misread as a location map. There is no MapView, no MKMapView, and no third-party map SDK in the binary.
-- Data collection is fully disclosed in our Privacy Policy: https://met-app.flycricket.io/privacy.html
+- Data collection is fully disclosed in our Privacy Policy: https://met-app.org/privacy
 
 ## Guideline 1.1 — Objectionable Content
 
@@ -37,8 +37,8 @@ Safety controls already in the app:
 In Build #12, we have implemented all four required UGC safeguards from Guideline 1.2:
 
 1. **EULA acceptance is now mandatory** before account creation. The onboarding screen presents an explicit checkbox the user must tick (with links to our Terms and Privacy Policy) before any of the auth buttons (Apple, Google, Email) can be used. If the box is unchecked, the auth buttons are disabled and an inline message asks the user to accept the terms.
-   - Terms: https://met-app.flycricket.io/terms.html
-   - Privacy: https://met-app.flycricket.io/privacy.html
+   - Terms: https://met-app.org/terms
+   - Privacy: https://met-app.org/privacy
    - We use Apple's standard EULA: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 2. **Filter for objectionable content** — photos go through automated checks during verification.
 3. **Block / report** — users can block and report other users from any profile or conversation, with reports queued for moderator review.

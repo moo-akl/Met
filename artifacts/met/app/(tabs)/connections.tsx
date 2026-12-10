@@ -474,6 +474,7 @@ function ConnectionsScreen() {
       {availableTags.length > 0 ? (
         <ScrollView
           horizontal
+          style={styles.tagsScroll}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.tagsRow}
         >
@@ -996,6 +997,11 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     gap: 8,
     alignItems: "center",
+  },
+  tagsScroll: {
+    height: 52,
+    flexGrow: 0,
+    flexShrink: 0,
   },
   tagPill: {
     flex: 0,

@@ -1,6 +1,15 @@
 import React from "react";
 import renderer, { act } from "react-test-renderer";
-import { Dimensions, Image, Modal, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Dimensions,
+  Image,
+  Linking,
+  Modal,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { waitFor } from "@testing-library/react-native";
 import type { EventWelcomeNoteStyle } from "@workspace/api-client-react";
 import { VENUE_GUESTBOOK_THEME } from "@/lib/venueGuestbookTheme";
@@ -17,6 +26,8 @@ const baseEvent = {
   imageUrl: "https://example.test/hangout.jpg" as string | null,
   galleryPhotos: [] as string[],
   location: "Lumphini Park",
+  latitude: null as number | null,
+  longitude: null as number | null,
   placeId: null as string | null,
   venueName: null,
   visibility: "public",
@@ -134,6 +145,16 @@ jest.mock("expo-location", () => ({
   Accuracy: { Highest: 6 },
   getCurrentPositionAsync: jest.fn(),
 }));
+jest.mock("react-native-maps", () => {
+  const React = require("react");
+  const { View } = require("react-native");
+  return {
+    __esModule: true,
+    default: (props: Record<string, unknown>) =>
+      React.createElement(View, { ...props, testID: props.testID ?? "event-details-map" }),
+    UrlTile: () => null,
+  };
+});
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: mockBottomInset }),
 }));
@@ -236,6 +257,57 @@ describe("event detail layouts", () => {
     mockBottomInset = 0;
     mockLang = "en";
     mockTranslations = {};
+  });
+
+  it("shows a tappable map preview for a location with coordinates", async () => {
+    mockEvent = {
+      ...baseEvent,
+      latitude: 13.7563,
+      longitude: 100.5018,
+    };
+    const root = renderScreen();
+    const preview = root.root.findByProps({ testID: "event-detail-map-preview" });
+
+    expect(typeof preview.props.onPress).toBe("function");
+    expect(
+      root.root.findByProps({ testID: "event-detail-map-preview-map" }).props.initialRegion,
+    ).toMatchObject({
+      latitude: 13.7563,
+      longitude: 100.5018,
+    });
+    const openUrl = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+    const locationCell = root.root.findByProps({ testID: "event-detail-location-cell" });
+    expect(typeof locationCell.props.onPress).toBe("function");
+    await act(async () => {
+      await preview.props.onPress();
+      await locationCell.props.onPress();
+    });
+    expect(openUrl).toHaveBeenNthCalledWith(
+      1,
+      "https://www.google.com/maps/dir/?api=1&destination=13.7563%2C100.5018",
+    );
+    expect(openUrl).toHaveBeenNthCalledWith(
+      2,
+      "https://www.google.com/maps/dir/?api=1&destination=13.7563%2C100.5018",
+    );
+    openUrl.mockRestore();
+
+    act(() => root.unmount());
+  });
+
+  it("keeps a text-only location without showing a map preview", () => {
+    mockEvent = { ...baseEvent };
+    const root = renderScreen();
+
+    expect(root.root.findAllByProps({ testID: "event-detail-map-preview" })).toHaveLength(0);
+    expect(root.root.findByProps({ testID: "event-detail-location" }).props.children).toBe(
+      "Lumphini Park",
+    );
+    expect(
+      typeof root.root.findByProps({ testID: "event-detail-location-cell" }).props.onPress,
+    ).toBe("function");
+
+    act(() => root.unmount());
   });
 
   it("shows a claimed welcome note in a dismissible card only for an accepted participant", async () => {

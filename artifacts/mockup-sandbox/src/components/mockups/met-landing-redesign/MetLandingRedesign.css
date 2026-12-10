@@ -1,0 +1,488 @@
+/*
+  Met's three-color system: forest, logo-lime, and warm paper.
+  Higher-specificity selectors keep the existing component-local CSS intact
+  while replacing the earlier multi-accent palette.
+*/
+.met-new.met-new {
+  --pine: #173b31;
+  --deep: #173b31;
+  --cream: #f8f4e9;
+  --paper: #f8f4e9;
+  --acid: #d8ff68;
+  --tomato: #d8ff68;
+  --sage: #d8ff68;
+  --ink: #173b31;
+  --muted: rgba(23, 59, 49, 0.72);
+  --line: rgba(23, 59, 49, 0.19);
+  color: var(--pine);
+  background: var(--cream);
+}
+
+.met-new.met-new :focus-visible {
+  outline-color: var(--acid);
+}
+
+.met-new.met-new .met-header {
+  border-bottom-color: rgba(23, 59, 49, 0.2);
+  box-shadow: 0 8px 28px rgba(23, 59, 49, 0.04);
+}
+
+.met-new.met-new .met-nav {
+  color: rgba(23, 59, 49, 0.78);
+}
+
+.met-new.met-new .met-nav a:hover,
+.met-new.met-new .met-footer-links a:hover {
+  color: var(--acid);
+}
+
+.met-new.met-new .met-hero {
+  background:
+    radial-gradient(circle at 77% 46%, rgba(216, 255, 104, 0.13), transparent 29%),
+    var(--pine);
+}
+
+.met-new.met-new .met-hero:before {
+  opacity: 0.24;
+  background-image: radial-gradient(rgba(248, 244, 233, 0.4) 0.7px, transparent 0.7px);
+  background-size: 11px 11px;
+}
+
+.met-new.met-new .met-hero-copy > p {
+  color: rgba(248, 244, 233, 0.82);
+}
+
+.met-new.met-new .met-hero-foot {
+  color: rgba(248, 244, 233, 0.72);
+}
+
+.met-new.met-new .met-stage {
+  isolation: isolate;
+  background-image: radial-gradient(rgba(216, 255, 104, 0.5) 1px, transparent 1px);
+  background-position: center;
+  background-size: 25px 25px;
+}
+
+.met-new.met-new .met-stage:before {
+  width: 430px;
+  height: 430px;
+  left: 8%;
+  top: 1%;
+  border-color: rgba(216, 255, 104, 0.52);
+  border-style: dashed;
+  animation: met-orbit 58s linear infinite;
+}
+
+.met-new.met-new .met-stage:after {
+  width: 300px;
+  height: 300px;
+  left: 22%;
+  top: 15%;
+  border-color: rgba(216, 255, 104, 0.34);
+}
+
+.met-new.met-new .met-hero-phone {
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.3);
+  animation: met-float 7s ease-in-out infinite;
+}
+
+.met-new.met-new .met-mobile-hero-shot {
+  display: none;
+}
+
+.met-new.met-new .met-float-card {
+  border: 1px solid rgba(23, 59, 49, 0.16);
+}
+
+.met-new.met-new .met-float-a {
+  top: 22%;
+  left: -1%;
+}
+
+.met-new.met-new .met-float-b {
+  right: -1%;
+  bottom: 12%;
+}
+
+.met-new.met-new .met-stamp {
+  background: var(--acid);
+  color: var(--pine);
+  box-shadow: 0 14px 35px rgba(23, 59, 49, 0.28);
+}
+
+.met-new.met-new .met-ribbon {
+  background: var(--acid);
+  color: var(--pine);
+}
+
+.met-new.met-new .met-origin {
+  position: relative;
+  overflow: hidden;
+}
+
+.met-new.met-new .met-origin:before {
+  position: absolute;
+  top: 0;
+  right: 8%;
+  width: 1px;
+  height: 100%;
+  background: rgba(23, 59, 49, 0.1);
+  content: "";
+}
+
+.met-new.met-new .met-origin h2 em,
+.met-new.met-new .met-heading em,
+.met-new.met-new .met-way h3,
+.met-new.met-new .met-faq h2 em {
+  color: var(--pine);
+}
+
+.met-new.met-new .met-kicker:before {
+  background: var(--acid);
+}
+
+.met-new.met-new .met-origin-copy {
+  border-color: rgba(23, 59, 49, 0.22);
+}
+
+.met-new.met-new .met-origin-copy p,
+.met-new.met-new .met-origin-note {
+  color: rgba(23, 59, 49, 0.76);
+}
+
+.met-new.met-new .met-how {
+  background: rgba(23, 59, 49, 0.075);
+}
+
+.met-new.met-new .met-how-top > p,
+.met-new.met-new .met-ways-intro > p {
+  color: rgba(23, 59, 49, 0.74);
+}
+
+.met-new.met-new .met-path {
+  isolation: isolate;
+}
+
+.met-new.met-new .met-path:before {
+  position: absolute;
+  z-index: -1;
+  top: 42px;
+  left: 12%;
+  width: 76%;
+  border-top: 2px dashed rgba(23, 59, 49, 0.33);
+  content: "";
+}
+
+.met-new.met-new .met-path-card {
+  border-color: rgba(23, 59, 49, 0.2);
+  box-shadow: 0 18px 46px rgba(23, 59, 49, 0.06);
+  transition: transform 260ms ease;
+}
+
+.met-new.met-new .met-path-card:hover {
+  transform: translateY(-6px);
+}
+
+.met-new.met-new .met-path-card:nth-child(1) {
+  border-radius: 4px 42px 4px 42px;
+  background: var(--cream);
+}
+
+.met-new.met-new .met-path-card:nth-child(2) {
+  border-radius: 42px 4px 42px 4px;
+  background: var(--pine);
+}
+
+.met-new.met-new .met-path-card:nth-child(3) {
+  border-radius: 4px 42px 4px 42px;
+  background: rgba(216, 255, 104, 0.34);
+}
+
+.met-new.met-new .met-path-card:nth-child(2) h3,
+.met-new.met-new .met-path-card:nth-child(2) .met-path-num {
+  color: var(--acid);
+}
+
+.met-new.met-new .met-path-card p {
+  color: rgba(23, 59, 49, 0.76);
+}
+
+.met-new.met-new .met-path-card:nth-child(2) p {
+  color: rgba(248, 244, 233, 0.82);
+}
+
+.met-new.met-new .met-way-grid {
+  border-top: 1px solid rgba(23, 59, 49, 0.22);
+  border-bottom: 1px solid rgba(23, 59, 49, 0.22);
+  gap: 0;
+}
+
+.met-new.met-new .met-way {
+  position: relative;
+  border-top: 0;
+  border-right: 1px solid rgba(23, 59, 49, 0.16);
+  background: transparent;
+}
+
+.met-new.met-new .met-way:before {
+  position: absolute;
+  top: -9px;
+  left: 25px;
+  width: 16px;
+  height: 16px;
+  border: 3px solid var(--cream);
+  border-radius: 50%;
+  background: var(--pine);
+  content: "";
+}
+
+.met-new.met-new .met-way:nth-child(2) {
+  background: rgba(23, 59, 49, 0.06);
+}
+
+.met-new.met-new .met-way:nth-child(3) {
+  border-right: 0;
+  background: rgba(216, 255, 104, 0.26);
+}
+
+.met-new.met-new .met-way small {
+  color: rgba(23, 59, 49, 0.68);
+}
+
+.met-new.met-new .met-way h3 {
+  font-size: 30px;
+}
+
+.met-new.met-new .met-way p {
+  color: rgba(23, 59, 49, 0.8);
+}
+
+.met-new.met-new .met-shot-frame {
+  border-color: var(--cream);
+  box-shadow: 0 22px 55px rgba(23, 59, 49, 0.16);
+}
+
+.met-new.met-new .met-place {
+  background: var(--acid);
+  color: var(--pine);
+}
+
+.met-new.met-new .met-place .met-kicker,
+.met-new.met-new .met-place .met-place-copy > p,
+.met-new.met-new .met-place .met-place-list span {
+  color: var(--pine);
+}
+
+.met-new.met-new .met-place .met-place-list span {
+  border-color: rgba(23, 59, 49, 0.28);
+}
+
+.met-new.met-new .met-place .met-place-list svg {
+  color: var(--pine);
+}
+
+.met-new.met-new .met-place .met-place-photo .met-shot-frame {
+  border-color: var(--cream);
+  box-shadow: 0 22px 55px rgba(23, 59, 49, 0.24);
+}
+
+.met-new.met-new .met-place .met-place-photo figcaption,
+.met-new.met-new .met-place .met-place-photo figcaption span {
+  color: rgba(23, 59, 49, 0.78);
+}
+
+.met-new.met-new .met-consent {
+  background:
+    radial-gradient(circle at 86% 23%, rgba(216, 255, 104, 0.12), transparent 26%),
+    var(--pine);
+}
+
+.met-new.met-new .met-consent p {
+  color: rgba(248, 244, 233, 0.78);
+}
+
+.met-new.met-new .met-consent .met-kicker,
+.met-new.met-new .met-consent h2 em,
+.met-new.met-new .met-consent > div > div > a {
+  color: var(--acid);
+}
+
+.met-new.met-new .met-download {
+  position: relative;
+  overflow: hidden;
+  background: var(--acid);
+}
+
+.met-new.met-new .met-download:before {
+  position: absolute;
+  top: -170px;
+  left: 50%;
+  width: 520px;
+  height: 520px;
+  border: 1px dashed rgba(23, 59, 49, 0.2);
+  border-radius: 50%;
+  content: "";
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.met-new.met-new .met-download > .met-wrap {
+  position: relative;
+}
+
+.met-new.met-new .met-download > div > p {
+  color: rgba(23, 59, 49, 0.78);
+}
+
+.met-new.met-new .met-faq {
+  background: var(--cream);
+}
+
+.met-new.met-new .met-faq-row,
+.met-new.met-new .met-faq-row button {
+  border-color: rgba(23, 59, 49, 0.22);
+}
+
+.met-new.met-new .met-faq-answer {
+  color: rgba(23, 59, 49, 0.76);
+}
+
+.met-new.met-new .met-footer {
+  color: var(--cream);
+  background: var(--pine);
+}
+
+.met-new.met-new .met-footer-links,
+.met-new.met-new .met-footer-note {
+  color: rgba(248, 244, 233, 0.76);
+}
+
+.met-new.met-new .met-play-symbol {
+  background: var(--acid);
+  color: var(--pine);
+}
+
+.met-new.met-new .met-store > svg {
+  color: var(--pine);
+}
+
+.met-new.met-new .met-store small {
+  color: rgba(23, 59, 49, 0.68);
+}
+
+.met-new.met-new .met-store-dark {
+  border: 1px solid rgba(248, 244, 233, 0.22);
+}
+
+@keyframes met-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes met-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(5deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(3deg);
+  }
+}
+
+@media (max-width: 850px) {
+  .met-new.met-new .met-stage:before {
+    width: 340px;
+    height: 340px;
+    left: 14%;
+  }
+
+  .met-new.met-new .met-path:before {
+    display: none;
+  }
+}
+
+@media (max-width: 620px) {
+  .met-new.met-new .met-header {
+    position: sticky;
+  }
+
+  .met-new.met-new .met-stage {
+    display: none !important;
+  }
+
+  .met-new.met-new .met-mobile-hero-shot {
+    display: block !important;
+    position: static !important;
+    width: min(56vw, 205px) !important;
+    margin: 28px auto 6px !important;
+    overflow: hidden;
+    border: 6px solid var(--cream);
+    border-radius: 28px;
+    background: var(--cream);
+    box-shadow: 0 22px 52px rgba(0, 0, 0, 0.3);
+    transform: rotate(-3deg);
+  }
+
+  .met-new.met-new .met-mobile-hero-shot img {
+    display: block;
+    width: 100%;
+    height: 340px;
+    border-radius: 20px;
+    object-fit: cover;
+    object-position: top;
+  }
+
+  .met-new.met-new .met-mobile-hero-shot figcaption {
+    padding: 10px 6px 4px;
+    color: rgba(23, 59, 49, 0.7);
+    font: 8px "Space Mono", monospace;
+    letter-spacing: 0.08em;
+    text-align: center;
+    text-transform: uppercase;
+  }
+
+  .met-new.met-new .met-menu {
+    display: grid !important;
+    position: absolute;
+    top: 13px;
+    right: 18px;
+    z-index: 2;
+    width: 40px;
+    height: 40px;
+    place-items: center;
+    border: 1px solid rgba(23, 59, 49, 0.22);
+    border-radius: 50%;
+    background: var(--cream);
+    color: var(--pine);
+    cursor: pointer;
+  }
+
+  .met-new.met-new .met-path:before {
+    display: none;
+  }
+
+  .met-new.met-new .met-way-grid {
+    border-bottom: 0;
+  }
+
+  .met-new.met-new .met-way {
+    border-right: 0;
+    border-bottom: 1px solid rgba(23, 59, 49, 0.16);
+  }
+
+  .met-new.met-new .met-way:before {
+    left: 21px;
+  }
+
+  .met-new.met-new .met-origin:before {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .met-new.met-new .met-stage:before,
+  .met-new.met-new .met-hero-phone {
+    animation: none;
+  }
+}

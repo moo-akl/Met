@@ -29,6 +29,7 @@ import { api, ApiError } from "@/lib/api/client";
 import { getAppCheckToken } from "@/lib/firestore/client";
 import { buildEventDetailsUrl } from "@/lib/eventLinks";
 import EventFollowThroughActions from "@/components/EventFollowThroughActions";
+import { ManualPinPreview } from "@/components/LocationPinPickerModal";
 import { EventWelcomeNoteCard } from "@/components/EventWelcomeNoteCard";
 import { EventPhotoCarousel } from "@/components/EventPhotoCarousel";
 import { EventReviewSection } from "@/components/EventReviewSection";
@@ -1121,6 +1122,17 @@ export default function EventDetailsScreen() {
                 </Pressable>
               ) : null}
             </View>
+            {event.latitude != null && event.longitude != null ? (
+              <ManualPinPreview
+                latitude={event.latitude}
+                longitude={event.longitude}
+                label={location || t("dateTime.where")}
+                actionLabel={t("tabs.events.openMap")}
+                attribution={t("tabs.events.openStreetMapAttribution")}
+                testID="event-detail-map-preview"
+                onPress={() => void openDirections(event)}
+              />
+            ) : null}
             {isFriendPlan && repeatCadenceLabel && nextOccurrenceLabel ? (
               <View
                 testID="event-detail-next-occurrence"

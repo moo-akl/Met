@@ -73,58 +73,74 @@ type AppFeedbackCategory = "general" | "safety" | "child_safety";
 const RATE_URL_IOS = "";
 const RATE_URL_ANDROID = "";
 
-const PRIVACY_POLICY = `Privacy Policy for Met
-Last Updated: March 2026
+const PRIVACY_POLICY = `Privacy Policy for Met: Plans, Hangouts & Events
+Last Updated: December 7, 2026
 
-At Met, we respect your privacy and are committed to protecting the personal data of our users. This Privacy Policy explains how we collect, use, and safeguard your information when you use our mobile application.
+This policy explains what information Met uses, why it is used, when it may be shared with service providers, and how long it is kept.
 
 1. Information We Collect
-To provide our core "Nearby Encounter" services, we collect the following:
+Account and profile information: Email or sign-in identifier, name, bio, photo, social links, interests, and other profile details you choose to provide.
 
-Account Information: Display name, profile photo, bio, and social media links you choose to provide.
+Location and proximity: When you grant foreground location permission and enable nearby visibility, the app sends your current location to Met’s API for GPS-based matching. The API updates one latest presence point rather than building a route history; nearby matching ignores it after 15 minutes without an update, and turning visibility off clears it. GPS matching runs while the app is active; Bluetooth discovery may continue in the background on supported devices. Met does not build a continuous GPS route history.
 
-Location Data: Precise GPS coordinates.
+Venue check-ins: Location-based check-in records include the venue and time and may include the coordinates supplied when the check-in is recorded. These are discrete visit records used for verification, venue features, and rewards—not continuous GPS tracking. Approved venue owners and managers may see the profile details shown in venue guest lists and visit counts or times, but not visitors’ raw GPS coordinates.
 
-Bluetooth Data: Unique, non-identifiable numeric hashes (UID Hashes) used for device-to-device recognition via Bluetooth Low Energy (BLE).
+Encounters and connections: Encounter records are linked internally to the accounts involved and include timing and encounter metadata. They are separate from the live presence point and are not a continuous route history. Profile details and social links are governed by visibility and mutual-reveal controls.
 
-Authentication Data: Email addresses and login credentials managed securely via Google Firebase.
+Networks, Plans, Hangouts, Events, and other content: Network name, description, category, membership, optional neighborhood location and radius; event titles, descriptions, dates, locations, invitations, RSVPs, join requests, attendance, conversations, photos, voice messages, reviews, ratings, and venue Guestbook notes or photos. Content may be visible to the audience for the feature where you post it.
 
 2. Use of Background Location & Bluetooth (Core Disclosure)
 Met's primary purpose is to help you discover people you have physically crossed paths with. Met uses location to detect nearby encounters, including when the app is closed or not in use. When you create an event, your device may use location locally to sort place suggestions by distance. Photon by Komoot receives the text you enter for place search, not your device coordinates. If Photon returns no results, you can choose a device address search; that sends the search text to your phone's built-in geocoder.
 
-Why we need this: Without background access, the app cannot "detect" an encounter unless you have the app open in your hand at the exact moment you pass someone.
+2. How Location Is Used
 
-Proximity vs. History: We do not build a permanent map of your movements. Location data is used transiently to calculate proximity to other users and to sort event-place suggestions on your device. It is only recorded as a static "Encounter" event (Time + Approximate Location) when a match is found.
+Met requests foreground location access for GPS-based proximity and location-based venue check-ins. Bluetooth discovery may operate in the background on supported devices when visibility is on and the required permissions are granted. On iOS and Android, event-location searches first send the search text to your phone’s built-in geocoder; if it has no usable matches, Photon by Komoot receives the same search text as a fallback. Web searches use Photon directly. These place searches do not send your device coordinates. Some venue lookup and check-in flows send coordinates to Google Places.
 
-User Control: You can disable background tracking at any time in your device settings, though this will prevent the app from recording new encounters.
+Met does not build a continuous GPS route history. A current presence point may remain in Met’s service database after updates stop, but nearby matching ignores it after 15 minutes without an update. Turning visibility off clears the current presence point. Venue check-ins are separate records and may include the venue, time, and coordinates supplied when the check-in is recorded.
 
 3. How We Use Your Information
-Facilitating Encounters: Matching your UID Hash with others in physical proximity.
+Providing nearby discovery, encounters, and mutual reveals.
 
-Profile Display: Showing your chosen profile details to users you have "Met."
+Creating, joining, and managing Networks, Plans, Hangouts, Events, venue check-ins, Guestbook entries, rewards, reviews, and chats.
 
-Safety & Blocking: Maintaining your "Blocked Users" list to ensure you remain invisible to specific individuals.
+Operating subscriptions, notifications, support, reporting, and safety features.
 
 4. Data Sharing & Third-Party Services
-We do not sell your personal or location data. We use the following secure sub-processors:
+Met does not sell your personal data, show ads, or track you across other apps and websites. Service providers that help operate Met may process:
 
-Google Play Services: For core Android functionality.
+Replit: Hosting Met’s API and related service infrastructure.
 
-Google Firebase: For encrypted data storage, real-time database, and authentication.
+Firebase and Google: Authentication, database, media storage, and push notifications. Google Cloud Vision checks profile photos for safety and face requirements. Google Places may receive coordinates for some venue lookups and check-in flows.
+
+Apple or Android geocoder: Receives event-location search text first on iOS and Android and returns address suggestions; it does not receive device coordinates. If it has no usable matches, Photon by Komoot receives the same search text as a fallback. Web event-location searches use Photon directly.
+
+OpenStreetMap Nominatim: May receive coordinates when you resolve or create a neighborhood network, to return the corresponding neighborhood name.
+
+Rate-limiting service: Met may use Redis or an equivalent service to hold temporary request counters keyed by IP address or account identifier. These counters expire at the configured rate-limit window.
+
+Expo: Routes notifications for devices using Expo push tokens. Firebase, Apple, and Google may also provide push delivery.
+
+RevenueCat, Apple, and Google: Subscription status and identifiers are processed by RevenueCat; Apple and Google process sign-in and store purchases when you use those services.
+
+Configured email providers, including Gmail or SMTP, may deliver account notices and venue-related messages.
 
 Photon by Komoot: Receives text entered for event-location searches.
 
 Phone's built-in geocoder: Receives search text only when you choose device address search.
 
 5. Data Retention & Account Deletion
-We only store data for as long as your account is active.
+We keep account and activity data while your account is active. Event photos are scheduled for removal 12 hours after an event ends; Plan chat photos and voice messages are scheduled for removal after 12 hours. Guestbook entries do not automatically expire, but can be removed through account deletion or moderation.
 
-In-App Deletion: You may delete your account via the Profile Settings. This action permanently deletes your profile, location breadcrumbs, and encounter history from our active databases.
+When you request account deletion in Settings, your account is hidden and its data is kept for 30 days so you can restore it by signing in with the same account. After 30 days, Met deletes account-linked data and user content. A Network record you created is not automatically deleted with your account; its name, description, location, and an internal creator reference may remain after your membership is removed. If you manage a venue, the deletion flow lets you choose whether its venue profile is kept or deleted; a venue profile you choose to keep remains separate from your personal account. Deleting your Met account does not cancel an Apple App Store or Google Play subscription.
 
-Web-Based Deletion: In compliance with Google Play requirements, if you have deleted the app and wish to request data removal, you may do so via our Data Deletion Request Form.
+6. Your Choices
+You can update profile details, turn nearby visibility off, withdraw location permission in your device settings, and request account deletion in the app. You can request access to your information by emailing metapp.contact@gmail.com.
 
-6. Security
-Your data is encrypted in transit (SSL/TLS) and at rest using Google's enterprise-grade security infrastructure. We implement strict access controls to ensure your location data remains private.
+7. Children
+Met is for people who are at least 18 years old. Do not create an account if you are under 18. If you believe an under-18 person has an account, contact us so we can take appropriate action.
+
+8. Security and International Transfers
+Met and its service providers use safeguards to protect information in transit and at rest. Providers may process data in countries other than your own. The laws and protections that apply to those transfers depend on your location and the relevant provider. No system can guarantee absolute security.
 
 7. Feedback and Safety Reports
 If you send feedback or a safety report from the app, we collect its category and message together with your account identifier so our team can review it and respond. Do not submit or forward sexual images or videos of minors.
@@ -132,32 +148,29 @@ If you send feedback or a safety report from the app, we collect its category an
 8. Contact Us
 For questions regarding this policy or your data, contact us at: metapp.contact@gmail.com`;
 
-const TERMS_AND_CONDITIONS = `Terms & Conditions for Met
-Last Updated: April 27, 2026
+const TERMS_AND_CONDITIONS = `Terms & Conditions for Met: Plans, Hangouts & Events
+Last Updated: December 7, 2026
 
 1. Introduction & Acceptance
-By downloading or using the Met mobile application ("the App"), you agree to be bound by these Terms & Conditions. If you do not agree, do not use the App. These terms constitute a legally binding agreement between you and MetApp Founders.
+These Terms govern your access to and use of the Met: Plans, Hangouts & Events mobile application ("the App"). By using the App, you agree to these Terms. If you do not agree, do not use the App.
 
 2. Eligibility
 Age: You must be at least 18 years old to use Met. By using the App, you represent and warrant that you meet this age requirement.
 
-Verification: You agree to provide accurate information and may be required to complete AI-powered face verification to maintain account standing.
+Account information: Keep the information you provide accurate and secure. Met may ask you to verify that your profile photo meets the App’s requirements.
 
-3. Description of Service: The "Social Radar"
-Met is a social discovery platform that uses Background Location and Bluetooth Low Energy (BLE) to detect when users "cross paths" in the real world.
+3. The Service
+Met helps people discover nearby users and venues, record encounters and check-ins, and create or join Networks, Plans, Hangouts, and Events. Some features use foreground location access. Bluetooth discovery may continue in the background on supported devices when visibility is on and required permissions are granted. Met does not provide a continuous GPS route history.
 
-Encounters: An "Encounter" is recorded when two users are within a specific proximity.
+Your profile visibility, mutual-reveal choices, event audience settings, and venue features control which profile details or content other users can see. Met’s normal screens do not display your raw current GPS coordinates to other users. Location-based venue check-ins create separate visit records that may include the coordinates supplied when the check-in is recorded.
 
-Visibility: You can toggle your visibility at any time. When "Ghost Mode" is active, your location will not be broadcast to others.
+4. User Content
+You retain ownership of content you submit, including profile details, social links, event descriptions and photos, messages, reviews, and venue Guestbook notes and photos. You give Met permission to store, process, and display that content as needed to operate the features you choose and to the audiences those features allow. Do not post content you do not have the right to share.
 
-4. Location & Background Data Usage
-To provide the core "Social Radar" value, Met requires Always-On Location Access.
+5. Subscriptions
+Met Plus and Met Pro subscriptions may be offered monthly or yearly. Prices and terms are shown in the App before purchase. Subscriptions purchased through Apple or Google are billed by that store and renew automatically unless canceled through your store account under the store’s cancellation rules. Manage cancellations and request refunds through the store that processed the purchase. Deleting your Met account does not cancel a store subscription.
 
-Purpose: We collect your location data even when the app is closed or not in use to facilitate proximity alerts and record encounters.
-
-Privacy: We do not share your live, exact GPS coordinates with other users. We only notify users that an "Encounter" has occurred within a general proximity.
-
-5. User Conduct & Safety
+6. User Conduct & Safety
 You agree NOT to use Met for:
 
 Stalking, harassing, or intimidating any individual.
@@ -170,31 +183,30 @@ Child sexual abuse and exploitation (CSAE), including grooming, sexual extortion
 
 Real-World Safety: You are solely responsible for your interactions with other users. Met facilitates digital discovery but does not vet the physical safety of every user. Always meet in public, well-lit places.
 
-6. Objectionable Content & Reporting
+7. Objectionable Content & Reporting
 Met has a Zero-Tolerance Policy for objectionable content or abusive users.
-
-UGC: You own the content you post, but you grant Met a license to display it.
 
 Reporting: Users can report any profile for inappropriate behavior.
 
 Child safety reports can be sent in-app from Settings → About Met → Send feedback. Do not attach or forward sexual images or videos of minors. Met reviews and takes action on reports within 24 hours, and may remove content or suspend accounts for safety violations.
 
-7. Limitation of Liability
+8. Account Deletion
+You can request deletion in the App. Your account is hidden while deletion is pending and can be restored by signing in with the same account within 30 days. After that recovery period, Met deletes account-linked data and user content. A Network record you created is not automatically deleted with your account; its name, description, and location may remain after your membership is removed. If you manage a venue, the deletion flow lets you choose whether its venue profile is kept or deleted. Deleting your Met account does not cancel a store subscription.
+
+9. Limitation of Liability
 TO THE MAXIMUM EXTENT PERMITTED BY LAW, MET SHALL NOT BE LIABLE FOR ANY DAMAGES RESULTING FROM:
 
 Physical or emotional harm arising from real-world meetings between users.
 
-Unauthorized access to your location data resulting from device theft.
+Any technical failure of nearby discovery to accurately detect proximity.
 
-Any technical failure of the "Social Radar" to accurately detect proximity.
-
-8. Account Termination
+10. Account Termination
 We reserve the right to suspend or delete your account at our sole discretion, without notice, if we believe you have violated these Terms or pose a safety risk to the community.
 
-9. Changes to Terms
-We may update these terms in 2026 to reflect new technology or regulations. Continued use of the App after changes constitutes acceptance of the new terms.
+11. Changes to These Terms
+We may update these Terms as the App changes or as required. We will post revised Terms with an updated date and provide in-app notice of material changes where appropriate. Continued use after the effective date means you accept the revised Terms, to the extent permitted by law.
 
-10. Contact Us
+12. Contact Us
 For support or to report a violation, contact: metapp.contact@gmail.com`;
 
 function cleanupLabel(t: (k: string) => string, days: AutoCleanupDays): string {

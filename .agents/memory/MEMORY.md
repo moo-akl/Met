@@ -88,6 +88,7 @@
 - [Venue reply classification](venue-reply-classification.md) — Classify only matched outreach replies; keep bodies ephemeral and surface unclear replies without forcing intent.
 - [Mockup viewport sizing](mockup-preview-width.md) — Constrain mockup roots and hero grids; intrinsic child width can clip responsive previews.
 - [OpenStreetMap discovery fallback](osm-attraction-fallback.md) — Nationwide Overpass can time out; Nominatim is not a bulk-query substitute, so keep a curated OSM-backed fallback.
+- [Activity location search costs](activity-location-search-costs.md) — Keep native geocoding first and Photon as fallback; do not use billable Google Places for activity search without approval.
 - [Met travel-guide copy](met-travel-guide-copy.md) — Avoid “forever” in destination-guide copy, including headings and snippets.
 - [Hangout host ratings](hangout-host-ratings.md) — Keep feedback event-linked, accepted-guest-only, and aggregate-only; never mix it with community ratings.
 - [Wikimedia Commons image sourcing](wikimedia-image-sourcing.md) — If Commons metadata rate-limits, stop retries; localize known images and retain source, creator, and license credits.
@@ -95,3 +96,5 @@
 - [React Native mockup layout](rn-dom-adapter-layout.md) — Merge style arrays before applying flex defaults, and convert numeric React Native line heights to CSS pixels.
 - [Expo API codegen and Metro](expo-codegen-metro.md) — If Metro reports a missing generated API module during codegen, restart Expo after generation finishes.
 - [Expo config-plugin resolution in pnpm](expo-config-plugin-resolution.md) — Package-local dependencies can be invisible from plugin realpaths; patch missing third-party imports with targeted packageExtensions.
+- [Child-safety report commitment](child-safety-report-commitment.md) — Met confirmed it can review and act on child-safety reports within 24 hours.
+- [Google Play child-safety approval](google-play-child-safety-approval.md) — Google Play accepted Met's child-safety update; this does not establish Apple App Store approval.
