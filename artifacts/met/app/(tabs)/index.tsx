@@ -1,16 +1,12 @@
 import { CompleteProfileBanner } from "@/components/ProfileCompletionGate";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Feather } from "@expo/vector-icons";
-import { useQuery } from "@tanstack/react-query";
 import { useFocusEffect, useRouter } from "expo-router";
-import * as Location from "expo-location";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   DevSettings,
   InteractionManager,
-  Linking,
   Modal,
   Platform,
   Pressable,
@@ -28,13 +24,10 @@ import {
   useGetNotificationInbox,
 } from "@workspace/api-client-react";
 
-import { Image } from "expo-image";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { Avatar } from "@/components/Avatar";
 import { HeatmapMap } from "@/components/HeatmapMap";
 import { CanopyHeader, CanopyMapCard, CanopyVisibility } from "@/components/CanopyChrome";
-import { api } from "@/lib/api/client";
-import { nearestVenues } from "@/lib/nearestVenues";
 import { HubStatusBadge } from "@/components/HubStatusBadge";
 import { PermissionDisclosureDialog } from "@/components/PermissionDisclosureDialog";
 import { RequestsSheet } from "@/components/RequestsSheet";
@@ -48,6 +41,7 @@ import { usePermissionStatus } from "@/hooks/usePermissionStatus";
 import { useVisibility } from "@/hooks/useVisibility";
 import { useWeeklyRankings } from "@/hooks/useWeeklyRankings";
 import { useHasUnreadChats } from "@/hooks/useHasUnreadChats";
+import { countUnblockedCrossedPaths, getHomeActivityRoute, sumWeeklyCheckins } from "@/lib/homeMetrics";
 import {
   type LangCode,
   getLanguage,
@@ -57,17 +51,12 @@ import {
 } from "@/lib/i18n";
 import { DISCOVERY_RANGE_METERS } from "@/lib/storage";
 import { useHubCheckin } from "@/hooks/useHubCheckin";
-import { SavePlaceButton } from "@/components/SavePlaceButton";
-import { HomePlanDiscovery } from "@/components/HomePlanDiscovery";
 import {
   isStoreScreenshotDemo,
   STORE_DEMO_PLACE_ID,
   STORE_DEMO_PLACE_NAME,
   STORE_DEMO_VENUES,
 } from "@/lib/storeVenueDemo";
-
-const CHECKIN_CTA_KEY = "met:checkin_cta_last_shown";
-const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
 
 function StoreDemoHomeScreen() {
   const router = useRouter();
@@ -270,36 +259,16 @@ export default function HomeScreen() {
     },
   });
   const unreadNotificationCount = notificationsInbox.data?.unreadCount ?? 0;
-  const featuredPlaces = useQuery({
-    queryKey: ["canopy-venue-points", authedUid],
-    queryFn: () => api.getVenueOwnerMapPoints({ uid: authedUid! }),
-    enabled: !!authedUid && !isStoreScreenshotDemo("home"),
-    staleTime: 60_000,
-    retry: 1,
-  });
-
-  const { hubState, cooldownMinutes, pendingVenues, confirmVenue, cancelVenueSelection, attemptCheckin } =
+  const { hubState, cooldownMinutes, pendingVenues, confirmVenue, cancelVenueSelection } =
     useHubCheckin();
 
-  const [checkinCtaVisible, setCheckinCtaVisible] = useState(false);
-  useEffect(() => {
-    AsyncStorage.getItem(CHECKIN_CTA_KEY).then((raw) => {
-      if (!raw) { setCheckinCtaVisible(true); return; }
-      setCheckinCtaVisible(Date.now() - Number(raw) >= SIX_HOURS_MS);
-    });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-
-  const handleCheckinPress = useCallback(() => {
-    void AsyncStorage.setItem(CHECKIN_CTA_KEY, String(Date.now()));
-    setCheckinCtaVisible(false);
-    attemptCheckin();
-  }, [attemptCheckin]);
-
   const { data: weeklyRankings, isLoading: rankingsLoading, error: rankingsError, refetch: refetchRankings } = useWeeklyRankings();
+  const weeklyCheckinCount = sumWeeklyCheckins(weeklyRankings);
+  const crossedPathsCount = countUnblockedCrossedPaths(encounters);
   const { isVisible, toggle: toggleVisibility } = useVisibility();
   const [requestsOpen, setRequestsOpen] = useState(false);
+  const [activityChooserOpen, setActivityChooserOpen] = useState(false);
+  const [rankingsOpen, setRankingsOpen] = useState(false);
   const rangeM = DISCOVERY_RANGE_METERS[preferences.discoveryRange];
 
   // Tick every 60 s so the "today" window slides forward without a new encounter.
@@ -330,48 +299,6 @@ export default function HomeScreen() {
 
   const { locationOk, bluetoothOk, checked } = usePermissionStatus();
   const permsMissing = checked && (!locationOk || !bluetoothOk);
-  const [venueLocation, setVenueLocation] = useState<{ latitude: number; longitude: number } | null>(null);
-  useFocusEffect(useCallback(() => {
-    if (!locationOk || !authedUid || isStoreScreenshotDemo("home")) {
-      setVenueLocation(null);
-      return;
-    }
-    let cancelled = false;
-    let subscription: Location.LocationSubscription | undefined;
-    void (async () => {
-      try {
-        const last = await Location.getLastKnownPositionAsync({ maxAge: 60_000 });
-        if (cancelled) return;
-        if (last) setVenueLocation(last.coords);
-        const watcher = await Location.watchPositionAsync(
-          { accuracy: Location.Accuracy.Balanced, distanceInterval: 100, timeInterval: 60_000 },
-          (position) => {
-            if (!cancelled) setVenueLocation(position.coords);
-          },
-        );
-        if (cancelled) watcher.remove();
-        else subscription = watcher;
-      } catch (error) {
-        if (!cancelled) console.warn("[Home] Nearby venue location unavailable", error);
-      }
-    })();
-    return () => {
-      cancelled = true;
-      subscription?.remove();
-    };
-  }, [locationOk, authedUid]));
-  const nearestPlaces = useMemo(
-    () => nearestVenues(featuredPlaces.data?.venues ?? [], venueLocation).slice(0, 2),
-    [featuredPlaces.data, venueLocation],
-  );
-  const openVenueDirections = async (placeId: string, placeName: string) => {
-    const url = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(placeName)}&destination_place_id=${encodeURIComponent(placeId)}`;
-    try {
-      await Linking.openURL(url);
-    } catch {
-      Alert.alert(t("tabs.events.mapsUnavailable"));
-    }
-  };
   const {
     reminder,
     dismiss: dismissReminder,
@@ -390,15 +317,6 @@ export default function HomeScreen() {
     [encounters],
   );
 
-  const weekly = useMemo(() => {
-    const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-    const newPeople = encounters.filter((e) => e.firstSeenAt >= weekAgo).length;
-    const repeats = encounters.filter(
-      (e) => e.encounterCount > 1 && e.lastSeenAt >= weekAgo,
-    ).length;
-    return { newPeople, repeats };
-  }, [encounters]);
-
   const withinRange = useMemo(
     () => encounters.filter((e) => e.lastDistanceM <= rangeM).length,
     [encounters, rangeM],
@@ -414,6 +332,14 @@ export default function HomeScreen() {
   );
 
   const webBot = Platform.OS === "web" ? 34 : 0;
+  const openActivity = (mode: "plan" | "hangout") => {
+    setActivityChooserOpen(false);
+    router.push(getHomeActivityRoute(mode) as never);
+  };
+  const openEvents = () => {
+    setActivityChooserOpen(false);
+    router.push({ pathname: "/(tabs)/events", params: { view: "events" } } as never);
+  };
 
   if (isStoreScreenshotDemo("home")) return <StoreDemoHomeScreen />;
 
@@ -434,32 +360,34 @@ export default function HomeScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + webBot + 120 }}
         showsVerticalScrollIndicator={false}
       >
-        <View style={canopyHome.intro}>
+        <View style={[canopyHome.intro, styles.nextStepIntro]}>
           <View style={{ flex: 1 }}>
             <Text style={[canopyHome.eyebrow, { color: muted }]}>{t("appHeader.titleHome").toUpperCase()}</Text>
-            <Text style={[canopyHome.title, { color: text }]}>{t("home.canopyHeadline")}</Text>
+            <Text style={[styles.nextStepHeadline, { color: text }]}>{t("home.nextStepTitle")}</Text>
           </View>
           <View style={{ alignItems: "flex-end", maxWidth: 110 }}>
             <Text style={[canopyHome.count, { color: text }]}>{isVisible ? animatedWithin : "—"}</Text>
             <Text style={[canopyHome.caption, { color: muted }]}>{t("home.peopleWithinSuffix", { label: t(withinRange === 1 ? "home.person" : "home.people"), m: rangeM })}</Text>
           </View>
         </View>
-        <CanopyVisibility
-          visible={isVisible}
-          onToggle={toggleVisibility}
-          title={isVisible ? t("home.beaconActive") : t("home.beaconOff")}
-          subtitle={t("home.canopyPrivacy")}
-        />
-        <HomePlanDiscovery />
         <Pressable
+          testID="home-next-step-create"
           accessibilityRole="button"
-          accessibilityLabel="Open saved places"
-          onPress={() => router.push("/saved-places")}
-          style={({ pressed }) => [canopyHome.place, { backgroundColor: "transparent", borderColor: border, borderTopWidth: StyleSheet.hairlineWidth, minHeight: 58, opacity: pressed ? 0.86 : 1, transform: [{ scale: pressed ? 0.99 : 1 }] }]}
+          accessibilityLabel={t("home.nextStepAction")}
+          onPress={() => setActivityChooserOpen(true)}
+          style={({ pressed }) => [
+            styles.nextStepCard,
+            { backgroundColor: colors.brandPanel, opacity: pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.99 : 1 }] },
+          ]}
         >
-          <Feather name="bookmark" size={20} color={colors.primary} />
-          <Text style={[canopyHome.placeName, { color: text, flex: 1 }]}>Saved places</Text>
-          <Feather name="chevron-right" size={18} color={muted} />
+          <View style={[styles.nextStepIcon, { backgroundColor: colors.primary }]}>
+            <Feather name="plus" size={20} color={colors.primaryForeground} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.nextStepAction, { color: colors.brandPanelText }]}>{t("home.nextStepAction")}</Text>
+            <Text style={[styles.nextStepDescription, { color: colors.brandPanelText }]}>{t("home.nextStepHint")}</Text>
+          </View>
+          <Feather name="arrow-up-right" size={19} color={colors.brandPanelText} />
         </Pressable>
         {/* ── Permission warning banner ──────────────────────────────── */}
         {permsMissing ? (
@@ -534,185 +462,18 @@ export default function HomeScreen() {
           </Pressable>
         ) : null}
 
-        <CanopyMapCard>
+        <CanopyMapCard height={320} expandedHeight={500}>
           {mapReady
             ? <HeatmapMap style={{ flex: 1 }} onVenuePress={(pid) => router.push({ pathname: "/venue/[placeId]", params: { placeId: pid } } as never)} />
             : <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}><ActivityIndicator color={colors.primary} /></View>}
         </CanopyMapCard>
 
-        {hubState && !hubState.isMock && hubState.isRegisteredVenue && (
-          <Pressable accessibilityRole="button" accessibilityLabel={`Open ${hubState.placeName}`} onPress={() => router.push(`/venue/${hubState.placeId}`)} style={({ pressed }) => [canopyHome.place, { backgroundColor: card, borderColor: border, opacity: pressed ? 0.86 : 1, transform: [{ scale: pressed ? 0.99 : 1 }] }]}>
-            <View style={[canopyHome.placeIcon, { backgroundColor: colors.primarySoft }]}><Feather name="coffee" size={23} color={text} /></View>
-            <View style={{ flex: 1 }}><Text style={[canopyHome.caption, { color: muted }]}>{t("home.canopyCurrentPlace")}</Text><Text style={[canopyHome.placeName, { color: text }]}>{hubState.placeName}</Text></View>
-            <Feather name="arrow-right" size={20} color={text} />
-          </Pressable>
-        )}
-        {hubState && !hubState.isMock && !hubState.isRegisteredVenue && (
-          <View style={[canopyHome.place, { backgroundColor: "transparent", borderColor: border }]}>
-            <View style={[canopyHome.placeIcon, { backgroundColor: colors.primarySoft }]}>
-              <Feather name="map-pin" size={21} color={text} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[canopyHome.caption, { color: muted }]}>{t("home.canopyCurrentPlace")}</Text>
-              <Text style={[canopyHome.placeName, { color: text }]}>{hubState.placeName}</Text>
-              <Text style={[canopyHome.caption, { color: muted, marginTop: 3 }]}>
-                {t("home.currentPlaceNotOnMet")}
-              </Text>
-            </View>
-          </View>
-        )}
-        {(!hubState || !hubState.isRegisteredVenue) && (
-          <View style={{ marginBottom: 12 }}>
-            <View style={canopyHome.placesHeading}>
-              <Text style={[canopyHome.placesLabel, { color: muted }]}>{t("home.canopyPlaces")}</Text>
-              {featuredPlaces.isSuccess ? (
-                <Text
-                  accessibilityLabel={t(
-                    nearestPlaces.length === 1
-                      ? "home.nearbyVenuesShown_one"
-                      : "home.nearbyVenuesShown_other",
-                    { count: nearestPlaces.length },
-                  )}
-                  testID="home-nearby-venue-count"
-                  style={[canopyHome.placesCount, { color: colors.primary, backgroundColor: colors.primarySoft }]}
-                >
-                  {t(
-                    nearestPlaces.length === 1
-                      ? "home.nearbyVenuesShown_one"
-                      : "home.nearbyVenuesShown_other",
-                    { count: nearestPlaces.length },
-                  )}
-                </Text>
-              ) : null}
-            </View>
-            {featuredPlaces.isLoading && (
-              <View style={styles.featuredSkeletonRow} accessibilityLabel="Loading nearby places">
-                {[0, 1].map((item) => (
-                  <View key={item} style={[styles.featuredSkeleton, { backgroundColor: "transparent", borderColor: border }]}>
-                    <View style={[styles.featuredSkeletonIcon, { backgroundColor: colors.primarySoft }]} />
-                    <View style={{ flex: 1, gap: 7 }}>
-                      <View style={[styles.featuredSkeletonLine, { backgroundColor: colors.primarySoft }]} />
-                      <View style={[styles.featuredSkeletonShort, { backgroundColor: colors.primarySoft }]} />
-                    </View>
-                  </View>
-                ))}
-              </View>
-            )}
-            {featuredPlaces.isError && (
-              <Pressable
-                onPress={() => void featuredPlaces.refetch()}
-                accessibilityRole="button"
-                style={({ pressed }) => [canopyHome.place, { borderColor: border, backgroundColor: "transparent", opacity: pressed ? 0.82 : 1 }]}
-              >
-                <View style={[styles.retryPlaceIcon, { backgroundColor: colors.primarySoft }]}>
-                  <Feather name="refresh-cw" size={16} color={colors.primary} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[canopyHome.placeName, { color: text, fontSize: 14, marginTop: 0 }]}>{t("home.canopyPlacesRetry")}</Text>
-                  <Text style={[canopyHome.caption, { color: muted }]}>Tap to try again</Text>
-                </View>
-                <Feather name="arrow-right" size={16} color={muted} />
-              </Pressable>
-            )}
-            <View style={canopyHome.nearbyList}>
-              {nearestPlaces.slice(0, 2).map((venue) => (
-                <View key={venue.placeId} style={[canopyHome.nearbyRow, { borderColor: border }]}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Open ${venue.businessName}`}
-                    onPress={() => router.push(`/venue/${venue.placeId}`)}
-                    style={({ pressed }) => [canopyHome.nearbyPlace, { opacity: pressed ? 0.72 : 1 }]}
-                  >
-                    {venue.logoUrl
-                      ? <Image source={{ uri: venue.logoUrl }} style={canopyHome.nearbyIcon} contentFit="cover" />
-                      : <View style={[canopyHome.nearbyIcon, { backgroundColor: colors.primarySoft }]}><Feather name="map-pin" size={17} color={colors.primary} /></View>}
-                    <View style={{ flex: 1 }}>
-                      <Text numberOfLines={1} style={[canopyHome.placeName, { color: text }]}>{venue.businessName}</Text>
-                      <Text numberOfLines={1} style={[canopyHome.caption, { color: muted }]}>{venue.tagline || venue.placeName}</Text>
-                    </View>
-                    <Feather name="chevron-right" size={17} color={muted} />
-                  </Pressable>
-                  <View style={canopyHome.nearbyActions}>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Directions to ${venue.businessName}`}
-                      onPress={() => void openVenueDirections(venue.placeId, venue.businessName || venue.placeName)}
-                      style={({ pressed }) => [canopyHome.textAction, { opacity: pressed ? 0.65 : 1 }]}
-                    >
-                      <Feather name="navigation" size={13} color={colors.primary} />
-                      <Text style={[canopyHome.textActionLabel, { color: colors.primary }]}>Directions</Text>
-                    </Pressable>
-                    <SavePlaceButton placeId={venue.placeId} placeName={venue.businessName} />
-                  </View>
-                </View>
-              ))}
-            </View>
-            {featuredPlaces.isSuccess && featuredPlaces.data.venues.length === 0 && (
-              <View style={[styles.featuredEmpty, { backgroundColor: "transparent", borderColor: border }]}>
-                <View style={[styles.retryPlaceIcon, { backgroundColor: colors.primarySoft }]}>
-                  <Feather name="map" size={16} color={colors.primary} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[canopyHome.placeName, { color: text, fontSize: 13, marginTop: 0 }]}>{t("home.canopyPlacesEmpty")}</Text>
-                  <Text style={[canopyHome.caption, { color: muted }]}>Places will appear here as the community grows.</Text>
-                </View>
-              </View>
-            )}
-          </View>
-        )}
-
-        {/* ── Quick actions grid ────────────────────────────────────── */}
-        <View style={styles.lowerSectionHeader}>
-          <View>
-            <Text style={[styles.lowerSectionTitle, { color: text }]}>Make a move</Text>
-            <Text style={[styles.lowerSectionSub, { color: muted }]}>A small hello can start anywhere.</Text>
-          </View>
-          <Feather name="arrow-down-right" size={18} color={colors.primary} />
-        </View>
-        <View style={styles.quickActionsRow}>
-          <Pressable
-            onPress={handleCheckinPress}
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.quickActionCard,
-              styles.checkinAction,
-              { backgroundColor: colors.primary, borderColor: colors.primary, opacity: pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] },
-            ]}
-          >
-            <View style={[styles.quickActionIcon, { backgroundColor: colors.primaryForeground }]}>
-              <Feather name="map-pin" size={18} color={colors.primary} />
-            </View>
-            <View style={styles.quickActionCopy}>
-              <Text style={[styles.quickActionLabel, { color: colors.primaryForeground }]}>{t("home.checkInCta")}</Text>
-              <Text style={[styles.quickActionHint, { color: colors.primaryForeground }]}>Mark this moment</Text>
-            </View>
-            <Feather name="arrow-up-right" size={17} color={colors.primaryForeground} />
-          </Pressable>
-
-          <Pressable
-            onPress={() => {
-              if (hubState?.placeId) {
-                router.push(`/leaderboard/${hubState.placeId}`);
-              } else {
-                Alert.alert("Visitors", "Check in to a venue to view its visitors.");
-              }
-            }}
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.quickActionLink,
-              { borderColor: border, opacity: pressed ? 0.72 : 1 },
-            ]}
-          >
-            <View style={[styles.quickActionIcon, { backgroundColor: colors.primarySoft }]}>
-              <Feather name="users" size={18} color={colors.primary} />
-            </View>
-            <View style={styles.quickActionCopy}>
-              <Text style={[styles.quickActionLabel, { color: text }]}>Visitors</Text>
-              <Text style={[styles.quickActionHint, { color: muted }]}>Explore venue visits</Text>
-            </View>
-            <Feather name="arrow-up-right" size={17} color={muted} />
-          </Pressable>
-        </View>
+        <CanopyVisibility
+          visible={isVisible}
+          onToggle={toggleVisibility}
+          title={isVisible ? t("home.beaconActive") : t("home.beaconOff")}
+          subtitle={t("home.canopyPrivacy")}
+        />
 
         <HubStatusBadge
           hubState={hubState}
@@ -722,114 +483,182 @@ export default function HomeScreen() {
           cancelVenueSelection={cancelVenueSelection}
         />
 
-        {/* ── This Week ────────────────────────────────────────────── */}
-        <View style={[styles.weeklyCard, { backgroundColor: "transparent", borderColor: border }]}>
-          <View style={styles.weeklyHeader}>
-            <View style={[styles.weeklyIcon, { backgroundColor: colors.primarySoft }]}>
-              <Feather name="activity" size={17} color={colors.primary} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.weeklyTitle, { color: text }]}>{t("home.thisWeek")}</Text>
-              <Text style={[styles.weeklySubtitle, { color: muted }]}>Your week in little moments</Text>
-            </View>
-            <View style={[styles.weeklyWindow, { backgroundColor: colors.primarySoft }]}>
-              <Text style={[styles.weeklyWindowText, { color: colors.primary }]}>7 DAYS</Text>
-            </View>
-          </View>
-          <View style={styles.weeklyRow}>
+        <View style={[styles.activitySection, { borderTopColor: border }]}>
+          <Text style={[styles.activityTitle, { color: text }]}>{t("home.activityTitle")}</Text>
+          <View style={styles.activityMetrics}>
             <Pressable
-              onPress={() => router.push({ pathname: "/(tabs)/recent", params: { filter: "new" } })}
+              testID="home-metric-rankings"
               accessibilityRole="button"
-              accessibilityLabel={t("home.newPeopleA11y", { count: weekly.newPeople })}
-              style={({ pressed }) => [
-                styles.weeklyCell,
-                { backgroundColor: "transparent", opacity: pressed ? 0.78 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] },
-              ]}
+              accessibilityLabel={t("home.statA11y", {
+                label: t("home.checkInsMetric"),
+                value: weeklyRankings ? weeklyCheckinCount : "—",
+              })}
+              accessibilityHint={t("home.myRankingsTitle")}
+              accessibilityState={{ expanded: rankingsOpen }}
+              onPress={() => setRankingsOpen(true)}
+              style={({ pressed }) => [styles.activityMetric, pressed && styles.activityMetricPressed]}
             >
-              <View style={styles.weeklyCellTop}>
-                <Feather name="user-plus" size={15} color={colors.primary} />
-                <Feather name="arrow-up-right" size={14} color={muted} />
+              <View style={[styles.metricCircle, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}>
+                {rankingsLoading && !weeklyRankings
+                  ? <ActivityIndicator size="small" color={colors.primary} />
+                  : <Text style={[styles.metricValue, { color: colors.text }]}>{weeklyRankings ? weeklyCheckinCount.toLocaleString() : "—"}</Text>}
               </View>
-              <Text style={[styles.weeklyValue, { color: text }]}>{weekly.newPeople}</Text>
-              <Text style={[styles.weeklyLabel, { color: muted }]}>
-                {t(weekly.newPeople === 1 ? "home.newPerson_one" : "home.newPerson_other")}
-              </Text>
+              <Text style={[styles.metricLabel, { color: text }]}>{t("home.checkInsMetric")}</Text>
+              <Text style={[styles.metricHint, { color: muted }]}>{t("home.myRankingsTitle")}</Text>
             </Pressable>
+
             <Pressable
-              onPress={() => router.push({ pathname: "/(tabs)/recent", params: { filter: "repeats" } })}
+              testID="home-metric-encounters"
               accessibilityRole="button"
-              accessibilityLabel={t("home.crossedAgainA11y", { count: weekly.repeats })}
-              style={({ pressed }) => [
-                styles.weeklyCell,
-                { backgroundColor: "transparent", opacity: pressed ? 0.78 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] },
-              ]}
+              accessibilityLabel={t("home.statA11y", {
+                label: t("home.crossedPathsMetric"),
+                value: crossedPathsCount,
+              })}
+              accessibilityHint={t("recent.recentSection")}
+              onPress={() => router.push("/(tabs)/recent" as never)}
+              style={({ pressed }) => [styles.activityMetric, pressed && styles.activityMetricPressed]}
             >
-              <View style={styles.weeklyCellTop}>
-                <Feather name="repeat" size={15} color={colors.primary} />
-                <Feather name="arrow-up-right" size={14} color={muted} />
+              <View style={[styles.metricCircle, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}>
+                <Text style={[styles.metricValue, { color: colors.text }]}>{crossedPathsCount.toLocaleString()}</Text>
               </View>
-              <Text style={[styles.weeklyValue, { color: text }]}>{weekly.repeats}</Text>
-              <Text style={[styles.weeklyLabel, { color: muted }]}>{t("home.crossedAgainLabel")}</Text>
+              <Text numberOfLines={2} style={[styles.metricLabel, { color: text }]}>{t("home.crossedPathsMetric")}</Text>
+              <Text style={[styles.metricHint, { color: muted }]}>{t("recent.recentSection")}</Text>
             </Pressable>
           </View>
-          <Text style={[styles.weeklyHint, { color: muted, borderTopColor: border }]}>
-            {weekly.newPeople === 0 && weekly.repeats === 0
-              ? t("home.weeklyHintQuiet")
-              : t("home.weeklyHintActive")}
-          </Text>
         </View>
-
-        {/* ── My Rankings ──────────────────────────────────────────── */}
-        <MyRankings
-          data={weeklyRankings ?? []}
-          isLoading={rankingsLoading}
-          error={rankingsError}
-          onRetry={() => refetchRankings()}
-        />
-
-        {/* ── Referral / Beacon setup CTA ───────────────────────────── */}
-        {permsMissing ? (
-          <Pressable
-            onPress={() => router.push("/permissions")}
-            accessibilityRole="button"
-            accessibilityLabel="Set up your beacon — tap to enable permissions"
-            style={({ pressed }) => [
-              styles.referralCard,
-              { opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.99 : 1 }] },
-            ]}
-          >
-            <View style={[styles.referralIconWrap, { backgroundColor: colors.primarySoft }]}>
-              <Feather name="radio" size={17} color={colors.primary} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.referralTitle, { color: text }]}>Set up your beacon</Text>
-              <Text style={[styles.referralSub, { color: muted }]}>Turn on nearby discovery when you’re ready.</Text>
-            </View>
-            <Feather name="arrow-right" size={17} color={colors.primary} />
-          </Pressable>
-        ) : (
-          <Pressable
-            onPress={() => router.push("/referrals")}
-            accessibilityRole="button"
-            accessibilityLabel={t("home.referralCtaTitle")}
-            style={({ pressed }) => [
-              styles.referralCard,
-              { borderColor: border, opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.99 : 1 }] },
-            ]}
-          >
-            <View style={[styles.referralIconWrap, { backgroundColor: colors.primarySoft }]}>
-              <Feather name="gift" size={17} color={colors.primary} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.referralTitle, { color: text }]}>{t("home.referralCtaTitle")}</Text>
-              <Text style={[styles.referralSub, { color: muted }]}>Invite someone who’d feel at home here.</Text>
-            </View>
-            <Feather name="arrow-right" size={17} color={colors.primary} />
-          </Pressable>
-        )}
       </ScrollView>
 
       <RequestsSheet visible={requestsOpen} onClose={() => setRequestsOpen(false)} />
+
+      <Modal
+        visible={activityChooserOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setActivityChooserOpen(false)}
+      >
+        <View style={styles.sheetBackdrop}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            accessibilityRole="button"
+            accessibilityLabel={t("common.close")}
+            onPress={() => setActivityChooserOpen(false)}
+          />
+          <View style={[styles.activitySheet, { backgroundColor: card, paddingBottom: insets.bottom + 18 }]}>
+            <View style={[styles.sheetHandle, { backgroundColor: border }]} />
+            <View style={styles.sheetHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.sheetTitle, { color: text }]}>{t("home.chooseActivityTitle")}</Text>
+                <Text style={[styles.sheetSubtitle, { color: muted }]}>{t("home.nextStepHint")}</Text>
+              </View>
+              <Pressable
+                testID="home-create-chooser-close"
+                accessibilityRole="button"
+                accessibilityLabel={t("common.close")}
+                onPress={() => setActivityChooserOpen(false)}
+                hitSlop={10}
+              >
+                <Feather name="x" size={21} color={muted} />
+              </Pressable>
+            </View>
+
+            <Pressable
+              testID="home-create-plan"
+              accessibilityRole="button"
+              accessibilityLabel={t("plans.createA11y")}
+              onPress={() => openActivity("plan")}
+              style={({ pressed }) => [styles.activityChoice, { borderColor: border, opacity: pressed ? 0.75 : 1 }]}
+            >
+              <View style={[styles.activityChoiceIcon, { backgroundColor: colors.primarySoft }]}>
+                <Feather name="calendar" size={18} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.activityChoiceTitle, { color: text }]}>{t("plans.createA11y")}</Text>
+                <Text style={[styles.activityChoiceSubtitle, { color: muted }]}>{t("plans.homeSubtitle")}</Text>
+              </View>
+              <Feather name="chevron-right" size={18} color={muted} />
+            </Pressable>
+
+            <Pressable
+              testID="home-create-hangout"
+              accessibilityRole="button"
+              accessibilityLabel={t("tabs.events.createHangout")}
+              onPress={() => openActivity("hangout")}
+              style={({ pressed }) => [styles.activityChoice, { borderColor: border, opacity: pressed ? 0.75 : 1 }]}
+            >
+              <View style={[styles.activityChoiceIcon, { backgroundColor: colors.primarySoft }]}>
+                <Feather name="users" size={18} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.activityChoiceTitle, { color: text }]}>{t("tabs.events.createHangout")}</Text>
+                <Text style={[styles.activityChoiceSubtitle, { color: muted }]}>{t("tabs.events.quickPlanHint")}</Text>
+              </View>
+              <Feather name="chevron-right" size={18} color={muted} />
+            </Pressable>
+
+            <Pressable
+              testID="home-browse-events"
+              accessibilityRole="button"
+              accessibilityLabel={t("tabs.events.title")}
+              onPress={openEvents}
+              style={({ pressed }) => [styles.activityChoice, { borderColor: border, opacity: pressed ? 0.75 : 1 }]}
+            >
+              <View style={[styles.activityChoiceIcon, { backgroundColor: colors.primarySoft }]}>
+                <Feather name="calendar" size={18} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.activityChoiceTitle, { color: text }]}>{t("tabs.events.title")}</Text>
+                <Text style={[styles.activityChoiceSubtitle, { color: muted }]}>{t("tabs.events.eventsDescription")}</Text>
+              </View>
+              <Feather name="chevron-right" size={18} color={muted} />
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={rankingsOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setRankingsOpen(false)}
+      >
+        <View style={styles.sheetBackdrop}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            accessibilityRole="button"
+            accessibilityLabel={t("common.close")}
+            onPress={() => setRankingsOpen(false)}
+          />
+          <View style={[styles.rankingsSheet, { backgroundColor: card, paddingBottom: insets.bottom + 12 }]}>
+            <View style={[styles.sheetHandle, { backgroundColor: border }]} />
+            <View style={styles.sheetHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.sheetTitle, { color: text }]}>{t("home.myRankingsTitle")}</Text>
+                <Text style={[styles.sheetSubtitle, { color: muted }]}>{t("home.myRankingsSubtitle")}</Text>
+              </View>
+              <Pressable
+                testID="home-rankings-close"
+                accessibilityRole="button"
+                accessibilityLabel={t("common.close")}
+                onPress={() => setRankingsOpen(false)}
+                hitSlop={10}
+              >
+                <Feather name="x" size={21} color={muted} />
+              </Pressable>
+            </View>
+            <ScrollView style={styles.rankingsScroll} showsVerticalScrollIndicator={false}>
+              <MyRankings
+                data={weeklyRankings ?? []}
+                isLoading={rankingsLoading}
+                error={rankingsError}
+                onRetry={() => void refetchRankings()}
+                showHeader={false}
+                onBeforeNavigate={() => setRankingsOpen(false)}
+                containerStyle={styles.rankingsList}
+              />
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
 
       <Modal
         visible={langPickerOpen}
@@ -1093,6 +922,60 @@ const canopyHome = StyleSheet.create({
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  nextStepIntro: { paddingTop: 12, paddingBottom: 12 },
+  nextStepHeadline: { fontFamily: "Inter_700Bold", fontSize: 26, lineHeight: 31, letterSpacing: -0.6 },
+  nextStepCard: {
+    minHeight: 76,
+    marginHorizontal: 20,
+    marginBottom: 15,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 17,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 11,
+  },
+  nextStepIcon: { width: 40, height: 40, borderRadius: 13, alignItems: "center", justifyContent: "center" },
+  nextStepAction: { fontFamily: "Inter_700Bold", fontSize: 14, lineHeight: 19 },
+  nextStepDescription: { fontFamily: "Inter_400Regular", fontSize: 10, lineHeight: 14, marginTop: 3, opacity: 0.84 },
+  activitySection: {
+    marginHorizontal: 20,
+    marginTop: 2,
+    paddingTop: 13,
+    paddingBottom: 18,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  activityTitle: { fontFamily: "Inter_700Bold", fontSize: 14, marginBottom: 8 },
+  activityMetrics: { flexDirection: "row", justifyContent: "center", alignItems: "flex-start", gap: 22 },
+  activityMetric: {
+    flex: 1,
+    width: 138,
+    maxWidth: 138,
+    minHeight: 112,
+    paddingVertical: 3,
+    alignItems: "center",
+    borderRadius: 14,
+  },
+  activityMetricPressed: { opacity: 0.76, transform: [{ scale: 0.97 }] },
+  metricCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  metricValue: { fontFamily: "Inter_700Bold", fontSize: 21, letterSpacing: -0.4 },
+  metricLabel: {
+    minHeight: 24,
+    maxWidth: 130,
+    marginTop: 6,
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 10,
+    lineHeight: 12,
+    textAlign: "center",
+  },
+  metricHint: { fontFamily: "Inter_400Regular", fontSize: 9, lineHeight: 12, marginTop: 1, textAlign: "center" },
 
   // ── Banners ────────────────────────────────────────────────────────────────
   banner: {
@@ -1166,4 +1049,17 @@ const styles = StyleSheet.create({
   langRowIcon: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
   langRowLabel: { fontFamily: "Inter_600SemiBold", fontSize: 15 },
   langRowSub: { fontFamily: "Inter_400Regular", fontSize: 12, marginTop: 1 },
+  sheetBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.46)", justifyContent: "flex-end" },
+  activitySheet: { maxHeight: "82%", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 11, paddingHorizontal: 20 },
+  rankingsSheet: { maxHeight: "84%", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 11, paddingHorizontal: 20 },
+  sheetHandle: { width: 36, height: 4, borderRadius: 2, alignSelf: "center", marginBottom: 17 },
+  sheetHeader: { flexDirection: "row", alignItems: "flex-start", gap: 14, marginBottom: 13 },
+  sheetTitle: { fontFamily: "Inter_700Bold", fontSize: 18, lineHeight: 23 },
+  sheetSubtitle: { fontFamily: "Inter_400Regular", fontSize: 11, lineHeight: 15, marginTop: 3 },
+  activityChoice: { minHeight: 66, flexDirection: "row", alignItems: "center", gap: 11, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  activityChoiceIcon: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  activityChoiceTitle: { fontFamily: "Inter_600SemiBold", fontSize: 13 },
+  activityChoiceSubtitle: { fontFamily: "Inter_400Regular", fontSize: 10, lineHeight: 14, marginTop: 3 },
+  rankingsScroll: { flexGrow: 0, maxHeight: "78%" },
+  rankingsList: { marginHorizontal: 0, marginTop: 0, borderTopWidth: 0, borderBottomWidth: 0 },
 });

@@ -12,8 +12,10 @@ import React from "react";
 import {
   Pressable,
   StyleSheet,
+  type StyleProp,
   Text,
   View,
+  type ViewStyle,
 } from "react-native";
 
 import { useColors } from "@/hooks/useColors";
@@ -32,9 +34,20 @@ interface Props {
   isLoading: boolean;
   error: unknown;
   onRetry?: () => void;
+  showHeader?: boolean;
+  onBeforeNavigate?: () => void;
+  containerStyle?: StyleProp<ViewStyle>;
 }
 
-export function MyRankings({ data, isLoading, error, onRetry }: Props) {
+export function MyRankings({
+  data,
+  isLoading,
+  error,
+  onRetry,
+  showHeader = true,
+  onBeforeNavigate,
+  containerStyle,
+}: Props) {
   const colors = useColors();
   const router = useRouter();
   const { t } = useT();
@@ -44,19 +57,22 @@ export function MyRankings({ data, isLoading, error, onRetry }: Props) {
       style={[
         styles.container,
         { backgroundColor: "transparent", borderColor: colors.border },
+        containerStyle,
       ]}
     >
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <View style={[styles.headerIcon, { backgroundColor: colors.primarySoft }]}>
-            <Feather name="award" size={17} color={colors.primary} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.title, { color: colors.foreground }]}>{t("home.myRankingsTitle")}</Text>
-            <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>{t("home.myRankingsSubtitle")}</Text>
+      {showHeader ? (
+        <View style={styles.header}>
+          <View style={styles.headerLeft}>
+            <View style={[styles.headerIcon, { backgroundColor: colors.primarySoft }]}>
+              <Feather name="award" size={17} color={colors.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.title, { color: colors.foreground }]}>{t("home.myRankingsTitle")}</Text>
+              <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>{t("home.myRankingsSubtitle")}</Text>
+            </View>
           </View>
         </View>
-      </View>
+      ) : null}
 
       {isLoading ? (
         <View style={styles.skeletonList} accessibilityLabel="Loading your venue rankings">
@@ -103,15 +119,16 @@ export function MyRankings({ data, isLoading, error, onRetry }: Props) {
             <RankRow
               key={item.placeId}
               item={item}
-              onPress={() =>
+              onPress={() => {
+                onBeforeNavigate?.();
                 router.push({
                   pathname: "/leaderboard/[placeId]",
                   params: {
                     placeId: item.placeId,
                     placeName: item.placeName ?? "Hub",
                   },
-                })
-              }
+                });
+              }}
             />
           ))}
         </View>

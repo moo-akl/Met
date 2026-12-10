@@ -24,3 +24,9 @@ Home's “A place to begin” should show the nearest venues first.
 **Why:** The user explicitly requested proximity ordering rather than the server's default venue order.
 
 **How to apply:** Sort the full venue collection using the device location before limiting the displayed cards; do not invent a location when permission is unavailable.
+
+The approved Home direction is one clear “Make a plan together” action, a prominent geographic map, visibility status, and two small adjacent circle metrics for check-ins and people crossed paths with. Tapping the metrics opens rankings and encounters.
+
+**Why:** The user approved the Next Step design to reduce Home clutter while keeping the map and quick access to these two social signals.
+
+**How to apply:** Keep the map recognizable and the metrics compact; use real app data and existing rankings/encounter destinations instead of adding more Home cards.

@@ -836,6 +836,18 @@ export function SettingsSheet({ visible, onClose }: Props) {
                 colors={colors}
               />
 
+              <NavRow
+                icon="bookmark"
+                label={t("settings.savedPlaces")}
+                sub={t("settings.savedPlacesSubtitle")}
+                testID="settings-saved-places"
+                onPress={() => {
+                  close();
+                  setTimeout(() => router.push("/saved-places"), 50);
+                }}
+                colors={colors}
+              />
+
               {!venueOwnerLoading && !venueOwnerError ? (
                 <Pressable
                   testID="venue-owner-profile-switcher"

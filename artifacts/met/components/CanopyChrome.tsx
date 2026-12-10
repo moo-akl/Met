@@ -94,13 +94,17 @@ export function CanopyVisibility({ visible, onToggle, title, subtitle }: {
 export function CanopyMapCard({
   children,
   footerLabel = "Venue activity · no live guest pins",
+  height = 232,
+  expandedHeight = 470,
 }: {
   children: ReactNode;
   footerLabel?: string;
+  height?: number;
+  expandedHeight?: number;
 }) {
   const [expanded, setExpanded] = useState(false);
   const c = useColors();
-  return <View testID="home-map-card" style={[s.map, { height: expanded ? 470 : 232, borderColor: c.border, backgroundColor: c.primarySoft }]}>
+  return <View testID="home-map-card" style={[s.map, { height: expanded ? expandedHeight : height, borderColor: c.border, backgroundColor: c.primarySoft }]}>
     {children}
     <Pressable
       testID="home-map-expand"
