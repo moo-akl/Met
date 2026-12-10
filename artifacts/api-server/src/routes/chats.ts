@@ -2,9 +2,20 @@ import { Router } from "express";
 import { and, eq, or, sql } from "drizzle-orm";
 import { db, profilesTable, revealRequestsTable } from "@workspace/db";
 import { requireUid } from "../middlewares/requireUid";
+import { createUserRateLimiter } from "../middlewares/rateLimit";
 import { sendPushWithStatus } from "../lib/push";
 
 const router = Router();
+const chatNotifyLimit = createUserRateLimiter({
+  windowMs: 60_000,
+  max: 30,
+  name: "chat-notify",
+});
+const messageCountLimit = createUserRateLimiter({
+  windowMs: 60_000,
+  max: 60,
+  name: "chat-message-count",
+});
 
 /**
  * POST /api/chats/notify
@@ -18,7 +29,7 @@ const router = Router();
  * Firebase Admin Messaging SDK. Always returns 200 — the notification
  * is best-effort and must never block the chat UX.
  */
-router.post("/chats/notify", requireUid, async (req, res) => {
+router.post("/chats/notify", requireUid, chatNotifyLimit, async (req, res) => {
   const callerUid = req.uid!;
 
   const recipientUid =
@@ -100,7 +111,7 @@ router.post("/chats/notify", requireUid, async (req, res) => {
  * Firestore message send. Returns 200 even if no connection row exists
  * (e.g. the connection was removed) — failure must never block the chat UX.
  */
-router.post("/chats/message-count", requireUid, async (req, res) => {
+router.post("/chats/message-count", requireUid, messageCountLimit, async (req, res) => {
   const callerUid = req.uid!;
   const peerUid =
     typeof req.body?.peerUid === "string" ? req.body.peerUid.trim() : null;

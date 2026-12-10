@@ -19,9 +19,15 @@ import {
   venueReviewsTable,
 } from "@workspace/db";
 import { requireUid } from "../middlewares/requireUid";
+import { createUserRateLimiter } from "../middlewares/rateLimit";
 import { z } from "zod";
 
 const router: IRouter = Router();
+const venueReviewWriteLimit = createUserRateLimiter({
+  windowMs: 60 * 60_000,
+  max: 10,
+  name: "venue-review-write",
+});
 
 const reviewBodySchema = z.object({
   starRating: z.number().int().min(1).max(5),
@@ -33,6 +39,7 @@ const reviewBodySchema = z.object({
 router.post(
   "/hubs/:placeId/review",
   requireUid,
+  venueReviewWriteLimit,
   async (req, res): Promise<void> => {
     const { placeId } = req.params as { placeId: string };
     const uid = req.uid!;

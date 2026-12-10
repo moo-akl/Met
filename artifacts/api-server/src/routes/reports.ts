@@ -22,6 +22,11 @@ const appFeedbackLimit = createUserRateLimiter({
   max: 5,
   windowMs: 15 * 60_000,
 });
+const userReportLimit = createUserRateLimiter({
+  name: "user-report-submission",
+  max: 20,
+  windowMs: 60 * 60_000,
+});
 
 const AppFeedbackBody = z.object({
   category: z.enum(["general", "safety", "child_safety"]),
@@ -97,7 +102,7 @@ const ReportBody = z.object({
 const TRUST_PENALTY = 50;
 const PENALTY_THRESHOLD = 3;
 
-router.post("/reports", requireUid, async (req, res) => {
+router.post("/reports", requireUid, userReportLimit, async (req, res) => {
   const reporterUid = req.uid!;
   let body: z.infer<typeof ReportBody>;
   try {
@@ -229,7 +234,7 @@ const VenueContentReportBody = z.object({
   reason: z.enum(["inappropriate", "harassment", "spam", "offensive_image", "other"]),
 });
 
-router.post("/venue-content-reports", requireUid, async (req, res) => {
+router.post("/venue-content-reports", requireUid, userReportLimit, async (req, res) => {
   const reporterUid = req.uid!;
   let body: z.infer<typeof VenueContentReportBody>;
   try {
@@ -289,7 +294,7 @@ const CommunityEventReportBody = z.object({
   reason: z.enum(["inappropriate", "harassment", "spam", "offensive_image", "other"]),
 });
 
-router.post("/community-event-reports", requireUid, async (req, res) => {
+router.post("/community-event-reports", requireUid, userReportLimit, async (req, res) => {
   const reporterUid = req.uid!;
   const parsed = CommunityEventReportBody.safeParse(req.body);
   if (!parsed.success) {

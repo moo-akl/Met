@@ -20,6 +20,7 @@ import {
   GetProfileResponse,
 } from "@workspace/api-zod";
 import { requireUid } from "../middlewares/requireUid";
+import { createUserRateLimiter } from "../middlewares/rateLimit";
 import { uidToHash } from "../lib/uidHash";
 import {
   clearEncounterMirrorsForHiddenUser,
@@ -40,6 +41,16 @@ import {
 import { SUPPORTED_LOCALE_CODES } from "../lib/supportedLocales";
 
 const router: IRouter = Router();
+const profileMutationLimit = createUserRateLimiter({
+  name: "profile-mutation",
+  max: 60,
+  windowMs: 60_000,
+});
+const accountLifecycleLimit = createUserRateLimiter({
+  name: "account-lifecycle",
+  max: 5,
+  windowMs: 60 * 60_000,
+});
 
 function serialize(p: Profile) {
   return {
@@ -114,7 +125,7 @@ router.get("/profiles/me", requireUid, async (req, res) => {
   });
 });
 
-router.put("/profiles/me", requireUid, async (req, res) => {
+router.put("/profiles/me", requireUid, profileMutationLimit, async (req, res) => {
   const uid = req.uid!;
   const body = UpsertMyProfileBody.parse(req.body);
   const uidHash = uidToHash(uid);
@@ -391,7 +402,7 @@ router.put("/profiles/me", requireUid, async (req, res) => {
 });
 
 // POST /api/profiles/me/push-token
-router.post("/profiles/me/push-token", requireUid, async (req, res) => {
+router.post("/profiles/me/push-token", requireUid, profileMutationLimit, async (req, res) => {
   const uid = req.uid!;
   const token =
     typeof req.body?.token === "string" ? req.body.token.trim() : null;
@@ -608,7 +619,7 @@ router.get("/profiles/me/streak", requireUid, async (req, res) => {
 // PATCH /api/profiles/me/notification-prefs
 // Lightweight endpoint that only updates the notification_prefs JSONB column.
 // Accepts any subset of the known keys; unknown keys are ignored.
-router.patch("/profiles/me/notification-prefs", requireUid, async (req, res) => {
+router.patch("/profiles/me/notification-prefs", requireUid, profileMutationLimit, async (req, res) => {
   const uid = req.uid!;
   const body = req.body as Record<string, unknown>;
   const prefs: Record<string, boolean> = {};
@@ -691,7 +702,7 @@ router.get("/profiles/me/account-status", requireUid, async (req, res) => {
 });
 
 // POST /api/profiles/me/recover-deletion
-router.post("/profiles/me/recover-deletion", requireUid, async (req, res) => {
+router.post("/profiles/me/recover-deletion", requireUid, accountLifecycleLimit, async (req, res) => {
   try {
     const result = await restoreAccount(req.uid!, req.accountId!);
     res.setHeader("Cache-Control", "no-store");
@@ -706,7 +717,7 @@ router.post("/profiles/me/recover-deletion", requireUid, async (req, res) => {
 // DELETE /api/profiles/me
 // Starts a 30-day recovery window. Account data, subscription association,
 // and the Firebase identity remain intact until the scheduled purge.
-router.delete("/profiles/me", requireUid, async (req, res) => {
+router.delete("/profiles/me", requireUid, accountLifecycleLimit, async (req, res) => {
   const uid = req.uid!;
   if (
     req.body?.deleteVenueProfile !== undefined &&

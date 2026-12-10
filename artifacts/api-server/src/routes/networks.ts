@@ -425,7 +425,7 @@ router.post("/networks/:id/join", requireUid, networkWriteLimit, async (req, res
 
 // ── DELETE /networks/:id/members/me ──────────────────────────────────────────
 
-router.delete("/networks/:id/members/me", requireUid, async (req, res) => {
+router.delete("/networks/:id/members/me", requireUid, networkWriteLimit, async (req, res) => {
   const uid = req.uid!;
   const { id } = LeaveNetworkParams.parse({ id: req.params.id });
 
@@ -584,7 +584,7 @@ router.patch("/networks/:id", requireUid, networkWriteLimit, async (req, res) =>
 
 // ── DELETE /networks/:id ──────────────────────────────────────────────────────
 
-router.delete("/networks/:id", requireUid, async (req, res) => {
+router.delete("/networks/:id", requireUid, networkWriteLimit, async (req, res) => {
   const uid = req.uid!;
   const { id } = GetNetworkParams.parse({ id: req.params.id });
 
@@ -670,7 +670,7 @@ router.get("/networks/:id/pending", requireUid, async (req, res) => {
 
 // ── POST /networks/:id/members/:uid/approve ───────────────────────────────────
 
-router.post("/networks/:id/members/:uid/approve", requireUid, async (req, res) => {
+router.post("/networks/:id/members/:uid/approve", requireUid, networkWriteLimit, async (req, res) => {
   const callerUid = req.uid!;
   const { id, uid: targetUid } = ApproveNetworkMemberParams.parse({ id: req.params.id, uid: req.params.uid });
   const body = ApproveNetworkMemberBody.parse(req.body);
@@ -729,7 +729,7 @@ router.post("/networks/:id/members/:uid/approve", requireUid, async (req, res) =
 
 // ── DELETE /networks/:id/members/:uid ────────────────────────────────────────
 
-router.delete("/networks/:id/members/:uid", requireUid, async (req, res) => {
+router.delete("/networks/:id/members/:uid", requireUid, networkWriteLimit, async (req, res) => {
   const callerUid = req.uid!;
   const { id, uid: targetUid } = RemoveNetworkMemberParams.parse({ id: req.params.id, uid: req.params.uid });
 
@@ -774,7 +774,7 @@ router.delete("/networks/:id/members/:uid", requireUid, async (req, res) => {
 
 // ── PATCH /networks/:id/members/:uid ─────────────────────────────────────────
 
-router.patch("/networks/:id/members/:uid", requireUid, async (req, res) => {
+router.patch("/networks/:id/members/:uid", requireUid, networkWriteLimit, async (req, res) => {
   const callerUid = req.uid!;
   const { id, uid: targetUid } = UpdateNetworkMemberRoleParams.parse({ id: req.params.id, uid: req.params.uid });
   const body = UpdateNetworkMemberRoleBody.parse(req.body);
@@ -1229,7 +1229,7 @@ router.post("/networks/:id/announcements", requireUid, networkWriteLimit, async 
 
 // ── PATCH /networks/:id/announcements/:annId ──────────────────────────────────
 
-router.patch("/networks/:id/announcements/:annId", requireUid, async (req, res) => {
+router.patch("/networks/:id/announcements/:annId", requireUid, networkWriteLimit, async (req, res) => {
   const uid = req.uid!;
   const { id: networkId, annId } = UpdateAnnouncementParams.parse({
     id: parseInt(String(req.params.id), 10),
@@ -1263,7 +1263,7 @@ router.patch("/networks/:id/announcements/:annId", requireUid, async (req, res) 
 
 // ── DELETE /networks/:id/announcements/:annId ─────────────────────────────────
 
-router.delete("/networks/:id/announcements/:annId", requireUid, async (req, res) => {
+router.delete("/networks/:id/announcements/:annId", requireUid, networkWriteLimit, async (req, res) => {
   const uid = req.uid!;
   const { id: networkId, annId } = DeleteAnnouncementParams.parse({
     id: parseInt(String(req.params.id), 10),
@@ -1305,7 +1305,7 @@ router.delete("/networks/:id/announcements/:annId", requireUid, async (req, res)
 
 // ── POST /networks/:id/announcements/:annId/pin ───────────────────────────────
 
-router.post("/networks/:id/announcements/:annId/pin", requireUid, async (req, res) => {
+router.post("/networks/:id/announcements/:annId/pin", requireUid, networkWriteLimit, async (req, res) => {
   const uid = req.uid!;
   const { id: networkId, annId } = DeleteAnnouncementParams.parse({
     id: parseInt(String(req.params.id), 10),
@@ -1335,7 +1335,7 @@ router.post("/networks/:id/announcements/:annId/pin", requireUid, async (req, re
 
 // ── DELETE /networks/:id/announcements/:annId/pin ─────────────────────────────
 
-router.delete("/networks/:id/announcements/:annId/pin", requireUid, async (req, res) => {
+router.delete("/networks/:id/announcements/:annId/pin", requireUid, networkWriteLimit, async (req, res) => {
   const uid = req.uid!;
   const { id: networkId, annId } = DeleteAnnouncementParams.parse({
     id: parseInt(String(req.params.id), 10),

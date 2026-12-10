@@ -13,6 +13,7 @@ import { saveGuestbookPhoto, deleteGuestbookPhoto, GuestbookPhotoError } from ".
 const router: IRouter = Router();
 const writeLimit = createUserRateLimiter({ name: "guestbook-write", max: 10, windowMs: 3_600_000 });
 const safetyLimit = createUserRateLimiter({ name: "guestbook-safety", max: 60, windowMs: 3_600_000 });
+const deleteLimit = createUserRateLimiter({ name: "guestbook-delete", max: 30, windowMs: 60_000 });
 const placeSchema = z.string().regex(/^[A-Za-z0-9_\-:.]{1,200}$/);
 export const guestbookBody = z.object({
   note: z.string().trim().min(1).max(500),
@@ -180,7 +181,7 @@ router.post(base, requireUid, writeLimit, async (req, res) => {
     throw error;
   }
 });
-router.delete(`${base}/:entryId`, requireUid, async (req, res) => {
+router.delete(`${base}/:entryId`, requireUid, deleteLimit, async (req, res) => {
   const [entry] = await db.select().from(entries).where(and(
     eq(entries.id, Number(req.params.entryId) || 0), eq(entries.placeId, req.params.placeId as string),
     eq(entries.authorUid, req.uid!),

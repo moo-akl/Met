@@ -60,6 +60,11 @@ const reviewWriteLimit = createUserRateLimiter({
   max: 10,
   name: "user-review-write",
 });
+const subscriptionSyncLimit = createUserRateLimiter({
+  windowMs: 60_000,
+  max: 10,
+  name: "user-subscription-sync",
+});
 
 // ---------------------------------------------------------------------------
 // Google Places helpers
@@ -784,6 +789,7 @@ const QrVerifyBody = VerifyVenueQrBody;
 router.post(
   "/hubs/qr-verify",
   requireUid,
+  checkinLimit,
   async (req, res): Promise<void> => {
     const uid = req.uid!;
     const parsed = QrVerifyBody.safeParse(req.body);
@@ -2226,6 +2232,7 @@ const SyncSubscriptionBody = z.object({
 router.post(
   "/user/subscription",
   requireUid,
+  subscriptionSyncLimit,
   async (req, res): Promise<void> => {
     const uid = req.uid!;
     const parsed = SyncSubscriptionBody.safeParse(req.body);

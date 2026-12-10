@@ -32,6 +32,16 @@ const connectionInviteAcceptLimit = createUserRateLimiter({
   max: 20,
   name: "connection-invite-accept",
 });
+const connectionRemovalLimit = createUserRateLimiter({
+  windowMs: 60_000,
+  max: 10,
+  name: "connection-removal",
+});
+const markMetLimit = createUserRateLimiter({
+  windowMs: 60_000,
+  max: 30,
+  name: "connection-mark-met",
+});
 const connectionInviteCode = z.string().regex(/^[A-HJ-NP-Z2-9]{6}$/);
 
 function normalizeConnectionInviteCode(codeParam: string | string[] | undefined) {
@@ -246,7 +256,7 @@ const RemoveConnectionBody = z.object({
 // Idempotent: if no rows exist for the pair, we still attempt the
 // Firestore mirror so a peer who got into a stale state earlier can
 // still observe the removal.
-router.post("/connections/remove", requireUid, async (req, res) => {
+router.post("/connections/remove", requireUid, connectionRemovalLimit, async (req, res) => {
   const callerUid = req.uid!;
   const body = RemoveConnectionBody.parse(req.body);
 
@@ -308,7 +318,7 @@ router.post("/connections/remove", requireUid, async (req, res) => {
  */
 const MarkMetBody = z.object({ peerUid: z.string().min(1) });
 
-router.post("/connections/mark-met", requireUid, async (req, res) => {
+router.post("/connections/mark-met", requireUid, markMetLimit, async (req, res) => {
   const callerUid = req.uid!;
   const body = MarkMetBody.parse(req.body);
 

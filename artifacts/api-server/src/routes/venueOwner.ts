@@ -630,6 +630,11 @@ const venueOwnerWriteLimit = createUserRateLimiter({
   max: 20,
   name: "venue-owner-write",
 });
+const venueOwnerMediaUploadLimit = createUserRateLimiter({
+  windowMs: 60_000,
+  max: 10,
+  name: "venue-owner-media-upload",
+});
 
 const venueOwnerReadLimit = createUserRateLimiter({
   windowMs: 60_000,
@@ -9337,6 +9342,7 @@ const ALLOWED_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/hei
 router.post(
   "/venue-owner/upload-photo",
   requireUid,
+  venueOwnerMediaUploadLimit,
   async (req, res): Promise<void> => {
     const uid = req.uid!;
     const { base64, contentType = "image/jpeg", photoType } = req.body as {
@@ -9411,6 +9417,7 @@ const ALLOWED_DOC_TYPES = [
 router.post(
   "/venue-owner/upload-verification-doc",
   requireUid,
+  venueOwnerMediaUploadLimit,
   async (req, res): Promise<void> => {
     const uid = req.uid!;
     const { base64, contentType = "image/jpeg" } = req.body as {
@@ -9527,7 +9534,7 @@ async function handleVenueMediaUpload(
   });
 }
 
-router.post("/venue-owner/events/upload-image", requireUid, async (req, res): Promise<void> => {
+router.post("/venue-owner/events/upload-image", requireUid, venueOwnerMediaUploadLimit, async (req, res): Promise<void> => {
   const { base64, contentType = "image/jpeg" } = req.body as { base64?: string; contentType?: string };
   await handleVenueMediaUpload("venue-event-images", req.uid!, base64, contentType, res, logger);
 });
@@ -9540,6 +9547,7 @@ const venueEventImageUploadParser = express.raw({
 router.post(
   "/venue-owner/events/upload-image-file",
   requireUid,
+  venueOwnerMediaUploadLimit,
   (req, res, _next): void => {
     venueEventImageUploadParser(req, res, async (parseError) => {
       if (parseError) {
@@ -9608,7 +9616,7 @@ router.post(
   },
 );
 
-router.post("/venue-owner/announcements/upload-image", requireUid, async (req, res): Promise<void> => {
+router.post("/venue-owner/announcements/upload-image", requireUid, venueOwnerMediaUploadLimit, async (req, res): Promise<void> => {
   const { base64, contentType = "image/jpeg" } = req.body as { base64?: string; contentType?: string };
   await handleVenueMediaUpload("venue-announcement-images", req.uid!, base64, contentType, res, logger);
 });

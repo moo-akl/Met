@@ -7,14 +7,25 @@ import {
   GetReferralStatsResponse,
 } from "@workspace/api-zod";
 import { requireUid } from "../middlewares/requireUid";
+import { createUserRateLimiter } from "../middlewares/rateLimit";
 import { grantPlusEntitlementForReferral } from "../lib/revenueCat";
 
 const router: IRouter = Router();
+const referralRegisterLimit = createUserRateLimiter({
+  name: "referral-register",
+  max: 10,
+  windowMs: 60_000,
+});
+const referralRedeemLimit = createUserRateLimiter({
+  name: "referral-redeem",
+  max: 10,
+  windowMs: 60_000,
+});
 
 const CODE_RE = /^[A-Z2-9]{6}$/;
 const REQUIRED_INVITES = 3;
 
-router.post("/referrals/register", requireUid, async (req, res) => {
+router.post("/referrals/register", requireUid, referralRegisterLimit, async (req, res) => {
   const uid = req.uid!;
   const body = RegisterReferralCodeBody.parse(req.body);
   const code = body.code.trim().toUpperCase();
@@ -43,7 +54,7 @@ router.post("/referrals/register", requireUid, async (req, res) => {
   res.json({ code: returnedCode });
 });
 
-router.post("/referrals/redeem", requireUid, async (req, res) => {
+router.post("/referrals/redeem", requireUid, referralRedeemLimit, async (req, res) => {
   const redeemerUid = req.uid!;
   const body = RedeemReferralCodeBody.parse(req.body);
   const code = body.code.trim().toUpperCase();
