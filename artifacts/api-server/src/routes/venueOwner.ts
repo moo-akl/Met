@@ -4785,6 +4785,55 @@ class TouristAttractionImportConflictError extends Error {}
 
 const APPROVED_ATTRACTION_PHOTO_MAX_BYTES = 2_500_000;
 const APPROVED_ATTRACTION_PHOTO_HOSTS = new Set(["thumb.wikimedia.org", "upload.wikimedia.org"]);
+const APPROVED_ATTRACTION_PHOTO_MAX_REDIRECTS = 3;
+
+function isApprovedAttractionPhotoUrl(url: URL): boolean {
+  return url.protocol === "https:" &&
+    APPROVED_ATTRACTION_PHOTO_HOSTS.has(url.hostname) &&
+    !url.username &&
+    !url.password &&
+    !url.port;
+}
+
+async function fetchApprovedAttractionPhoto(sourceUrl: URL) {
+  let currentUrl = sourceUrl;
+  const signal = AbortSignal.timeout(20_000);
+  const redirectStatuses = new Set([301, 302, 303, 307, 308]);
+
+  for (let redirectCount = 0; ; redirectCount += 1) {
+    if (!isApprovedAttractionPhotoUrl(currentUrl)) {
+      throw new Error("The approved photo source is not allowed.");
+    }
+
+    const response = await fetch(currentUrl, {
+      headers: {
+        "User-Agent": "Met Venue Admin (+https://met-app.org)",
+        "Accept": "image/jpeg, image/png",
+      },
+      redirect: "manual",
+      signal,
+    });
+
+    if (!redirectStatuses.has(response.status)) return response;
+
+    const location = response.headers.get("location");
+    await response.body?.cancel().catch(() => undefined);
+    if (!location || redirectCount >= APPROVED_ATTRACTION_PHOTO_MAX_REDIRECTS) {
+      throw new Error("The approved photo redirect is invalid or exceeds the redirect limit.");
+    }
+
+    let redirectUrl: URL;
+    try {
+      redirectUrl = new URL(location, currentUrl);
+    } catch {
+      throw new Error("The approved photo redirect is invalid.");
+    }
+    if (!isApprovedAttractionPhotoUrl(redirectUrl)) {
+      throw new Error("The approved photo redirect target is not allowed.");
+    }
+    currentUrl = redirectUrl;
+  }
+}
 
 function importedTouristAttractionDescription(
   attraction: TouristAttractionImportEntry,
@@ -4811,26 +4860,16 @@ async function uploadTouristAttractionPhoto(
   attraction: TouristAttractionImportEntry,
 ): Promise<UploadedApprovedAttractionPhoto> {
   const sourceUrl = new URL(attraction.photo.imageUrl);
-  if (
-    sourceUrl.protocol !== "https:" ||
-    !APPROVED_ATTRACTION_PHOTO_HOSTS.has(sourceUrl.hostname)
-  ) {
+  if (!isApprovedAttractionPhotoUrl(sourceUrl)) {
     throw new Error("The approved photo source is not allowed.");
   }
 
-  const response = await fetch(sourceUrl, {
-    headers: {
-      "User-Agent": "Met Venue Admin (+https://met-app.org)",
-      "Accept": "image/jpeg, image/png",
-    },
-    signal: AbortSignal.timeout(20_000),
-  });
+  const response = await fetchApprovedAttractionPhoto(sourceUrl);
   const finalUrl = new URL(response.url);
   const contentType = getSupportedImageContentType(response.headers.get("content-type"));
   if (
     !response.ok ||
-    finalUrl.protocol !== "https:" ||
-    !APPROVED_ATTRACTION_PHOTO_HOSTS.has(finalUrl.hostname) ||
+    !isApprovedAttractionPhotoUrl(finalUrl) ||
     !contentType
   ) {
     throw new Error(`Wikimedia photo fetch failed with HTTP ${response.status}.`);

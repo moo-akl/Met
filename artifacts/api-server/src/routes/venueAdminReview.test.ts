@@ -991,6 +991,80 @@ describe("world tourist attraction import retries", () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it("follows only bounded redirects to approved Wikimedia photo hosts", async () => {
+    const agent = await signedInAgent();
+    const state = configureTouristAttractionPersistenceStore();
+    touristAttractionStorage.files.clear();
+    const jpegBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+    const redirectUrl = "https://upload.wikimedia.org/wikipedia/commons/safe-redirect.jpg";
+    const fetchMock = vi.fn(async (input: URL | string, init?: RequestInit) => {
+      const url = String(input);
+      if (url === redirectUrl) {
+        return {
+          ok: true,
+          status: 200,
+          url,
+          headers: { get: (name: string) => name.toLowerCase() === "content-type" ? "image/jpeg" : null },
+          arrayBuffer: async () => jpegBytes.buffer,
+        };
+      }
+      return {
+        ok: false,
+        status: 302,
+        url,
+        headers: { get: (name: string) => name.toLowerCase() === "location" ? redirectUrl : null },
+        arrayBuffer: async () => new ArrayBuffer(0),
+      };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      const response = await agent
+        .post("/api/admin/venue-owner/tourist-attractions/import-world")
+        .send({});
+
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({ total: 40, photosUploaded: 40 });
+      expect(fetchMock).toHaveBeenCalledTimes(80);
+      expect(fetchMock.mock.calls.every(([, init]) => init?.redirect === "manual")).toBe(true);
+      expect(state.profiles).toHaveLength(40);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("rejects redirects to hosts outside the Wikimedia allowlist before requesting them", async () => {
+    const agent = await signedInAgent();
+    const state = configureTouristAttractionPersistenceStore();
+    touristAttractionStorage.files.clear();
+    const fetchMock = vi.fn(async (input: URL | string, init?: RequestInit) => ({
+      ok: false,
+      status: 302,
+      url: String(input),
+      headers: {
+        get: (name: string) =>
+          name.toLowerCase() === "location" ? "http://127.0.0.1/internal" : null,
+      },
+      arrayBuffer: async () => new ArrayBuffer(0),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      const response = await agent
+        .post("/api/admin/venue-owner/tourist-attractions/import-world")
+        .send({});
+
+      expect(response.status).toBe(502);
+      expect(fetchMock).toHaveBeenCalledTimes(40);
+      expect(fetchMock.mock.calls.every(([, init]) => init?.redirect === "manual")).toBe(true);
+      expect(fetchMock.mock.calls.some(([input]) => String(input).startsWith("http://127.0.0.1"))).toBe(false);
+      expect(state.profiles).toHaveLength(0);
+      expect(touristAttractionStorage.files.size).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe("venue outreach history", () => {
