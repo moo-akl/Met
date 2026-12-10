@@ -59,6 +59,8 @@ jest.mock("@/hooks/useColors", () => ({
 }));
 
 jest.mock("@/lib/firestore/chat", () => ({
+  getChatId: (myUid: string, peerUid: string) =>
+    [myUid, peerUid].sort().join("_"),
   clearChatHistory: (...args: unknown[]) => mockClearChatHistory(...args),
 }));
 
@@ -170,7 +172,6 @@ describe("inbox conversation removal", () => {
 
     await fireEvent(screen.getByTestId("inbox-row-me_peer"), "longPress");
     await fireEvent.press(screen.getByTestId("action-delete-conversation"));
-    await fireEvent.press(screen.getByTestId("action-delete"));
 
     expect(screen.queryByTestId("inbox-row-me_peer")).toBeNull();
     expect(mockClearChatHistory).toHaveBeenCalledWith(
@@ -237,7 +238,6 @@ describe("inbox conversation removal", () => {
     mockClearChatHistory.mockRejectedValueOnce(new Error("network unavailable"));
     await fireEvent(screen.getByTestId("inbox-row-me_peer"), "longPress");
     await fireEvent.press(screen.getByTestId("action-delete-conversation"));
-    await fireEvent.press(screen.getByTestId("action-delete"));
 
     await waitFor(() => {
       expect(screen.queryByTestId("inbox-row-me_peer")).toBeNull();

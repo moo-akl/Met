@@ -21,10 +21,9 @@ import { Avatar } from "@/components/Avatar";
 import { EmptyState } from "@/components/EmptyState";
 import { useApp } from "@/contexts/AppContext";
 import { useColors } from "@/hooks/useColors";
-import { clearChatHistory } from "@/lib/firestore/chat";
+import { startConversationRemoval } from "@/lib/firestore/conversationRemoval";
 import {
   loadLocalConversationClears,
-  saveLocalConversationClear,
   shouldShowInboxConversation,
 } from "@/lib/inboxVisibility";
 import { getFirestoreModule, getFirestoreSdk } from "@/lib/firestore/client";
@@ -126,7 +125,6 @@ function InboxScreen() {
   // Action sheet state
   const [selectedChat, setSelectedChat] = useState<ChatEntry | null>(null);
   const [rowSheetVisible, setRowSheetVisible] = useState(false);
-  const [deleteSheetVisible, setDeleteSheetVisible] = useState(false);
 
   // Load persisted pin/archive state
   useEffect(() => {
@@ -302,7 +300,15 @@ function InboxScreen() {
         Alert.alert("Could not remove conversation", "Please sign in and try again.");
         return;
       }
-      const clearedAt = Math.max(Date.now(), item.sentAt + 1);
+      let removal: ReturnType<typeof startConversationRemoval>;
+      try {
+        removal = startConversationRemoval(authedUid, item.peerUid, item.sentAt);
+      } catch (error) {
+        console.warn("[inbox] could not start conversation removal", error);
+        Alert.alert("Could not remove conversation", "Please try again.");
+        return;
+      }
+      const { clearedAt } = removal;
       const nextArchived = new Set(archived);
       nextArchived.delete(item.chatId);
       const nextPinned = new Set(pinned);
@@ -319,12 +325,10 @@ function InboxScreen() {
         saveSet(ARCHIVED_KEY, nextArchived),
         saveSet(PINNED_KEY, nextPinned),
       ]);
-      void saveLocalConversationClear(authedUid, item.chatId, clearedAt).catch(
-        (error) => {
-          console.warn("[inbox] failed to persist local removal", error);
-        },
-      );
-      void clearChatHistory(authedUid, item.peerUid, item.sentAt).catch((error) => {
+      void removal.localPersistence.catch((error) => {
+        console.warn("[inbox] failed to persist local removal", error);
+      });
+      void removal.serverSync.catch((error) => {
         console.warn("[inbox] failed to remove conversation", error);
         Alert.alert(
           "Removal could not sync",
@@ -569,29 +573,7 @@ function InboxScreen() {
             label: "Delete conversation",
             icon: "trash-2",
             destructive: true,
-            onPress: () => {
-              setDeleteSheetVisible(true);
-            },
-          },
-        ]}
-      />
-
-      {/* Delete confirmation sheet */}
-      <ActionSheet
-        visible={deleteSheetVisible}
-        onClose={() => setDeleteSheetVisible(false)}
-        title="Delete conversation?"
-        message={
-          selectedChat
-            ? `Your chat history with ${selectedChat.peerName} will be cleared. This cannot be undone.`
-            : undefined
-        }
-        actions={[
-          {
-            label: "Delete",
-            icon: "trash-2",
-            destructive: true,
-            onPress: () => selectedChat && void executeDelete(selectedChat),
+            onPress: () => selectedChat && executeDelete(selectedChat),
           },
         ]}
       />
