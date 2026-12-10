@@ -896,6 +896,39 @@ describe("admin venue Places search", () => {
   });
 });
 
+describe("venue registration draft PDF upload", () => {
+  const operationId = "8e735602-b648-4786-9a8f-dfc1c9847c48";
+
+  it.each([
+    ["string", JSON.stringify("%PDF-not-a-binary-buffer"), 400],
+    ["array", JSON.stringify(["%PDF-not-a-binary-buffer"]), 415],
+  ])("rejects a JSON %s instead of treating it as a PDF", async (_kind, body, status) => {
+    const agent = await signedInAgent();
+    const response = await agent
+      .post("/api/admin/venue-owner/applications/1/registration-draft")
+      .set("Content-Type", "application/json")
+      .set("X-Venue-Draft-Operation", operationId)
+      .send(body);
+
+    expect(response.status).toBe(status);
+    if (status === 415) {
+      expect(response.body.message).toMatch(/application\/pdf/i);
+    }
+  });
+
+  it("rejects non-PDF bytes even when sent as application/pdf", async () => {
+    const agent = await signedInAgent();
+    const response = await agent
+      .post("/api/admin/venue-owner/applications/1/registration-draft")
+      .set("Content-Type", "application/pdf")
+      .set("X-Venue-Draft-Operation", operationId)
+      .send(Buffer.from("not a PDF"));
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toBe("Upload a valid PDF file.");
+  });
+});
+
 describe("world tourist attraction import retries", () => {
   it("avoids duplicate profiles, preserves an existing photo, and keeps photo credits private", async () => {
     const agent = await signedInAgent();

@@ -8571,8 +8571,26 @@ router.post(
       return;
     }
 
-    const pdf = Buffer.isBuffer(req.body) ? req.body : null;
-    if (!pdf || pdf.length < 5 || pdf.subarray(0, 5).toString("ascii") !== "%PDF-") {
+    const requestContentType = req.get("Content-Type")
+      ?.split(";")[0]
+      ?.trim()
+      .toLowerCase();
+    if (requestContentType !== "application/pdf") {
+      res.status(415).json({ message: "Upload the PDF using application/pdf." });
+      return;
+    }
+
+    const rawBody: unknown = req.body;
+    if (
+      typeof rawBody === "string" ||
+      Array.isArray(rawBody) ||
+      !Buffer.isBuffer(rawBody)
+    ) {
+      res.status(400).json({ message: "Upload a valid PDF file." });
+      return;
+    }
+    const pdf: Buffer = rawBody;
+    if (pdf.length < 5 || pdf.subarray(0, 5).toString("ascii") !== "%PDF-") {
       res.status(400).json({ message: "Upload a valid PDF file." });
       return;
     }
