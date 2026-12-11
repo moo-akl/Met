@@ -20,6 +20,131 @@ export type VenueEventNotificationKind =
   | "reminder_24h"
   | "reminder_2h";
 
+type CommunityEventInvitationKind = "plan" | "hangout" | "venue";
+type InvitationCopy = { title: string; body: string };
+
+const INVITATION_COPY: Record<
+  string,
+  Partial<Record<CommunityEventInvitationKind, InvitationCopy>>
+> = {
+  en: {
+    plan: { title: "You’re invited to a Plan", body: "A friend invited you to a Plan. Open Met to see the details." },
+    hangout: { title: "You’re invited to a Hangout", body: "A friend invited you to a Hangout. Open Met to see the details." },
+    venue: { title: "You’re invited to an event", body: "A venue invited you to an event. Open Met to see the details." },
+  },
+  es: {
+    plan: { title: "Te han invitado a un plan", body: "Un amigo te invitó a un plan. Abre Met para ver los detalles." },
+    hangout: { title: "Te han invitado a una quedada", body: "Un amigo te invitó a una quedada. Abre Met para ver los detalles." },
+    venue: { title: "Te han invitado a un evento", body: "Un local te invitó a un evento. Abre Met para ver los detalles." },
+  },
+  ar: {
+    plan: { title: "تمت دعوتك إلى خطة", body: "دعاك صديق إلى خطة. افتح Met لمعرفة التفاصيل." },
+    hangout: { title: "تمت دعوتك إلى لقاء", body: "دعاك صديق إلى لقاء. افتح Met لمعرفة التفاصيل." },
+    venue: { title: "تمت دعوتك إلى فعالية", body: "دعاك مكان للمشاركة في فعالية. افتح Met لمعرفة التفاصيل." },
+  },
+  zh: {
+    plan: { title: "你收到了一项计划邀请", body: "朋友邀请你参加一项计划。打开 Met 查看详情。" },
+    hangout: { title: "你收到了一场聚会邀请", body: "朋友邀请你参加一场聚会。打开 Met 查看详情。" },
+    venue: { title: "你收到了一场活动邀请", body: "场所邀请你参加一场活动。打开 Met 查看详情。" },
+  },
+  ru: {
+    plan: { title: "Вас пригласили составить план", body: "Друг пригласил вас. Откройте Met, чтобы узнать подробности." },
+    hangout: { title: "Вас пригласили на встречу", body: "Друг пригласил вас на встречу. Откройте Met, чтобы узнать подробности." },
+    venue: { title: "Вас пригласили на событие", body: "Заведение пригласило вас на событие. Откройте Met, чтобы узнать подробности." },
+  },
+  fr: {
+    plan: { title: "Vous êtes invité à un plan", body: "Un ami vous a invité. Ouvrez Met pour voir les détails." },
+    hangout: { title: "Vous êtes invité à une sortie", body: "Un ami vous a invité à une sortie. Ouvrez Met pour voir les détails." },
+    venue: { title: "Vous êtes invité à un événement", body: "Un établissement vous a invité. Ouvrez Met pour voir les détails." },
+  },
+  vi: {
+    plan: { title: "Bạn được mời tham gia một kế hoạch", body: "Một người bạn đã mời bạn. Mở Met để xem chi tiết." },
+    hangout: { title: "Bạn được mời tham gia buổi gặp mặt", body: "Một người bạn đã mời bạn. Mở Met để xem chi tiết." },
+    venue: { title: "Bạn được mời tham gia sự kiện", body: "Địa điểm đã mời bạn. Mở Met để xem chi tiết." },
+  },
+  pt: {
+    plan: { title: "Você foi convidado para um plano", body: "Um amigo convidou você. Abra o Met para ver os detalhes." },
+    hangout: { title: "Você foi convidado para um encontro", body: "Um amigo convidou você. Abra o Met para ver os detalhes." },
+    venue: { title: "Você foi convidado para um evento", body: "Um local convidou você para um evento. Abra o Met para ver os detalhes." },
+  },
+  nl: {
+    plan: { title: "Je bent uitgenodigd voor een plan", body: "Een vriend heeft je uitgenodigd. Open Met voor meer informatie." },
+    hangout: { title: "Je bent uitgenodigd voor een bijeenkomst", body: "Een vriend heeft je uitgenodigd. Open Met voor meer informatie." },
+    venue: { title: "Je bent uitgenodigd voor een evenement", body: "Een locatie heeft je uitgenodigd. Open Met voor meer informatie." },
+  },
+  th: {
+    plan: { title: "คุณได้รับเชิญให้ร่วมแผน", body: "เพื่อนเชิญคุณเข้าร่วมแผน เปิด Met เพื่อดูรายละเอียด" },
+    hangout: { title: "คุณได้รับเชิญไปแฮงเอาต์", body: "เพื่อนเชิญคุณไปแฮงเอาต์ เปิด Met เพื่อดูรายละเอียด" },
+    venue: { title: "คุณได้รับเชิญเข้าร่วมกิจกรรม", body: "สถานที่เชิญคุณเข้าร่วมกิจกรรม เปิด Met เพื่อดูรายละเอียด" },
+  },
+};
+
+function getCommunityEventInvitationCopy(
+  locale: string | null | undefined,
+  kind: CommunityEventInvitationKind,
+): InvitationCopy {
+  const language = locale?.trim().toLowerCase().split(/[-_]/, 1)[0] ?? "en";
+  return INVITATION_COPY[language]?.[kind] ?? INVITATION_COPY.en![kind]!;
+}
+
+/**
+ * Send selected connections a private invitation notice. Notification copy
+ * deliberately avoids event names and locations so private Plans stay private
+ * on lock screens and in inbox previews.
+ */
+export async function notifyCommunityEventInvitation(input: {
+  eventId: number;
+  recipientUids: string[];
+  kind: CommunityEventInvitationKind;
+}): Promise<void> {
+  const recipientUids = [...new Set(input.recipientUids.filter(Boolean))];
+  if (recipientUids.length === 0) return;
+
+  try {
+    const recipients = await db
+      .select({
+        uid: profilesTable.uid,
+        pushToken: profilesTable.pushToken,
+        notificationPrefs: profilesTable.notificationPrefs,
+        preferredLocale: profilesTable.preferredLocale,
+      })
+      .from(profilesTable)
+      .where(inArray(profilesTable.uid, recipientUids));
+
+    await Promise.all(recipients.map(async (recipient) => {
+      if (recipient.notificationPrefs?.notifyEventUpdates === false) return;
+      const copy = getCommunityEventInvitationCopy(
+        recipient.preferredLocale,
+        input.kind,
+      );
+      const payload = {
+        ...copy,
+        data: {
+          type: "event_invitation",
+          eventId: String(input.eventId),
+          eventType: input.kind === "venue" ? "venue" : "member",
+        },
+      };
+      try {
+        await recordNotificationForUser(recipient.uid, payload);
+        if (recipient.pushToken) {
+          await sendPushWithStatus(recipient.pushToken, payload);
+        }
+      } catch (error) {
+        logger.warn(
+          { error, eventId: input.eventId, recipientUid: recipient.uid },
+          "Could not deliver community event invitation",
+        );
+      }
+    }));
+  } catch (error) {
+    logger.warn(
+      { error, eventId: input.eventId },
+      "Could not load community event invitation recipients",
+    );
+  }
+}
+
 /**
  * Notify active participants when an event-scoped plan chat receives a
  * message. Lock-screen copy stays generic so private event details and

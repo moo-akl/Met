@@ -23,6 +23,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DateTimePicker } from "@/components/DateTimePicker";
 import { ActivityDatePresets } from "@/components/ActivityDatePresets";
 import LocalDraftCanvas from "@/components/LocalDraftCanvas";
+import InvitePeopleSheet from "@/components/InvitePeopleSheet";
 import { EventWelcomeNoteEditor } from "@/components/EventWelcomeNoteEditor";
 import LocationPinPickerModal, {
   ManualPinPreview,
@@ -549,9 +550,9 @@ export default function CommunityEventForm({
       try {
         const link = await createInviteLink.mutateAsync({ eventId: event.id });
         await Share.share({
-          message: `${event.title}\n${link.url}`,
+          message: `${t("tabs.events.eventInvitation")}\n${link.url}`,
           url: link.url,
-          title: event.title,
+          title: t("tabs.events.eventInvitation"),
         });
         const passcode = invitePasscode.trim();
         if (requireInvitePasscode && passcode) {
@@ -738,7 +739,7 @@ export default function CommunityEventForm({
       longitude: selectedPlace?.longitude ?? null,
       visibility,
       verifiedExplorersOnly,
-      inviteeUids: visibility === "invite_only" ? inviteeUids : [],
+       inviteeUids,
       inviteLinkEnabled: visibility === "invite_only" && inviteLinkEnabled,
       ...(!isEditing ? { joinApprovalRequired: isHangout } : {}),
       invitePasscode:
@@ -1217,109 +1218,83 @@ export default function CommunityEventForm({
           titleTestID="community-event-title"
         />
         {renderEssentials()}
-        {!isHangout ? (
-          <View
-            style={[
-              styles.inviteLinkCard,
-              { backgroundColor: colors.card, borderColor: colors.border },
-            ]}
-            testID="community-event-audience"
-            onLayout={({ nativeEvent }) => {
-              audienceY.current = nativeEvent.layout.y;
-            }}
-          >
-            <View style={styles.inviteLinkRow}>
-              <Feather name="lock" size={17} color={colors.primary} />
-              <View style={styles.inviteLinkCopy}>
-                <Text style={[styles.inviteLinkTitle, { color: colors.text }]}>
-                  {t("tabs.events.friendPlanTitle")}
-                </Text>
-                <Text style={[styles.helper, { color: colors.mutedForeground }]}>
-                  {inviteeUids.length > 0
-                    ? `${t("tabs.events.inviteMatches")} · ${inviteeUids.length}`
-                    : t("tabs.events.friendPlanHint")}
-                </Text>
-              </View>
+        <View
+          style={[
+            styles.inviteLinkCard,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+          testID="community-event-audience"
+          onLayout={({ nativeEvent }) => {
+            audienceY.current = nativeEvent.layout.y;
+          }}
+        >
+          <View style={styles.inviteLinkRow}>
+            <Feather
+              name={isHangout ? "users" : "lock"}
+              size={17}
+              color={colors.primary}
+            />
+            <View style={styles.inviteLinkCopy}>
+              <Text style={[styles.inviteLinkTitle, { color: colors.text }]}>
+                {t(isHangout ? "tabs.events.createHangout" : "tabs.events.friendPlanTitle")}
+              </Text>
+              <Text style={[styles.helper, { color: colors.mutedForeground }]}>
+                {inviteeUids.length > 0
+                  ? `${t("tabs.events.inviteMatches")} · ${inviteeUids.length}`
+                  : t(isHangout ? "tabs.events.joinApprovalHint" : "tabs.events.friendPlanHint")}
+              </Text>
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded: showInviteePicker }}
-              testID="toggle-event-invitees"
-              onPress={() => setShowInviteePicker((current) => !current)}
-              style={[
-                styles.inviteeToggle,
-                { borderColor: colors.border, backgroundColor: colors.background },
-              ]}
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showInviteePicker }}
+            testID="toggle-event-invitees"
+            onPress={() => setShowInviteePicker(true)}
+            style={[
+              styles.inviteeToggle,
+              { borderColor: colors.border, backgroundColor: colors.background },
+            ]}
+          >
+            <Text style={[styles.inviteeToggleText, { color: colors.primary }]}>
+              {inviteeUids.length > 0
+                ? `${t("tabs.events.inviteMatches")} · ${inviteeUids.length}`
+                : t("tabs.events.inviteMatches")}
+            </Text>
+            <Feather name="chevron-right" size={16} color={colors.primary} />
+          </Pressable>
+          {fieldErrors.audience ? (
+            <Text
+              accessibilityRole="alert"
+              testID="community-event-audience-error"
+              style={[styles.fieldError, { color: colors.destructive }]}
             >
-              <Text style={[styles.inviteeToggleText, { color: colors.primary }]}>
-                {t("tabs.events.inviteMatches")}
-              </Text>
-              <Feather
-                name={showInviteePicker ? "chevron-up" : "chevron-down"}
-                size={16}
-                color={colors.primary}
-              />
-            </Pressable>
-            {showInviteePicker ? (
-              connections.length === 0 ? (
-                <Text style={[styles.helper, { color: colors.mutedForeground }]}>
-                  {t("tabs.events.noMatches")}
-                </Text>
-              ) : (
-                connections.map((connection) => {
-                  const selected = inviteeUids.includes(connection.id);
-                  return (
-                    <Pressable
-                      key={connection.id}
-                      accessibilityRole="checkbox"
-                      accessibilityState={{ checked: selected }}
-                      onPress={() => toggleInvitee(connection.id)}
-                      style={[styles.matchRow, { borderBottomColor: colors.border }]}
-                    >
-                      <Text style={[styles.matchName, { color: colors.text }]}>
-                        {connection.realName}
-                      </Text>
-                      <Feather
-                        name={selected ? "check-square" : "square"}
-                        size={20}
-                        color={selected ? colors.primary : colors.mutedForeground}
-                      />
-                    </Pressable>
-                  );
-                })
-              )
-            ) : null}
-            {fieldErrors.audience ? (
-              <Text
-                accessibilityRole="alert"
-                testID="community-event-audience-error"
-                style={[styles.fieldError, { color: colors.destructive }]}
+              {fieldErrors.audience}
+            </Text>
+          ) : null}
+          {!isHangout ? (
+            <>
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: inviteLinkEnabled }}
+                onPress={() => {
+                  setInviteLinkEnabled((current) => !current);
+                  setFieldErrors((current) => ({ ...current, audience: undefined }));
+                }}
+                style={styles.inviteLinkRow}
               >
-                {fieldErrors.audience}
-              </Text>
-            ) : null}
-            <Pressable
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: inviteLinkEnabled }}
-              onPress={() => {
-                setInviteLinkEnabled((current) => !current);
-                setFieldErrors((current) => ({ ...current, audience: undefined }));
-              }}
-              style={styles.inviteLinkRow}
-            >
-              <View style={styles.inviteLinkCopy}>
-                <Text style={[styles.inviteLinkTitle, { color: colors.text }]}>
-                  {t("tabs.events.inviteLinkTitle")}
-                </Text>
-              </View>
-              <Feather
-                name={inviteLinkEnabled ? "check-square" : "square"}
-                size={20}
-                color={inviteLinkEnabled ? colors.primary : colors.mutedForeground}
-              />
-            </Pressable>
-            {inviteLinkEnabled ? (
-              <View style={styles.passcodeSection}>
+                <View style={styles.inviteLinkCopy}>
+                  <Text style={[styles.inviteLinkTitle, { color: colors.text }]}>
+                    {t("tabs.events.inviteLinkTitle")}
+                  </Text>
+                </View>
+                <Feather
+                  name={inviteLinkEnabled ? "check-square" : "square"}
+                  size={20}
+                  color={inviteLinkEnabled ? colors.primary : colors.mutedForeground}
+                />
+              </Pressable>
+              {inviteLinkEnabled ? (
+                <View style={styles.passcodeSection}>
                 <Pressable
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: requireInvitePasscode }}
@@ -1376,10 +1351,27 @@ export default function CommunityEventForm({
                   {fieldErrors.passcode}
                 </Text>
               ) : null}
-              </View>
-            ) : null}
-          </View>
-        ) : null}
+                </View>
+              ) : null}
+            </>
+          ) : null}
+        </View>
+        <InvitePeopleSheet
+          visible={showInviteePicker}
+          title={t("tabs.events.inviteMatches")}
+          people={connections.map((connection) => ({
+            id: connection.id,
+            name: connection.realName,
+            imageUri: connection.photoUri,
+          }))}
+          selectedIds={inviteeUids}
+          onChangeSelectedIds={(ids) => {
+            setFieldErrors((current) => ({ ...current, audience: undefined }));
+            setInviteeUids(ids);
+          }}
+          onClose={() => setShowInviteePicker(false)}
+          emptyLabel={t("tabs.events.noMatches")}
+        />
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded: showOptionalDetails }}

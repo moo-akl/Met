@@ -647,15 +647,24 @@ export default function EventDetailsScreen() {
       if (event.eventType === "venue" && !event.placeId) {
         throw new Error("This venue event does not have a shareable venue link.");
       }
-      const details = [
-        event.title,
-        new Date(event.startsAt).toLocaleString(lang),
-        location,
-      ].filter(Boolean).join("\n");
+      const shareTitle =
+        event.visibility === "invite_only"
+          ? t("tabs.events.eventInvitation")
+          : event.title;
+      const details =
+        event.visibility === "invite_only"
+          ? shareTitle
+          : [
+              event.title,
+              new Date(event.startsAt).toLocaleString(lang),
+              location,
+            ]
+              .filter(Boolean)
+              .join("\n");
       await Share.share({
         message: `${details}\n${link.url}`,
         url: link.url,
-        title: event.title,
+        title: shareTitle,
       });
       if (link.passcodeRequired) {
         Alert.alert(

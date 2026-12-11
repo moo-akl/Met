@@ -27,4 +27,5 @@ export interface EventInviteSummary {
   /** @nullable */
   longitude?: number | null;
   rsvpCount: number;
+  joinApprovalRequired: boolean;
 }

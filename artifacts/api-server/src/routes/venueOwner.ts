@@ -92,7 +92,10 @@ import { requireUid } from "../middlewares/requireUid";
 import { createIpRateLimiter, createUserRateLimiter } from "../middlewares/rateLimit";
 import { sendPush } from "../lib/push";
 import { logger } from "../lib/logger";
-import { notifyVenueEventRsvps } from "../lib/eventNotifications";
+import {
+  notifyCommunityEventInvitation,
+  notifyVenueEventRsvps,
+} from "../lib/eventNotifications";
 import { getRegistrationDeadline, recordVenueInvitation } from "../lib/venueActivation";
 import { deleteVenueOwnerProfile } from "../lib/deleteVenueOwnerProfile";
 import { adminAuth, adminStorage } from "../lib/firebaseAdmin";
@@ -2517,6 +2520,13 @@ router.post(
       })
       .returning();
 
+    if (event?.isPublished && event.inviteeUids.length > 0) {
+      await notifyCommunityEventInvitation({
+        eventId: event.id,
+        recipientUids: event.inviteeUids,
+        kind: "venue",
+      });
+    }
     res.status(201).json({
       event: serializePublicVenueEvent(
         event!,
@@ -2780,6 +2790,16 @@ router.put(
     if (!updated) {
       res.status(404).json({ message: "Event not found for the selected venue." });
       return;
+    }
+    const newlyInvitedUids = updated.inviteeUids.filter(
+      (inviteeUid) => !existing.inviteeUids.includes(inviteeUid),
+    );
+    if (updated.isPublished && newlyInvitedUids.length > 0) {
+      await notifyCommunityEventInvitation({
+        eventId,
+        recipientUids: newlyInvitedUids,
+        kind: "venue",
+      });
     }
     if (
       existing.title !== updated.title ||

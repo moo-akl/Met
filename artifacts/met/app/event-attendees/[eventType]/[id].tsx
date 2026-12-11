@@ -35,6 +35,7 @@ import {
   getGetEventAttendeesQueryOptions,
   useDecideCommunityEventJoinRequest,
   useGetEventCheckinQr,
+  useResendEventInvitations,
 } from "@workspace/api-client-react";
 
 type EventType = "venue" | "member";
@@ -95,6 +96,9 @@ export default function EventAttendeesScreen() {
     request: { headers: venueBusinessHeaders },
   });
   const decideJoinRequest = useDecideCommunityEventJoinRequest();
+  const resendInvitations = useResendEventInvitations({
+    request: { headers: venueBusinessHeaders },
+  });
   const posterRef = useRef<View | null>(null);
   const posterKey = `${eventType}:${eventId}`;
   const [posterSettingsByEvent, setPosterSettingsByEvent] = useState<Record<string, EventPosterSettings>>({});
@@ -103,6 +107,7 @@ export default function EventAttendeesScreen() {
   const [posterPending, setPosterPending] = useState(false);
   const [pendingUid, setPendingUid] = useState<string | null>(null);
   const [requestedUids, setRequestedUids] = useState<string[]>([]);
+  const [selectedInviteeUids, setSelectedInviteeUids] = useState<string[]>([]);
   const [requestAction, setRequestAction] = useState<{
     id: number;
     status: "accepted" | "declined";
@@ -158,6 +163,14 @@ export default function EventAttendeesScreen() {
 
   const attendees = attendeesQuery.data?.attendees ?? [];
   const joinRequests = attendeesQuery.data?.joinRequests ?? [];
+  const invitees = attendeesQuery.data?.invitees ?? [];
+  const pendingInvitees = invitees.filter((invitee) => !invitee.hasResponded);
+  const selectedPendingInviteeUids = selectedInviteeUids.filter((uid) =>
+    pendingInvitees.some((invitee) => invitee.uid === uid),
+  );
+  const allPendingInviteesSelected =
+    pendingInvitees.length > 0 &&
+    pendingInvitees.every((invitee) => selectedInviteeUids.includes(invitee.uid));
   const joinApprovalRequiredParam = Array.isArray(params.joinApprovalRequired)
     ? params.joinApprovalRequired[0]
     : params.joinApprovalRequired;
@@ -207,6 +220,42 @@ export default function EventAttendeesScreen() {
       );
     } finally {
       setRequestAction(null);
+    }
+  };
+
+  const toggleInviteeSelection = (uid: string) => {
+    setSelectedInviteeUids((current) =>
+      current.includes(uid)
+        ? current.filter((selectedUid) => selectedUid !== uid)
+        : [...current, uid],
+    );
+  };
+
+  const toggleAllPendingInvitees = () => {
+    setSelectedInviteeUids((current) =>
+      allPendingInviteesSelected
+        ? current.filter((uid) => !pendingInvitees.some((invitee) => invitee.uid === uid))
+        : [...new Set([...current, ...pendingInvitees.map((invitee) => invitee.uid)])],
+    );
+  };
+
+  const resendSelectedInvitations = async () => {
+    const recipientUids = selectedPendingInviteeUids;
+    if (!recipientUids.length || resendInvitations.isPending) return;
+    try {
+      await resendInvitations.mutateAsync({
+        eventType: eventType as EventType,
+        eventId,
+        data: { recipientUids },
+      });
+      setSelectedInviteeUids([]);
+      await queryClient.invalidateQueries({ queryKey: attendeeOptions.queryKey });
+      Alert.alert(t("common.done"), t("tabs.events.invitationRemindersSent"));
+    } catch (error) {
+      Alert.alert(
+        t("common.error"),
+        error instanceof Error ? error.message : t("tabs.events.invitationRemindersFailed"),
+      );
     }
   };
 
@@ -399,6 +448,121 @@ export default function EventAttendeesScreen() {
                     </View>
                   );
                 })
+              )}
+            </View>
+          ) : null}
+          {invitees.length > 0 ? (
+            <View style={styles.attendeeSection} testID="section-event-invitation-reminders">
+              <View style={styles.listHeading}>
+                <View style={styles.headingCopy}>
+                  <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.text }]}>
+                    {t("tabs.events.invitationReminders")}
+                  </Text>
+                  <Text style={[styles.caption, { color: colors.mutedForeground }]}>
+                    {t("tabs.events.invitationRemindersHint")}
+                  </Text>
+                </View>
+                {pendingInvitees.length > 0 ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t(allPendingInviteesSelected
+                      ? "tabs.events.clearInviteeSelection"
+                      : "tabs.events.selectAllInvitees")}
+                    testID="button-toggle-all-pending-invitees"
+                    onPress={toggleAllPendingInvitees}
+                    style={styles.refreshButton}
+                  >
+                    <Feather
+                      name={allPendingInviteesSelected ? "x" : "check-square"}
+                      size={18}
+                      color={colors.primary}
+                    />
+                  </Pressable>
+                ) : null}
+              </View>
+              {pendingInvitees.length === 0 ? (
+                <View style={[styles.emptyCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <Feather name="check-circle" size={22} color={colors.primary} />
+                  <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
+                    {t("tabs.events.noPendingInvitees")}
+                  </Text>
+                </View>
+              ) : (
+                <>
+                  {invitees.map((invitee) => {
+                    const selected = selectedInviteeUids.includes(invitee.uid);
+                    const disabled = invitee.hasResponded || resendInvitations.isPending;
+                    return (
+                      <Pressable
+                        key={invitee.uid}
+                        accessibilityRole="checkbox"
+                        accessibilityLabel={invitee.displayName}
+                        accessibilityState={{ checked: selected, disabled }}
+                        testID={`button-select-event-invitee-${invitee.uid}`}
+                        disabled={disabled}
+                        onPress={() => toggleInviteeSelection(invitee.uid)}
+                        style={[
+                          styles.attendeeRow,
+                          {
+                            backgroundColor: colors.card,
+                            borderColor: selected ? colors.primary : colors.border,
+                            opacity: invitee.hasResponded ? 0.65 : 1,
+                          },
+                        ]}
+                      >
+                        {invitee.photoUrl ? (
+                          <Image source={{ uri: invitee.photoUrl }} style={styles.avatar} />
+                        ) : (
+                          <View style={[styles.avatarFallback, { backgroundColor: colors.primarySoft }]}>
+                            <Feather name="user" size={17} color={colors.primary} />
+                          </View>
+                        )}
+                        <View style={styles.attendeeCopy}>
+                          <Text style={[styles.attendeeName, { color: colors.text }]} numberOfLines={1}>
+                            {invitee.displayName}
+                          </Text>
+                          {invitee.hasResponded ? (
+                            <Text style={[styles.caption, { color: colors.mutedForeground }]}>
+                              {t("tabs.events.inviteeAlreadyResponded")}
+                            </Text>
+                          ) : null}
+                        </View>
+                        <Feather
+                          name={invitee.hasResponded ? "check-circle" : selected ? "check-square" : "square"}
+                          size={20}
+                          color={invitee.hasResponded || selected ? colors.primary : colors.mutedForeground}
+                        />
+                      </Pressable>
+                    );
+                  })}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{
+                      disabled: selectedPendingInviteeUids.length === 0 || resendInvitations.isPending,
+                    }}
+                    testID="button-resend-event-invitations"
+                    disabled={selectedPendingInviteeUids.length === 0 || resendInvitations.isPending}
+                    onPress={() => void resendSelectedInvitations()}
+                    style={[
+                      styles.primaryButton,
+                      {
+                        backgroundColor: colors.primary,
+                        opacity: selectedPendingInviteeUids.length === 0 || resendInvitations.isPending ? 0.55 : 1,
+                      },
+                    ]}
+                  >
+                    {resendInvitations.isPending ? (
+                      <ActivityIndicator size="small" color={colors.primaryForeground} />
+                    ) : (
+                      <Feather name="send" size={15} color={colors.primaryForeground} />
+                    )}
+                    <Text style={[styles.primaryButtonText, { color: colors.primaryForeground }]}>
+                      {t(resendInvitations.isPending
+                        ? "tabs.events.sendingInvitations"
+                        : "tabs.events.resendInvitations")}
+                    </Text>
+                  </Pressable>
+                </>
               )}
             </View>
           ) : null}
@@ -793,7 +957,7 @@ const styles = StyleSheet.create({
   posterThemeName: { fontSize: 12, fontWeight: "600" },
   posterMessageInput: { minHeight: 60, borderWidth: 1, borderTopLeftRadius: 20, borderBottomRightRadius: 18, paddingHorizontal: 14, paddingVertical: 10, fontSize: 13, lineHeight: 18, textAlignVertical: "top" },
   posterCustomizerFooter: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 10 },
-  primaryButton: { minHeight: 48, borderTopLeftRadius: 24, borderBottomRightRadius: 18, alignItems: "center", justifyContent: "center", paddingHorizontal: 16 },
+  primaryButton: { minHeight: 48, borderTopLeftRadius: 24, borderBottomRightRadius: 18, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 16 },
   primaryButtonText: { fontSize: 13, fontWeight: "700" },
   secondaryButton: { minHeight: 46, borderWidth: 1, borderTopLeftRadius: 22, borderBottomRightRadius: 18, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
   secondaryButtonText: { fontSize: 13, fontWeight: "600" },

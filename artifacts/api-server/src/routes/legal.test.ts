@@ -12,6 +12,18 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@workspace/db", () => ({
   db: mocks.chain,
+  communityEventsTable: {
+    title: "communityTitle",
+    description: "communityDescription",
+    startsAt: "communityStartsAt",
+    location: "communityLocation",
+    imageUrl: "communityImageUrl",
+    inviteTokenHash: "communityInviteTokenHash",
+    visibility: "communityVisibility",
+    joinApprovalRequired: "communityJoinApprovalRequired",
+    verifiedExplorersOnly: "communityVerifiedExplorersOnly",
+    isHidden: "communityIsHidden",
+  },
   venueOwnerProfilesTable: { placeId: "place", isApproved: "approved", applicationStatus: "status" },
   venueEventsTable: {
     id: "eventId",
@@ -82,19 +94,50 @@ describe("event invitation installation handoff page", () => {
     expect(res.headers["cache-control"]).toContain("no-store");
     expect(res.headers["referrer-policy"]).toBe("no-referrer");
     expect(res.text).toContain(
-      "If Met is already installed, tap Continue. Otherwise, install it using the store button for your device, then return to this page and tap Continue to open your invitation.",
+      `<a href="met:///event-invite/${token}">Open invitation in Met</a>`,
     );
-    expect(res.text).toContain(
-      `<a href="met:///event-invite/${token}">Continue to your invitation in Met</a>`,
-    );
-    expect(res.text).toContain("Install from the App Store");
-    expect(res.text).toContain("Install from Google Play");
+    expect(res.text).toContain("Get Met on the App Store");
+    expect(res.text).toContain("Get Met on Google Play");
     expect(res.text).toContain('<meta name="referrer" content="no-referrer" />');
     expect(res.text).not.toContain(`referrer=${token}`);
-    expect(res.text).toContain("open the original invitation link again");
-    expect(res.text).toContain("Passcode-protected invitations will still ask for their passcode in Met.");
+    expect(res.text).toContain("return here and tap");
+    expect(res.text).toContain(
+      "Passcode-protected invitations will still ask for their passcode in the app.",
+    );
     expect(res.text).not.toContain("window.location");
     expect(res.text).not.toContain("<meta http-equiv=\"refresh\"");
+  });
+
+  it("shows a rich preview for public Hangouts shared to social platforms", async () => {
+    const token = "b".repeat(43);
+    mocks.chain.limit.mockResolvedValueOnce([{
+      title: "Sunday in the Park",
+      description: "Coffee and a relaxed walk.",
+      startsAt: new Date("2030-06-02T12:00:00.000Z"),
+      location: "Lumphini Park",
+      imageUrl: "https://cdn.example.test/hangout.jpg",
+    }]);
+
+    const res = await request(app).get(`/event-invite/${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain(
+      '<meta property="og:title" content="Sunday in the Park" />',
+    );
+    expect(res.text).toContain("Lumphini Park");
+    expect(res.text).toContain("https://cdn.example.test/hangout.jpg");
+    expect(res.text).toContain("host still approves every request");
+  });
+
+  it("keeps private Plan details out of link previews", async () => {
+    mocks.chain.limit.mockResolvedValueOnce([]);
+
+    const res = await request(app).get(`/event-invite/${"c".repeat(43)}`);
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('<meta property="og:title" content="You’re invited to Met" />');
+    expect(res.text).toContain("Open your invitation in Met to see the details.");
+    expect(res.text).not.toContain("private dinner address");
   });
 
   it("rejects malformed invitation tokens without rendering a continue link", async () => {

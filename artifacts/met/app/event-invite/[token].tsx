@@ -17,11 +17,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "@/contexts/AppContext";
 import { useColors } from "@/hooks/useColors";
 import { useT } from "@/lib/i18n";
+import { setPendingEventInvite } from "@/lib/pendingEventInvite";
 import { classifyEventInviteResolveError } from "../../lib/eventInviteErrors";
-import { setPendingEventInvite } from "../_layout";
 import {
   getGetEventsFeedQueryKey,
   useResolveEventInvite,
+  useRequestToJoinCommunityEvent,
   useRsvpToEventInvite,
   type EventInviteSummary,
 } from "@workspace/api-client-react";
@@ -40,6 +41,7 @@ export default function EventInviteScreen() {
   const { authedUid } = useApp();
   const resolveMutation = useResolveEventInvite();
   const rsvpMutation = useRsvpToEventInvite();
+  const joinRequestMutation = useRequestToJoinCommunityEvent();
   const [event, setEvent] = useState<EventInviteSummary | null>(null);
   const [requiresPasscode, setRequiresPasscode] = useState(false);
   const [passcode, setPasscode] = useState("");
@@ -105,6 +107,32 @@ export default function EventInviteScreen() {
           : t("tabs.events.rsvpCouldNotSave"),
       );
     }
+  };
+
+  const requestToJoin = async () => {
+    if (!event || event.eventType !== "member") return;
+    if (!authedUid) {
+      await setPendingEventInvite(token);
+      router.push("/onboarding" as never);
+      return;
+    }
+    setError("");
+    try {
+      await joinRequestMutation.mutateAsync({ eventId: event.id });
+      await queryClient.invalidateQueries({ queryKey: getGetEventsFeedQueryKey() });
+      router.replace(`/event-details/member/${event.id}` as never);
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : t("tabs.events.eventActionError"),
+      );
+    }
+  };
+
+  const startSignIn = async () => {
+    await setPendingEventInvite(token);
+    router.push("/onboarding" as never);
   };
 
   return (
@@ -173,10 +201,51 @@ export default function EventInviteScreen() {
                   {event.description}
                 </Text>
               ) : null}
-              <Text style={[styles.meta, { color: colors.mutedForeground }]}>
-                {event.rsvpCount} · {t("tabs.events.going")}
-              </Text>
-              {authedUid ? (
+              {!event.joinApprovalRequired ? (
+                <Text style={[styles.meta, { color: colors.mutedForeground }]}>
+                  {event.rsvpCount} · {t("tabs.events.going")}
+                </Text>
+              ) : (
+                <Text style={[styles.meta, { color: colors.mutedForeground }]}>
+                  {t("tabs.events.approvalRequiredBadge")}
+                </Text>
+              )}
+              {event.joinApprovalRequired ? (
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={joinRequestMutation.isPending}
+                  onPress={() => void requestToJoin()}
+                  style={[
+                    styles.action,
+                    {
+                      borderColor: colors.primary,
+                      backgroundColor: colors.primary,
+                      opacity: joinRequestMutation.isPending ? 0.65 : 1,
+                    },
+                  ]}
+                  testID="event-invite-request-to-join"
+                >
+                  {joinRequestMutation.isPending ? (
+                    <ActivityIndicator color={colors.primaryForeground} />
+                  ) : (
+                    <>
+                      <Feather
+                        name="user-plus"
+                        size={18}
+                        color={colors.primaryForeground}
+                      />
+                      <Text
+                        style={[
+                          styles.actionText,
+                          { color: colors.primaryForeground },
+                        ]}
+                      >
+                        {t("tabs.events.requestToJoin")}
+                      </Text>
+                    </>
+                  )}
+                </Pressable>
+              ) : authedUid ? (
                 <View style={styles.actions}>
                   {(
                     [
@@ -227,10 +296,7 @@ export default function EventInviteScreen() {
                   </Text>
                   <Pressable
                     accessibilityRole="button"
-                    onPress={() => {
-                      setPendingEventInvite(token);
-                      router.push("/onboarding" as never);
-                    }}
+                    onPress={() => void startSignIn()}
                     style={[styles.action, { backgroundColor: colors.primary }]}
                   >
                     <Text style={[styles.actionText, { color: colors.primaryForeground }]}>

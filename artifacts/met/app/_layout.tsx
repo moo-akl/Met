@@ -75,6 +75,10 @@ import { initTikTok, tiktokTrackLaunch } from "@/lib/tiktok";
 import { incrementSessionCount } from "@/lib/storage";
 import { useVenueOwner } from "@/hooks/useVenueOwner";
 import { decideProfileGateRoute } from "@/lib/profileCompletion";
+import {
+  claimPendingEventInviteRoute,
+  getPendingEventInviteRoute,
+} from "@/lib/pendingEventInvite";
 import { parseQrIntentFromUrl, saveQrIntent } from "@/lib/qrIntent";
 import {
   getVenueOwnerDestination,
@@ -159,26 +163,12 @@ void initializeFirestore().catch((err) => {
 // Stash a referral code that came in via deep link (`met://r/CODE` or
 // universal link with `/r/CODE`) so onboarding can pre-fill it.
 let pendingDeepLinkReferral: string | null = null;
-let pendingEventInviteToken: string | null = null;
 let pendingConnectionInviteCode: string | null = null;
 export function consumePendingReferral(): string | null {
   const v = pendingDeepLinkReferral;
   pendingDeepLinkReferral = null;
   return v;
 }
-export function setPendingEventInvite(token: string): void {
-  pendingEventInviteToken = token;
-}
-export function consumePendingEventInvite(): string | null {
-  const token = pendingEventInviteToken;
-  pendingEventInviteToken = null;
-  return token;
-}
-export function consumePendingEventInviteRoute(): string | null {
-  const token = consumePendingEventInvite();
-  return token ? `/event-invite/${encodeURIComponent(token)}` : null;
-}
-
 export function setPendingConnectionInvite(code: string): void {
   pendingConnectionInviteCode = code.toUpperCase();
 }
@@ -452,30 +442,42 @@ function ProfileGate() {
 
   useEffect(() => {
     if (!ready || (authedUid && accountLifecycle.status !== "active")) return;
-    if (authedUid) {
-      const pendingInviteRoute = consumePendingEventInviteRoute();
-      if (pendingInviteRoute) {
-        router.replace(pendingInviteRoute as never);
-        return;
-      }
-      if (profile && permissionsCompleted) {
-        const pendingConnectionRoute = consumePendingConnectionInviteRoute();
-        if (pendingConnectionRoute) {
-          router.replace(pendingConnectionRoute as never);
+    let cancelled = false;
+    const applyGate = async () => {
+      if (authedUid) {
+        const pendingInviteRoute = await getPendingEventInviteRoute();
+        if (cancelled) return;
+        if (
+          pendingInviteRoute &&
+          claimPendingEventInviteRoute(pendingInviteRoute)
+        ) {
+          router.replace(pendingInviteRoute as never);
           return;
         }
+        if (profile && permissionsCompleted) {
+          const pendingConnectionRoute = consumePendingConnectionInviteRoute();
+          if (pendingConnectionRoute) {
+            router.replace(pendingConnectionRoute as never);
+            return;
+          }
+        }
       }
-    }
-    // Centralized decision (see lib/profileCompletion): /v owns its own
-    // auth branching, incomplete private profiles may browse without the
-    // permissions redirect, complete profiles keep the existing flow.
-    const target = decideProfileGateRoute({
-      root: segments[0],
-      authedUid,
-      profile,
-      permissionsCompleted,
-    });
-    if (target) router.replace(target as never);
+      if (cancelled) return;
+      // Centralized decision (see lib/profileCompletion): /v owns its own
+      // auth branching, incomplete private profiles may browse without the
+      // permissions redirect, complete profiles keep the existing flow.
+      const target = decideProfileGateRoute({
+        root: segments[0],
+        authedUid,
+        profile,
+        permissionsCompleted,
+      });
+      if (target) router.replace(target as never);
+    };
+    void applyGate();
+    return () => {
+      cancelled = true;
+    };
   }, [ready, profile, permissionsCompleted, authedUid, accountLifecycle.status, segments, router]);
 
   return null;

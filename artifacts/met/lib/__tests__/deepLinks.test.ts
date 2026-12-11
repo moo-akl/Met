@@ -133,10 +133,13 @@ import {
   routeDeepLink,
   consumePendingReferral,
   consumePendingConnectionInviteRoute,
-  setPendingEventInvite,
-  consumePendingEventInvite,
-  consumePendingEventInviteRoute,
 } from "../../app/_layout";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import {
+  consumePendingEventInviteRoute,
+  PENDING_EVENT_INVITE_STORAGE_KEY,
+  setPendingEventInvite,
+} from "../pendingEventInvite";
 
 // ---------------------------------------------------------------------------
 // isVenueOwnerUrl
@@ -298,9 +301,9 @@ async function flushTimers(): Promise<void> {
 
 describe("routeDeepLink — screen routing", () => {
   // Drain any leftover referral from prior tests.
-  beforeEach(() => {
+  beforeEach(async () => {
     consumePendingReferral();
-    consumePendingEventInvite();
+    await consumePendingEventInviteRoute();
   });
 
   // ── /r/* referral links ──────────────────────────────────────────────────
@@ -353,11 +356,32 @@ describe("routeDeepLink — screen routing", () => {
   });
 
   describe("event invite sign-in return", () => {
-    it("routes back to the same invite once sign-in completes", () => {
+    it("routes back to the same invite once sign-in completes", async () => {
       const token = "a".repeat(43);
-      setPendingEventInvite(token);
-      expect(consumePendingEventInviteRoute()).toBe(`/event-invite/${token}`);
-      expect(consumePendingEventInviteRoute()).toBeNull();
+      await setPendingEventInvite(token);
+      expect(await consumePendingEventInviteRoute()).toBe(`/event-invite/${token}`);
+      expect(await consumePendingEventInviteRoute()).toBeNull();
+    });
+
+    it("restores the pending invite from storage after an app restart", async () => {
+      const token = "b".repeat(43);
+      await AsyncStorage.setItem(
+        PENDING_EVENT_INVITE_STORAGE_KEY,
+        JSON.stringify({ token, savedAt: Date.now() }),
+      );
+
+      expect(await consumePendingEventInviteRoute()).toBe(`/event-invite/${token}`);
+      expect(await AsyncStorage.getItem(PENDING_EVENT_INVITE_STORAGE_KEY)).toBeNull();
+    });
+
+    it("stores only the invitation token, never a passcode", async () => {
+      const token = "c".repeat(43);
+      await setPendingEventInvite(token);
+
+      const stored = JSON.parse(
+        (await AsyncStorage.getItem(PENDING_EVENT_INVITE_STORAGE_KEY)) ?? "{}",
+      ) as Record<string, unknown>;
+      expect(stored).toEqual({ token, savedAt: expect.any(Number) });
     });
 
     it("leaves direct invite links to Expo Router without adding a second navigation", async () => {

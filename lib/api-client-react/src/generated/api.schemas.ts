@@ -2403,12 +2403,35 @@ export interface EventNotificationRun {
   startedAt: string;
 }
 
+export interface EventInvitee {
+  uid: string;
+  displayName: string;
+  /** @nullable */
+  photoUrl: string | null;
+  hasResponded: boolean;
+}
+
 export interface EventAttendeesResponse {
   attendees: EventAttendee[];
   rsvps: EventRsvp[];
   joinRequests: EventJoinRequest[];
+  invitees: EventInvitee[];
   corrections: EventAttendanceCorrection[];
   notificationRuns: EventNotificationRun[];
+}
+
+export interface ResendEventInvitationsInput {
+  /**
+     * @minItems 1
+     * @maxItems 200
+     * @items.minLength 1
+     * @items.maxLength 128
+     */
+  recipientUids: string[];
+}
+
+export interface ResendEventInvitationsResult {
+  success: boolean;
 }
 
 export interface ManualEventCheckInInput {
@@ -3333,6 +3356,7 @@ export interface EventInviteSummary {
   /** @nullable */
   longitude?: number | null;
   rsvpCount: number;
+  joinApprovalRequired: boolean;
 }
 
 export interface EventInviteResolveResponse {

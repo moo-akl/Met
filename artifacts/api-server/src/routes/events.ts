@@ -33,6 +33,7 @@ import {
   eventAttendanceTable,
   eventAttendanceCorrectionsTable,
   profilesTable,
+  revealRequestsTable,
   venueEventRsvpsTable,
   venueEventReviewsTable,
   venueEventNotificationRunsTable,
@@ -65,6 +66,9 @@ import {
   CheckInEventByQrResponse,
   GetEventAttendeesParams,
   GetEventAttendeesResponse,
+  ResendEventInvitationsBody,
+  ResendEventInvitationsParams,
+  ResendEventInvitationsResponse,
   GetNearbyHangoutsQueryParams,
   GetEventCheckinQrBody,
   GetEventCheckinQrParams,
@@ -121,6 +125,7 @@ import {
   notifyCommunityEventChange,
   notifyCommunityEventJoinDecision,
   notifyCommunityEventJoinRequest,
+  notifyCommunityEventInvitation,
   notifyCommunityEventPlanMessage,
 } from "../lib/eventNotifications";
 import { adminStorage, verifyAppCheckToken } from "../lib/firebaseAdmin";
@@ -151,6 +156,11 @@ const eventWriteLimit = createUserRateLimiter({
   windowMs: 60_000,
   max: 12,
   name: "event-write",
+});
+const eventInvitationResendLimit = createUserRateLimiter({
+  windowMs: 60_000,
+  max: 3,
+  name: "event-invitation-resend",
 });
 const eventLocationSearchLimit = createUserRateLimiter({
   windowMs: 60_000,
@@ -314,6 +324,42 @@ function validateEventTimes(
 
 function normalizeInvitees(inviteeUids: string[] | undefined, uid: string) {
   return [...new Set(inviteeUids ?? [])].filter((inviteeUid) => inviteeUid !== uid);
+}
+
+async function validateCommunityInvitees(
+  ownerUid: string,
+  inviteeUids: string[],
+  previouslyInvitedUids: string[] = [],
+): Promise<boolean> {
+  const existing = new Set(previouslyInvitedUids);
+  const newInvitees = inviteeUids.filter((inviteeUid) => !existing.has(inviteeUid));
+  if (newInvitees.length === 0) return true;
+
+  const connections = await db
+    .select({
+      senderUid: revealRequestsTable.senderUid,
+      recipientUid: revealRequestsTable.recipientUid,
+    })
+    .from(revealRequestsTable)
+    .where(and(
+      eq(revealRequestsTable.status, "accepted"),
+      or(
+        and(
+          eq(revealRequestsTable.senderUid, ownerUid),
+          inArray(revealRequestsTable.recipientUid, newInvitees),
+        ),
+        and(
+          eq(revealRequestsTable.recipientUid, ownerUid),
+          inArray(revealRequestsTable.senderUid, newInvitees),
+        ),
+      ),
+    ));
+  const connectedUids = new Set(
+    connections.map(({ senderUid, recipientUid }) =>
+      senderUid === ownerUid ? recipientUid : senderUid,
+    ),
+  );
+  return newInvitees.every((inviteeUid) => connectedUids.has(inviteeUid));
 }
 
 function isValidTimeZone(value: string): boolean {
@@ -826,6 +872,12 @@ router.post("/events", requireUid, eventWriteLimit, async (req, res) => {
     return;
   }
   const inviteeUids = normalizeInvitees(parsed.data.inviteeUids, uid);
+  if (!(await validateCommunityInvitees(uid, inviteeUids))) {
+    res.status(403).json({
+      message: "You can invite only people who are connected to your account.",
+    });
+    return;
+  }
   const joinApprovalRequired = parsed.data.joinApprovalRequired === true;
   if (joinApprovalRequired && parsed.data.visibility !== "public") {
     res.status(400).json({ message: "Join requests require a public hangout plan." });
@@ -948,7 +1000,7 @@ router.post("/events", requireUid, eventWriteLimit, async (req, res) => {
         ? dayOfMonthInTimeZone(times.startsAt, recurrenceTimeZone)
         : null,
     verifiedExplorersOnly,
-    inviteeUids: parsed.data.visibility === "invite_only" ? inviteeUids : [],
+    inviteeUids,
     ...inviteLinkFields,
   };
   const outcome = await db.transaction(async (tx) => {
@@ -980,6 +1032,13 @@ router.post("/events", requireUid, eventWriteLimit, async (req, res) => {
     return;
   }
   const event = outcome.event;
+  if (event.inviteeUids.length > 0) {
+    await notifyCommunityEventInvitation({
+      eventId: event.id,
+      recipientUids: event.inviteeUids,
+      kind: event.joinApprovalRequired ? "hangout" : "plan",
+    });
+  }
   const [profile] = await db
     .select({
       displayName: profilesTable.displayName,
@@ -1762,6 +1821,7 @@ router.post(
           latitude: venueRow.latitude != null ? Number(venueRow.latitude) : null,
           longitude: venueRow.longitude != null ? Number(venueRow.longitude) : null,
           rsvpCount: rsvps.length,
+          joinApprovalRequired: false,
         },
       }));
       return;
@@ -1811,6 +1871,7 @@ router.post(
           latitude: event.locationLatitude,
           longitude: event.locationLongitude,
           rsvpCount: rsvps.length,
+          joinApprovalRequired: event.joinApprovalRequired,
         },
       }),
     );
@@ -3263,7 +3324,7 @@ router.put(
       res.status(400).json({ message: "Choose a valid place result for this location." });
       return;
     }
-    const inviteeUids = normalizeInvitees(parsed.data.inviteeUids, uid);
+    const requestedInviteeUids = normalizeInvitees(parsed.data.inviteeUids, uid);
     const [existing] = await db
       .select()
       .from(communityEventsTable)
@@ -3279,6 +3340,19 @@ router.put(
       res.status(404).json({ message: "Event not found" });
       return;
     }
+    if (
+      !(await validateCommunityInvitees(
+        uid,
+        requestedInviteeUids,
+        existing.inviteeUids,
+      ))
+    ) {
+      res.status(403).json({
+        message: "You can invite only people who are connected to your account.",
+      });
+      return;
+    }
+    const inviteeUids = requestedInviteeUids;
     const nextVerifiedExplorersOnly = parsed.data.verifiedExplorersOnly === true;
     if (nextVerifiedExplorersOnly && parsed.data.visibility !== "public") {
       res.status(400).json({ message: "Explorer-only plans must be public." });
@@ -3501,7 +3575,7 @@ router.put(
         recurrenceDayOfMonth: nextRecurrenceDayOfMonth,
         recurrenceEndDate: nextRecurrenceEndDate,
         verifiedExplorersOnly: nextVerifiedExplorersOnly,
-        inviteeUids: parsed.data.visibility === "invite_only" ? inviteeUids : [],
+        inviteeUids,
         ...inviteLinkFields,
         updatedAt: new Date(),
       })
@@ -3516,6 +3590,16 @@ router.put(
     if (!event) {
       res.status(404).json({ message: "Event not found" });
       return;
+    }
+    const newlyInvitedUids = event.inviteeUids.filter(
+      (inviteeUid) => !existing.inviteeUids.includes(inviteeUid),
+    );
+    if (newlyInvitedUids.length > 0) {
+      await notifyCommunityEventInvitation({
+        eventId,
+        recipientUids: newlyInvitedUids,
+        kind: event.joinApprovalRequired ? "hangout" : "plan",
+      });
     }
     if (acceptedGuestUids.length > 0) {
       await notifyCommunityEventChange({
@@ -3704,6 +3788,13 @@ router.post(
       return;
     }
     if (event) {
+      if (event.joinApprovalRequired) {
+        res.status(409).json({
+          message: "Request to join this Hangout instead of RSVPing.",
+          code: "HANGOUT_JOIN_REQUEST_REQUIRED",
+        });
+        return;
+      }
       await db.transaction(async (tx) => {
         const [existingRsvp] = await tx
           .select({ status: communityEventRsvpsTable.status })
@@ -4678,7 +4769,11 @@ router.get(
       return;
     }
     const { eventType, eventId } = params.data;
-    let event: { id: number } | undefined;
+    let event: {
+      id: number;
+      inviteeUids: string[];
+      joinApprovalRequired?: boolean;
+    } | undefined;
     if (eventType === "venue") {
       const selectedBusinessId = parseSelectedVenueBusinessId(
         req.header("x-met-venue-business-id"),
@@ -4697,7 +4792,10 @@ router.get(
         return;
       }
       [event] = await db
-        .select({ id: venueEventsTable.id })
+        .select({
+          id: venueEventsTable.id,
+          inviteeUids: venueEventsTable.inviteeUids,
+        })
         .from(venueEventsTable)
         .where(and(
           eq(venueEventsTable.id, eventId),
@@ -4707,7 +4805,11 @@ router.get(
         .limit(1);
     } else {
       [event] = await db
-        .select({ id: communityEventsTable.id })
+        .select({
+          id: communityEventsTable.id,
+          inviteeUids: communityEventsTable.inviteeUids,
+          joinApprovalRequired: communityEventsTable.joinApprovalRequired,
+        })
         .from(communityEventsTable)
         .where(and(
           eq(communityEventsTable.id, eventId),
@@ -4778,6 +4880,16 @@ router.get(
         ))
         .orderBy(asc(communityEventJoinRequestsTable.createdAt))
       : [];
+    const inviteeJoinRequests =
+      eventType === "member" && event.inviteeUids.length > 0
+        ? await db
+            .select({ uid: communityEventJoinRequestsTable.userUid })
+            .from(communityEventJoinRequestsTable)
+            .where(and(
+              eq(communityEventJoinRequestsTable.eventId, eventId),
+              inArray(communityEventJoinRequestsTable.userUid, event.inviteeUids),
+            ))
+        : [];
     const explorerStatuses = await getVerifiedExplorerStatuses(
       joinRequests.map((request) => request.uid),
     );
@@ -4822,6 +4934,23 @@ router.get(
         .orderBy(desc(venueEventNotificationRunsTable.startedAt))
         .limit(10)
       : [];
+    const inviteeProfiles = event.inviteeUids.length > 0
+      ? await db
+          .select({
+            uid: profilesTable.uid,
+            displayName: profilesTable.displayName,
+            photoUrl: profilesTable.photoUrl,
+          })
+          .from(profilesTable)
+          .where(inArray(profilesTable.uid, event.inviteeUids))
+      : [];
+    const inviteeProfilesByUid = new Map(
+      inviteeProfiles.map((profile) => [profile.uid, profile]),
+    );
+    const respondedUids = new Set([
+      ...rsvps.map((rsvp) => rsvp.uid),
+      ...inviteeJoinRequests.map((request) => request.uid),
+    ]);
     res.setHeader("Cache-Control", "no-store");
     res.json(GetEventAttendeesResponse.parse({
       attendees: attendees.map((attendee) => ({
@@ -4838,12 +4967,151 @@ router.get(
         isVerifiedExplorer:
           explorerStatuses.get(request.uid)?.isVerifiedExplorer ?? false,
       })),
+      invitees: event.inviteeUids.map((uid) => {
+        const profile = inviteeProfilesByUid.get(uid);
+        return {
+          uid,
+          displayName: profile?.displayName ?? "Met member",
+          photoUrl: profile?.photoUrl ?? null,
+          hasResponded: respondedUids.has(uid),
+        };
+      }),
       corrections: corrections.map((correction) => ({
         ...correction,
         displayName: correction.displayName ?? "Met member",
       })),
       notificationRuns,
     }));
+  },
+);
+
+router.post(
+  "/events/:eventType/:eventId/invitations/resend",
+  requireUid,
+  eventInvitationResendLimit,
+  async (req, res): Promise<void> => {
+    const params = ResendEventInvitationsParams.safeParse(req.params);
+    const parsedBody = ResendEventInvitationsBody.safeParse(req.body);
+    if (!params.success || !parsedBody.success) {
+      res.status(400).json({ message: "Select valid invitees to notify." });
+      return;
+    }
+
+    const { eventType, eventId } = params.data;
+    const recipientUids = [...new Set(parsedBody.data.recipientUids)];
+    if (recipientUids.length === 0) {
+      res.status(400).json({ message: "Select at least one invitee." });
+      return;
+    }
+
+    let event: {
+      id: number;
+      inviteeUids: string[];
+      joinApprovalRequired?: boolean;
+    } | undefined;
+    if (eventType === "venue") {
+      const selectedBusinessId = parseSelectedVenueBusinessId(
+        req.header("x-met-venue-business-id"),
+      );
+      if (selectedBusinessId === null) {
+        res.status(400).json({ message: "Invalid selected venue." });
+        return;
+      }
+      const access = await loadVenueAccess(
+        req.uid!,
+        ["owner", "manager", "editor"],
+        selectedBusinessId,
+      );
+      if (!access) {
+        res.status(403).json({ message: "An active venue membership is required." });
+        return;
+      }
+      [event] = await db
+        .select({
+          id: venueEventsTable.id,
+          inviteeUids: venueEventsTable.inviteeUids,
+        })
+        .from(venueEventsTable)
+        .where(and(
+          eq(venueEventsTable.id, eventId),
+          eq(venueEventsTable.placeId, access.placeId),
+          eq(venueEventsTable.isHidden, false),
+        ))
+        .limit(1);
+    } else {
+      [event] = await db
+        .select({
+          id: communityEventsTable.id,
+          inviteeUids: communityEventsTable.inviteeUids,
+          joinApprovalRequired: communityEventsTable.joinApprovalRequired,
+        })
+        .from(communityEventsTable)
+        .where(and(
+          eq(communityEventsTable.id, eventId),
+          eq(communityEventsTable.ownerUid, req.uid!),
+          eq(communityEventsTable.isHidden, false),
+        ))
+        .limit(1);
+    }
+    if (!event) {
+      res.status(404).json({ message: "Event not found." });
+      return;
+    }
+
+    const invitedUids = new Set(event.inviteeUids);
+    if (recipientUids.some((uid) => !invitedUids.has(uid))) {
+      res.status(400).json({
+        message: "You can only resend invitations to people already invited.",
+      });
+      return;
+    }
+
+    const rsvps = eventType === "venue"
+      ? await db
+          .select({ uid: venueEventRsvpsTable.userUid })
+          .from(venueEventRsvpsTable)
+          .where(and(
+            eq(venueEventRsvpsTable.eventId, eventId),
+            inArray(venueEventRsvpsTable.userUid, recipientUids),
+          ))
+      : await db
+          .select({ uid: communityEventRsvpsTable.userUid })
+          .from(communityEventRsvpsTable)
+          .where(and(
+            eq(communityEventRsvpsTable.eventId, eventId),
+            inArray(communityEventRsvpsTable.userUid, recipientUids),
+          ));
+    const joinRequests = eventType === "member"
+      ? await db
+          .select({ uid: communityEventJoinRequestsTable.userUid })
+          .from(communityEventJoinRequestsTable)
+          .where(and(
+            eq(communityEventJoinRequestsTable.eventId, eventId),
+            inArray(communityEventJoinRequestsTable.userUid, recipientUids),
+          ))
+      : [];
+    const respondedUids = new Set([
+      ...rsvps.map((rsvp) => rsvp.uid),
+      ...joinRequests.map((request) => request.uid),
+    ]);
+    const pendingInviteeUids = recipientUids.filter(
+      (uid) => !respondedUids.has(uid),
+    );
+
+    if (pendingInviteeUids.length > 0) {
+      await notifyCommunityEventInvitation({
+        eventId,
+        recipientUids: pendingInviteeUids,
+        kind: eventType === "venue"
+          ? "venue"
+          : event.joinApprovalRequired
+            ? "hangout"
+            : "plan",
+      });
+    }
+
+    res.setHeader("Cache-Control", "no-store");
+    res.json(ResendEventInvitationsResponse.parse({ success: true }));
   },
 );
 

@@ -38,7 +38,13 @@ function formatDate(value: string): string {
 }
 
 function notificationIcon(type: string | undefined): React.ComponentProps<typeof Feather>["name"] {
-  if (type === "chat_message" || type === "event_plan_message") return "message-circle";
+  if (
+    type === "chat_message" ||
+    type === "event_plan_message" ||
+    type === "event_invitation"
+  ) {
+    return type === "event_invitation" ? "mail" : "message-circle";
+  }
   if (type?.startsWith("hangout_") || type === "event_reminder" || type === "venue_event_notification") {
     return "calendar";
   }

@@ -38,7 +38,10 @@ import { adminAuth } from "../lib/firebaseAdmin";
 import { getVenueManagerFirebaseConfig } from "../lib/venueManagerFirebaseConfig";
 import { mirrorRevealRequest } from "../lib/firestoreMirror";
 import { sendPush } from "../lib/push";
-import { notifyVenueEventRsvps } from "../lib/eventNotifications";
+import {
+  notifyCommunityEventInvitation,
+  notifyVenueEventRsvps,
+} from "../lib/eventNotifications";
 import { DEFAULT_EVENT_WELCOME_NOTE_STYLE } from "../lib/eventWelcomeNoteStyle";
 import {
   EVENT_PHOTO_MAX_COUNT,
@@ -1110,6 +1113,13 @@ router.post("/venue-manager/businesses/:businessId/events", requireSession, requ
     capacityLimit, reminderOffsetsHours, isPublished: req.body?.isPublished !== false, visibility, inviteeUids,
     ...inviteLinkFields,
   }).returning();
+  if (event?.isPublished && event.inviteeUids.length > 0) {
+    await notifyCommunityEventInvitation({
+      eventId: event.id,
+      recipientUids: event.inviteeUids,
+      kind: "venue",
+    });
+  }
   res.status(201).json({ event: serializeEvent(event!) });
 });
 
@@ -1238,6 +1248,16 @@ router.patch("/venue-manager/businesses/:businessId/events/:eventId", requireSes
     }
   }
   const [event] = await db.update(venueEventsTable).set({ ...patch, updatedAt: new Date() }).where(eq(venueEventsTable.id, eventId)).returning();
+  const newlyInvitedUids = (event?.inviteeUids ?? []).filter(
+    (inviteeUid) => !existing.inviteeUids.includes(inviteeUid),
+  );
+  if (event?.isPublished && newlyInvitedUids.length > 0) {
+    await notifyCommunityEventInvitation({
+      eventId,
+      recipientUids: newlyInvitedUids,
+      kind: "venue",
+    });
+  }
   if (
     existing.title !== event!.title ||
     existing.description !== event!.description ||

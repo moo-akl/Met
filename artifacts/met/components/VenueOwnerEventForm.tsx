@@ -1,6 +1,8 @@
 import { Feather } from "@expo/vector-icons";
 import {
   useGetVenueOwnerMeEvent,
+  useGetVenueOwnerMeGuests,
+  getGetVenueOwnerMeGuestsQueryKey,
   getGetVenueOwnerMeEventQueryKey,
   getGetVenueOwnerMeEventsQueryKey,
   useCreateVenueOwnerMeEvent,
@@ -29,6 +31,7 @@ import { ActivityDatePresets } from "@/components/ActivityDatePresets";
 import { EventWelcomeNoteEditor } from "@/components/EventWelcomeNoteEditor";
 import { EventPhotoUploadStatus } from "@/components/EventPhotoUploadStatus";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
+import InvitePeopleSheet from "@/components/InvitePeopleSheet";
 import { VenueOwnerHeader } from "@/components/VenueOwnerHeader";
 import { useApp } from "@/contexts/AppContext";
 import { useTheme } from "@/contexts/ThemeContext";
@@ -179,6 +182,7 @@ export default function VenueOwnerEventForm({ mode }: Props) {
       mode={mode}
       initial={event}
       authedUid={authedUid}
+      canLoadGuests={profile?.isApproved === true}
       colors={colors}
       isDark={isDark}
       insetsBottom={insets.bottom + webBottomInset}
@@ -228,6 +232,7 @@ function EventFormFields({
   mode,
   initial,
   authedUid,
+  canLoadGuests,
   colors,
   isDark,
   insetsBottom,
@@ -239,6 +244,7 @@ function EventFormFields({
   mode: Mode;
   initial?: ManagedVenueEvent;
   authedUid: string | null;
+  canLoadGuests: boolean;
   colors: ReturnType<typeof useColors>;
   isDark: boolean;
   insetsBottom: number;
@@ -286,6 +292,27 @@ function EventFormFields({
   const [visibility, setVisibility] = useState<"public" | "invite_only">(
     initial?.visibility === "invite_only" ? "invite_only" : "public",
   );
+  const [inviteeUids, setInviteeUids] = useState<string[]>(
+    initial?.inviteeUids ?? [],
+  );
+  const [showInvitePicker, setShowInvitePicker] = useState(false);
+  const guestParams = { period: "all" as const, limit: 100, offset: 0 };
+  const guestsQuery = useGetVenueOwnerMeGuests(guestParams, {
+    query: {
+      enabled: Boolean(authedUid) && canLoadGuests && visibility === "invite_only",
+      queryKey: [
+        ...getGetVenueOwnerMeGuestsQueryKey(guestParams),
+        authedUid ?? "signed-out",
+      ],
+      staleTime: 60_000,
+    },
+    request: { headers: getActiveVenueBusinessHeaders() },
+  });
+  const invitePeople = (guestsQuery.data?.guests ?? []).map((guest) => ({
+    id: guest.uid,
+    name: guest.displayName,
+    imageUri: guest.photoUrl,
+  }));
   const [isPickingPhotos, setIsPickingPhotos] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
@@ -434,6 +461,7 @@ function EventFormFields({
       reminderOffsetsHours: reminders,
       isPublished,
       visibility,
+      inviteeUids: visibility === "invite_only" ? inviteeUids : [],
     };
     setSaving(true);
     try {
@@ -724,6 +752,47 @@ function EventFormFields({
               testID="venue-event-visibility-invite"
             />
           </View>
+          {visibility === "invite_only" ? (
+            <View style={styles.inviteeSection}>
+              <View style={styles.optionalCopy}>
+                <Text style={[styles.fieldLabel, { color: colors.text }]}>
+                  Invite previous visitors
+                </Text>
+                <Text style={[styles.helper, { color: colors.mutedForeground }]}>
+                  {inviteeUids.length > 0
+                    ? `${inviteeUids.length} selected`
+                    : "Only people who have checked in can be invited."}
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setShowInvitePicker(true)}
+                style={[
+                  styles.inviteeButton,
+                  { borderColor: colors.border, backgroundColor: colors.background },
+                ]}
+                testID="venue-event-invite-visitors"
+              >
+                {guestsQuery.isLoading ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <>
+                    <Feather name="users" size={16} color={colors.primary} />
+                    <Text style={[styles.inviteeButtonText, { color: colors.primary }]}>
+                      {inviteeUids.length > 0
+                        ? `${inviteeUids.length} selected`
+                        : "Choose visitors"}
+                    </Text>
+                  </>
+                )}
+              </Pressable>
+              {guestsQuery.isError ? (
+                <Text style={[styles.helper, { color: colors.destructive }]}>
+                  Visitor list unavailable. You can still share the event link.
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
           <FieldLabel label="Capacity" colors={colors} />
           <TextInput
             accessibilityLabel="Event capacity"
@@ -939,6 +1008,20 @@ function EventFormFields({
           )}
         </Pressable>
       </View>
+      <InvitePeopleSheet
+        visible={showInvitePicker}
+        title="Invite previous visitors"
+        searchLabel="Search visitors"
+        people={invitePeople}
+        selectedIds={inviteeUids}
+        onChangeSelectedIds={setInviteeUids}
+        onClose={() => setShowInvitePicker(false)}
+        emptyLabel={
+          guestsQuery.isLoading
+            ? "Loading visitors…"
+            : "No previous visitors are available to invite."
+        }
+      />
     </View>
   );
 }
@@ -1088,6 +1171,18 @@ const styles = StyleSheet.create({
   toggle: { minHeight: 38, minWidth: 76, borderWidth: 1, borderRadius: 999, alignItems: "center", justifyContent: "center", paddingHorizontal: 12 },
   toggleText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
   segment: { flexDirection: "row", borderRadius: 14, padding: 4 },
+  inviteeSection: { gap: 8, paddingTop: 8 },
+  inviteeButton: {
+    minHeight: 44,
+    alignSelf: "flex-start",
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 13,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  inviteeButtonText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   segmentOption: { flex: 1, minHeight: 40, alignItems: "center", justifyContent: "center", borderRadius: 11, paddingHorizontal: 6 },
   segmentText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   reminders: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

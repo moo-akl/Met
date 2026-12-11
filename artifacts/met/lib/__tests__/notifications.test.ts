@@ -138,6 +138,18 @@ describe("routeNotifTap", () => {
     expect(push).toHaveBeenCalledWith("/event-details/venue/42");
   });
 
+  it.each(["member", "venue"] as const)(
+    "routes %s invitations to their event details",
+    (eventType) => {
+      expect(routeNotifTap({
+        type: "event_invitation",
+        eventType,
+        eventId: "42",
+      }, { push })).toBe(true);
+      expect(push).toHaveBeenCalledWith(`/event-details/${eventType}/42`);
+    },
+  );
+
   it("routes event plan messages to the matching group chat", () => {
     const result = routeNotifTap({
       type: "event_plan_message",

@@ -158,6 +158,8 @@ import type {
   RegisterReferralCode,
   RegisterReferralCode200,
   RemoveNetworkMember200,
+  ResendEventInvitationsInput,
+  ResendEventInvitationsResult,
   ResolveNeighborhoodParams,
   RespondToReveal,
   RevealRequest,
@@ -10860,6 +10862,97 @@ export function useGetEventAttendees<TData = Awaited<ReturnType<typeof getEventA
 
 
 
+
+export const getResendEventInvitationsUrl = (eventType: 'venue' | 'member',
+    eventId: number,) => {
+
+
+
+
+  return `/api/events/${eventType}/${eventId}/invitations/resend`
+}
+
+/**
+ * @summary Resend private invitation notices to pending invitees
+ */
+export const resendEventInvitations = async (eventType: 'venue' | 'member',
+    eventId: number,
+    resendEventInvitationsInput: ResendEventInvitationsInput, options?: Parameters<typeof customFetch>[1]): Promise<ResendEventInvitationsResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ResendEventInvitationsResult>(getResendEventInvitationsUrl(eventType,eventId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(resendEventInvitationsInput)
+  }
+);}
+
+
+
+
+
+export const getResendEventInvitationsMutationKey = () => ['resendEventInvitations'] as const;
+
+export const getResendEventInvitationsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendEventInvitations>>, TError,ResendEventInvitationsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resendEventInvitations>>, TError,ResendEventInvitationsMutationVariables, TContext> => {
+
+const mutationKey = getResendEventInvitationsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resendEventInvitations>>, ResendEventInvitationsMutationVariables> = (props) => {
+          const {eventType,eventId,data} = props ?? {};
+
+          return  resendEventInvitations(eventType,eventId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResendEventInvitationsMutationResult = NonNullable<Awaited<ReturnType<typeof resendEventInvitations>>>
+    export type ResendEventInvitationsMutationBody = BodyType<ResendEventInvitationsInput>
+    export type ResendEventInvitationsMutationError = ErrorType<void>
+    export type ResendEventInvitationsMutationVariables = {eventType: 'venue' | 'member';eventId: number;data: BodyType<ResendEventInvitationsInput>}
+
+    /**
+ * @summary Resend private invitation notices to pending invitees
+ */
+export const useResendEventInvitations = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendEventInvitations>>, TError,ResendEventInvitationsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof resendEventInvitations>>,
+        TError,
+        ResendEventInvitationsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getResendEventInvitationsMutationOptions(options), queryClient);
+    }
 
 export const getSearchEventLocationsUrl = (params: SearchEventLocationsParams,) => {
   const normalizedParams = new URLSearchParams();

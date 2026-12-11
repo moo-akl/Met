@@ -4,6 +4,7 @@ import renderer, { act } from "react-test-renderer";
 import EventAttendeesScreen from "../[eventType]/[id]";
 
 const mockDecision = jest.fn().mockResolvedValue(undefined);
+const mockResendInvitations = jest.fn().mockResolvedValue({ success: true });
 const mockQueryClient = { invalidateQueries: jest.fn().mockResolvedValue(undefined) };
 const mockRouteParams = {
   eventType: "member",
@@ -25,6 +26,12 @@ const mockAttendeesData = {
     },
   ],
   rsvps: [],
+  invitees: [] as Array<{
+    uid: string;
+    displayName: string;
+    photoUrl: string | null;
+    hasResponded: boolean;
+  }>,
   corrections: [],
   notificationRuns: [],
 };
@@ -46,6 +53,10 @@ jest.mock("@workspace/api-client-react", () => ({
   getGetEventsFeedQueryKey: () => ["events-feed"],
   useDecideCommunityEventJoinRequest: () => ({ mutateAsync: mockDecision }),
   useGetEventCheckinQr: () => ({ isPending: false, mutateAsync: jest.fn() }),
+  useResendEventInvitations: () => ({
+    isPending: false,
+    mutateAsync: mockResendInvitations,
+  }),
 }));
 
 jest.mock("@expo/vector-icons", () => {
@@ -109,7 +120,9 @@ jest.mock("react-native-view-shot", () => ({ captureRef: jest.fn() }));
 describe("host join-request controls", () => {
   beforeEach(() => {
     mockDecision.mockClear();
+    mockResendInvitations.mockClear();
     mockQueryClient.invalidateQueries.mockClear();
+    mockAttendeesData.invitees = [];
   });
 
   it("shows both decision controls for an Explorer and only acts after a host taps", async () => {
@@ -163,6 +176,54 @@ describe("host join-request controls", () => {
       eventId: 42,
       requestId: 501,
       data: { status: "declined" },
+    });
+    act(() => root.unmount());
+  });
+
+  it("resends only selected invitees who have not responded", async () => {
+    mockAttendeesData.invitees = [
+      {
+        uid: "pending-invitee",
+        displayName: "Waiting Guest",
+        photoUrl: null,
+        hasResponded: false,
+      },
+      {
+        uid: "responded-invitee",
+        displayName: "Already Going",
+        photoUrl: null,
+        hasResponded: true,
+      },
+    ];
+    let root!: renderer.ReactTestRenderer;
+    await act(async () => {
+      root = renderer.create(<EventAttendeesScreen />);
+      await Promise.resolve();
+    });
+
+    const respondedRow = root.root.findByProps({
+      testID: "button-select-event-invitee-responded-invitee",
+    });
+    expect(respondedRow.props.disabled).toBe(true);
+
+    await act(async () => {
+      root.root.findByProps({
+        testID: "button-select-event-invitee-pending-invitee",
+      }).props.onPress();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      root.root.findByProps({
+        testID: "button-resend-event-invitations",
+      }).props.onPress();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(mockResendInvitations).toHaveBeenCalledWith({
+      eventType: "member",
+      eventId: 42,
+      data: { recipientUids: ["pending-invitee"] },
     });
     act(() => root.unmount());
   });

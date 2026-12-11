@@ -3148,6 +3148,41 @@ paths:
         "404":
           description: Event not found
 
+  /events/{eventType}/{eventId}/invitations/resend:
+    post:
+      operationId: resendEventInvitations
+      tags: [events]
+      summary: Resend private invitation notices to pending invitees
+      security:
+        - MetUid: []
+      parameters:
+        - name: eventType
+          in: path
+          required: true
+          schema: { type: string, enum: [venue, member] }
+        - name: eventId
+          in: path
+          required: true
+          schema: { type: integer }
+        - $ref: "#/components/parameters/SelectedVenueBusinessId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResendEventInvitationsInput"
+      responses:
+        "200":
+          description: Invitation reminders accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResendEventInvitationsResult"
+        "400":
+          description: One or more recipients are not pending invitees
+        "404":
+          description: Event not found
+
   /event-locations/search:
     get:
       operationId: searchEventLocations
@@ -7630,7 +7665,7 @@ components:
         startedAt: { type: string, format: date-time }
     EventAttendeesResponse:
       type: object
-      required: [attendees, rsvps, joinRequests, corrections, notificationRuns]
+      required: [attendees, rsvps, joinRequests, invitees, corrections, notificationRuns]
       properties:
         attendees:
           type: array
@@ -7641,12 +7676,37 @@ components:
         joinRequests:
           type: array
           items: { $ref: "#/components/schemas/EventJoinRequest" }
+        invitees:
+          type: array
+          items: { $ref: "#/components/schemas/EventInvitee" }
         corrections:
           type: array
           items: { $ref: "#/components/schemas/EventAttendanceCorrection" }
         notificationRuns:
           type: array
           items: { $ref: "#/components/schemas/EventNotificationRun" }
+    EventInvitee:
+      type: object
+      required: [uid, displayName, photoUrl, hasResponded]
+      properties:
+        uid: { type: string }
+        displayName: { type: string }
+        photoUrl: { type: ["string", "null"], format: uri }
+        hasResponded: { type: boolean }
+    ResendEventInvitationsInput:
+      type: object
+      required: [recipientUids]
+      properties:
+        recipientUids:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: { type: string, minLength: 1, maxLength: 128 }
+    ResendEventInvitationsResult:
+      type: object
+      required: [success]
+      properties:
+        success: { type: boolean }
     ManualEventCheckInInput:
       type: object
       required: [reason]
@@ -8148,7 +8208,7 @@ components:
         passcode: { type: string, minLength: 1, maxLength: 64 }
     EventInviteSummary:
       type: object
-      required: [eventType, id, title, startsAt, creatorName, rsvpCount]
+      required: [eventType, id, title, startsAt, creatorName, rsvpCount, joinApprovalRequired]
       properties:
         eventType: { type: string, enum: [venue, member] }
         id: { type: integer }
@@ -8162,6 +8222,7 @@ components:
         latitude: { type: ["number", "null"] }
         longitude: { type: ["number", "null"] }
         rsvpCount: { type: integer }
+        joinApprovalRequired: { type: boolean }
     EventInviteResolveResponse:
       type: object
       required: [requiresPasscode, event]

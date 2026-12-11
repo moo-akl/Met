@@ -1,7 +1,15 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { eq, and } from "drizzle-orm";
-import { db, venueEventsTable, venueOwnerProfilesTable } from "@workspace/db";
-import { isValidEventInviteToken } from "../lib/eventInviteLinks";
+import {
+  communityEventsTable,
+  db,
+  venueEventsTable,
+  venueOwnerProfilesTable,
+} from "@workspace/db";
+import {
+  hashEventInviteToken,
+  isValidEventInviteToken,
+} from "../lib/eventInviteLinks";
 import { isValidEventCheckinToken } from "../lib/eventCheckinLinks";
 
 const CANONICAL_APP_ORIGIN = "https://met-app.org";
@@ -521,17 +529,101 @@ router.get("/.well-known/assetlinks.json", (_req: Request, res: Response) => {
     .send(assetLinks);
 });
 
-router.get("/event-invite/:token", (req: Request, res: Response) => {
+router.get("/event-invite/:token", async (req: Request, res: Response): Promise<void> => {
   const token = typeof req.params["token"] === "string" ? req.params["token"] : "";
   if (!isValidEventInviteToken(token)) {
     res.status(404).type("text").send("Invitation not found.");
     return;
   }
   const appStoreUrl =
-    "https://apps.apple.com/vn/app/met-city-social-hubs/id6764364926";
+    "https://apps.apple.com/app/id6764364926";
   const playStoreUrl =
     "https://play.google.com/store/apps/details?id=app.met.founders";
   const appUrl = `met:///event-invite/${encodeURIComponent(token)}`;
+  let publicHangout: {
+    title: string;
+    description: string | null;
+    startsAt: Date;
+    location: string | null;
+    imageUrl: string | null;
+  } | null = null;
+  try {
+    const [event] = await db
+      .select({
+        title: communityEventsTable.title,
+        description: communityEventsTable.description,
+        startsAt: communityEventsTable.startsAt,
+        location: communityEventsTable.location,
+        imageUrl: communityEventsTable.imageUrl,
+      })
+      .from(communityEventsTable)
+      .where(and(
+        eq(communityEventsTable.inviteTokenHash, hashEventInviteToken(token)),
+        eq(communityEventsTable.visibility, "public"),
+        eq(communityEventsTable.joinApprovalRequired, true),
+        eq(communityEventsTable.verifiedExplorersOnly, false),
+        eq(communityEventsTable.isHidden, false),
+      ))
+      .limit(1);
+    const startsAt = event?.startsAt ?? null;
+    publicHangout =
+      event &&
+      typeof event.title === "string" &&
+      startsAt &&
+      Number.isFinite(startsAt.getTime())
+        ? {
+            title: event.title,
+            description: event.description ?? null,
+            startsAt,
+            location: event.location ?? null,
+            imageUrl: event.imageUrl ?? null,
+          }
+        : null;
+  } catch (error) {
+    req.log?.warn({ error }, "Could not load public Hangout share preview");
+  }
+  const previewTitle = publicHangout
+    ? escapeHtml(publicHangout.title)
+    : "You’re invited to Met";
+  const previewDescription = publicHangout
+    ? escapeHtml(
+        [
+          new Intl.DateTimeFormat("en", {
+            weekday: "short",
+            month: "short",
+            day: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
+            timeZone: "UTC",
+            timeZoneName: "short",
+          }).format(publicHangout.startsAt),
+          publicHangout.location,
+          publicHangout.description?.trim(),
+        ].filter(Boolean).join(" · "),
+      )
+    : "Open your invitation in Met to see the details.";
+  const previewImage = escapeHtml(
+    publicHangout
+      ? resolveEventPreviewImageUrl(publicHangout.imageUrl)
+      : DEFAULT_EVENT_PREVIEW_IMAGE,
+  );
+  const previewUrl = escapeHtml(
+    new URL(req.originalUrl, CANONICAL_APP_ORIGIN).toString(),
+  );
+  const visibleEventDetails = publicHangout
+    ? `<section class="event">
+        ${publicHangout.imageUrl ? `<img src="${previewImage}" alt="${escapeHtml(publicHangout.title)}" />` : ""}
+        <p class="eyebrow">PUBLIC HANGOUT</p>
+        <h1>${previewTitle}</h1>
+        <p>${previewDescription}</p>
+        <p>Open Met to request to join. The host still approves every request.</p>
+      </section>`
+    : `<section class="event">
+        <div class="mark" aria-hidden="true">M</div>
+        <p class="eyebrow">A LITTLE CLOSER, TOGETHER</p>
+        <h1>You’re invited</h1>
+        <p>Your invitation is ready in Met. Open the app to see the details and respond.</p>
+      </section>`;
   res
     .status(200)
     .type("html")
@@ -544,22 +636,47 @@ router.get("/event-invite/:token", (req: Request, res: Response) => {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex,nofollow" />
     <meta name="referrer" content="no-referrer" />
-    <title>Event invitation · Met</title>
+    <title>${previewTitle} · Met</title>
+    <link rel="canonical" href="${previewUrl}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Met" />
+    <meta property="og:url" content="${previewUrl}" />
+    <meta property="og:title" content="${previewTitle}" />
+    <meta property="og:description" content="${previewDescription}" />
+    <meta property="og:image" content="${previewImage}" />
+    <meta property="og:image:alt" content="${previewTitle}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="${previewTitle}" />
+    <meta name="twitter:description" content="${previewDescription}" />
+    <meta name="twitter:image" content="${previewImage}" />
     <style>
-      body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f7f3;color:#1a2421;font:16px system-ui,sans-serif}
-      main{width:min(440px,calc(100% - 40px));padding:30px;border-radius:20px;background:white;box-shadow:0 12px 40px #132a1918;text-align:center}
-      h1{font-size:25px;margin:0 0 10px}p{line-height:1.55;color:#58645e}
-      a{display:inline-block;margin:8px;padding:12px 18px;border-radius:10px;background:#1a2421;color:white;text-decoration:none;font-weight:700}
-      .muted{font-size:13px}
+      *{box-sizing:border-box}
+      body{margin:0;min-height:100vh;padding:24px;display:grid;place-items:center;background:#f1f8f0;color:#1a2421;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+      main{width:min(520px,100%);overflow:hidden;border:1px solid #dce8d9;border-radius:28px;background:white;box-shadow:0 22px 70px #15311a18}
+      .top{height:8px;background:#3dcc44}
+      .content{padding:30px}
+      .event img{display:block;width:100%;max-height:260px;object-fit:cover;border-radius:20px;margin-bottom:22px}
+      .mark{width:48px;height:48px;border-radius:16px;background:#3dcc44;color:white;display:grid;place-items:center;font-weight:800;font-size:22px;margin-bottom:20px}
+      .eyebrow{margin:0 0 8px;color:#23862c;font-size:11px;font-weight:800;letter-spacing:.14em}
+      h1{font-size:clamp(25px,6vw,34px);line-height:1.15;letter-spacing:-.035em;margin:0 0 12px}
+      p{margin:0 0 12px;color:#58645e}
+      .actions{display:grid;gap:10px;padding:0 30px 30px}
+      a{display:flex;min-height:50px;align-items:center;justify-content:center;padding:12px 18px;border-radius:16px;background:#3dcc44;color:#fff;text-decoration:none;font-weight:750}
+      a.secondary{background:#f1f8f0;color:#1a2421;border:1px solid #dce8d9}
+      .muted{font-size:12px;text-align:center;padding:0 28px 24px;margin:0}
+      @media(max-width:480px){body{padding:14px}.content{padding:24px}.actions{padding:0 24px 24px}}
     </style>
   </head>
   <body>
     <main>
-      <h1>You’re invited</h1>
-      <p>If Met is already installed, tap Continue. Otherwise, install it using the store button for your device, then return to this page and tap Continue to open your invitation.</p>
-      <p><a href="${appStoreUrl}">Install from the App Store</a><a href="${playStoreUrl}">Install from Google Play</a></p>
-      <p><a href="${appUrl}">Continue to your invitation in Met</a></p>
-      <p class="muted">This page will not open the invitation automatically. If you lose this page, open the original invitation link again. Passcode-protected invitations will still ask for their passcode in Met.</p>
+      <div class="top"></div>
+      <div class="content">${visibleEventDetails}</div>
+      <div class="actions">
+        <a href="${appUrl}">Open invitation in Met</a>
+        <a class="secondary" href="${appStoreUrl}">Get Met on the App Store</a>
+        <a class="secondary" href="${playStoreUrl}">Get Met on Google Play</a>
+      </div>
+      <p class="muted">If you install Met, return here and tap “Open invitation in Met”. Passcode-protected invitations will still ask for their passcode in the app.</p>
     </main>
   </body>
 </html>`);

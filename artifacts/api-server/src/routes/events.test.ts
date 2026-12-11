@@ -42,6 +42,7 @@ vi.mock("../lib/verifiedExplorer", () => ({
 
 vi.mock("../lib/eventNotifications", () => ({
   notifyCommunityEventChange: vi.fn(async () => undefined),
+  notifyCommunityEventInvitation: vi.fn(async () => undefined),
   notifyCommunityEventJoinDecision: vi.fn(async () => undefined),
   notifyCommunityEventJoinRequest: vi.fn(async () => undefined),
   notifyCommunityEventPlanMessage: vi.fn(async () => undefined),

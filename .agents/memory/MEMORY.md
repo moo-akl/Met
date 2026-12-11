@@ -98,3 +98,4 @@
 - [Expo config-plugin resolution in pnpm](expo-config-plugin-resolution.md) — Package-local dependencies can be invisible from plugin realpaths; patch missing third-party imports with targeted packageExtensions.
 - [Child-safety report commitment](child-safety-report-commitment.md) — Met confirmed it can review and act on child-safety reports within 24 hours.
 - [Google Play child-safety approval](google-play-child-safety-approval.md) — Google Play accepted Met's child-safety update; this does not establish Apple App Store approval.
+- [CodeQL rate-limit findings](codeql-rate-limit-findings.md) — Current CodeQL analysis misses custom global limiters; verify API coverage before treating these alerts as gaps.

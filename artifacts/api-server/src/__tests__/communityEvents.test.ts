@@ -13,6 +13,8 @@ import {
   eventAttendanceTable,
   eventAttendanceCorrectionsTable,
   profilesTable,
+  revealRequestsTable,
+  notificationInboxTable,
   subscriptionsTable,
   venueContentReportsTable,
 } from "@workspace/db";
@@ -84,6 +86,21 @@ function uidHeader(uid: string) {
 }
 
 async function cleanup() {
+  const fixtureUids = [
+    OWNER_UID,
+    INVITEE_UID,
+    OTHER_UID,
+    MUTED_UID,
+    QUOTA_UID,
+    MIXED_QUOTA_UID,
+    RECURRING_QUOTA_UID,
+  ];
+  await db.delete(notificationInboxTable)
+    .where(inArray(notificationInboxTable.uid, fixtureUids));
+  await db.delete(revealRequestsTable)
+    .where(inArray(revealRequestsTable.senderUid, fixtureUids));
+  await db.delete(revealRequestsTable)
+    .where(inArray(revealRequestsTable.recipientUid, fixtureUids));
   const ownedEvents = await db
     .select({ id: communityEventsTable.id })
     .from(communityEventsTable)
@@ -179,6 +196,24 @@ describe.runIf(hasDatabase)("community event permissions and privacy", () => {
       { uid: MIXED_QUOTA_UID, displayName: "Mixed Quota Tester", photoUrl: "https://example.com/mixed-quota.jpg" },
       { uid: RECURRING_QUOTA_UID, displayName: "Recurring Quota Tester", photoUrl: "https://example.com/recurring-quota.jpg" },
     ]);
+    const inviterUids = [
+      OWNER_UID,
+      QUOTA_UID,
+      MIXED_QUOTA_UID,
+      RECURRING_QUOTA_UID,
+    ];
+    const inviteeUids = [INVITEE_UID, MUTED_UID, QUOTA_UID, OTHER_UID];
+    await db.insert(revealRequestsTable).values(
+      inviterUids.flatMap((senderUid) =>
+        inviteeUids
+          .filter((recipientUid) => senderUid !== recipientUid)
+          .map((recipientUid) => ({
+            senderUid,
+            recipientUid,
+            status: "accepted",
+          })),
+      ),
+    ).onConflictDoNothing();
     await db.insert(subscriptionsTable).values({
       userUid: OWNER_UID,
       tier: "pro",
@@ -623,6 +658,7 @@ describe.runIf(hasDatabase)("community event permissions and privacy", () => {
         manualReason: "Verified at the entrance",
       }],
       rsvps: [{ uid: INVITEE_UID, status: "going" }],
+      invitees: [],
       corrections: [{
         uid: INVITEE_UID,
         actorUid: OWNER_UID,
@@ -636,6 +672,106 @@ describe.runIf(hasDatabase)("community event permissions and privacy", () => {
       .get(`/api/events/member/${eventId}/attendees`)
       .set(uidHeader(OTHER_UID))
       .expect(404);
+  });
+
+  it("resends only to pending invitees without changing invitees or responses", async () => {
+    const eventTitle = "Private invitation reminder fixture";
+    const eventLocation = "Quiet test location";
+    const created = await request(app)
+      .post("/api/events")
+      .set(uidHeader(OWNER_UID))
+      .send({
+        title: eventTitle,
+        startsAt: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+        location: eventLocation,
+        visibility: "invite_only",
+        joinApprovalRequired: false,
+        inviteeUids: [INVITEE_UID, OTHER_UID],
+      })
+      .expect(201);
+    const eventId = created.body.id as number;
+    await db.insert(communityEventRsvpsTable).values({
+      eventId,
+      userUid: OTHER_UID,
+      status: "going",
+    });
+
+    const attendeeResponse = await request(app)
+      .get(`/api/events/member/${eventId}/attendees`)
+      .set(uidHeader(OWNER_UID))
+      .expect(200);
+    expect(attendeeResponse.body.invitees).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          uid: INVITEE_UID,
+          displayName: "Event Invitee",
+          hasResponded: false,
+        }),
+        expect.objectContaining({
+          uid: OTHER_UID,
+          displayName: "Other Guest",
+          hasResponded: true,
+        }),
+      ]),
+    );
+
+    const noticesFor = async (uid: string) => {
+      const notices = await db
+        .select({ title: notificationInboxTable.title, body: notificationInboxTable.body, data: notificationInboxTable.data })
+        .from(notificationInboxTable)
+        .where(eq(notificationInboxTable.uid, uid));
+      return notices.filter((notice) => notice.data["eventId"] === String(eventId));
+    };
+    const inviteeNoticesBefore = await noticesFor(INVITEE_UID);
+    const respondedNoticesBefore = await noticesFor(OTHER_UID);
+
+    await request(app)
+      .post(`/api/events/member/${eventId}/invitations/resend`)
+      .set(uidHeader(OWNER_UID))
+      .send({ recipientUids: [INVITEE_UID, INVITEE_UID] })
+      .expect(200)
+      .expect(({ body }) => expect(body).toEqual({ success: true }));
+
+    const inviteeNoticesAfter = await noticesFor(INVITEE_UID);
+    expect(inviteeNoticesAfter).toHaveLength(inviteeNoticesBefore.length + 1);
+    const reminder = inviteeNoticesAfter.at(-1);
+    expect(reminder?.data).toMatchObject({
+      type: "event_invitation",
+      eventId: String(eventId),
+      eventType: "member",
+    });
+    expect(`${reminder?.title} ${reminder?.body}`).not.toContain(eventTitle);
+    expect(`${reminder?.title} ${reminder?.body}`).not.toContain(eventLocation);
+
+    await request(app)
+      .post(`/api/events/member/${eventId}/invitations/resend`)
+      .set(uidHeader(OWNER_UID))
+      .send({ recipientUids: [OTHER_UID] })
+      .expect(200);
+    expect(await noticesFor(OTHER_UID)).toHaveLength(respondedNoticesBefore.length);
+
+    await request(app)
+      .post(`/api/events/member/${eventId}/invitations/resend`)
+      .set(uidHeader(OWNER_UID))
+      .send({ recipientUids: [OWNER_UID] })
+      .expect(400);
+    await request(app)
+      .post(`/api/events/member/${eventId}/invitations/resend`)
+      .set(uidHeader(OTHER_UID))
+      .send({ recipientUids: [INVITEE_UID] })
+      .expect(404);
+
+    const [storedEvent] = await db
+      .select({ inviteeUids: communityEventsTable.inviteeUids })
+      .from(communityEventsTable)
+      .where(eq(communityEventsTable.id, eventId))
+      .limit(1);
+    const storedRsvps = await db
+      .select({ uid: communityEventRsvpsTable.userUid, status: communityEventRsvpsTable.status })
+      .from(communityEventRsvpsTable)
+      .where(eq(communityEventRsvpsTable.eventId, eventId));
+    expect(storedEvent?.inviteeUids).toEqual([INVITEE_UID, OTHER_UID]);
+    expect(storedRsvps).toEqual([{ uid: OTHER_UID, status: "going" }]);
   });
 
   it("requires host approval before a public hangout can be joined", async () => {
@@ -1932,14 +2068,45 @@ describe.runIf(hasDatabase)("community event permissions and privacy", () => {
       longitude: 100.5018,
       visibility: "public",
       joinApprovalRequired: true,
-      inviteeUids: [],
+      inviteeUids: [INVITEE_UID],
     };
+    await request(app)
+      .post("/api/events")
+      .set(uidHeader(OWNER_UID))
+      .send({
+        ...eventBody,
+        title: "Invite a non-connection",
+        inviteeUids: [`unconnected-${testPrefix}`],
+      })
+      .expect(403);
+
     const created = await request(app)
       .post("/api/events")
       .set(uidHeader(OWNER_UID))
       .send(eventBody)
       .expect(201);
     const eventId = created.body.id as number;
+    const [storedEvent] = await db
+      .select({ inviteeUids: communityEventsTable.inviteeUids })
+      .from(communityEventsTable)
+      .where(eq(communityEventsTable.id, eventId))
+      .limit(1);
+    expect(storedEvent?.inviteeUids).toEqual([INVITEE_UID]);
+    const notices = await db
+      .select({ data: notificationInboxTable.data })
+      .from(notificationInboxTable)
+      .where(eq(notificationInboxTable.uid, INVITEE_UID));
+    expect(notices).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          data: expect.objectContaining({
+            type: "event_invitation",
+            eventId: String(eventId),
+            eventType: "member",
+          }),
+        }),
+      ]),
+    );
 
     const sharedLink = await request(app)
       .post(`/api/community-events/${eventId}/invite-link`)
@@ -1953,8 +2120,21 @@ describe.runIf(hasDatabase)("community event permissions and privacy", () => {
       .expect(200);
     expect(resolved.body).toMatchObject({
       requiresPasscode: false,
-      event: { id: eventId, title: eventBody.title },
+      event: {
+        id: eventId,
+        title: eventBody.title,
+        joinApprovalRequired: true,
+      },
     });
+    await request(app)
+      .post("/api/event-invites/rsvp")
+      .set(uidHeader(OTHER_UID))
+      .send({ token, status: "going" })
+      .expect(409);
+    await request(app)
+      .post(`/api/community-events/${eventId}/join-requests`)
+      .set(uidHeader(OTHER_UID))
+      .expect(201);
 
     await request(app)
       .post("/api/community-event-reports")

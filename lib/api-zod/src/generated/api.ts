@@ -4807,6 +4807,12 @@ export const GetEventAttendeesResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "isVerifiedExplorer": zod.boolean()
 })),
+  "invitees": zod.array(zod.object({
+  "uid": zod.string(),
+  "displayName": zod.string(),
+  "photoUrl": zod.string().url().nullable(),
+  "hasResponded": zod.boolean()
+})),
   "corrections": zod.array(zod.object({
   "uid": zod.string(),
   "displayName": zod.string(),
@@ -4825,6 +4831,36 @@ export const GetEventAttendeesResponse = zod.object({
   "failedCount": zod.number().int(),
   "startedAt": zod.coerce.date()
 }))
+})
+
+
+/**
+ * @summary Resend private invitation notices to pending invitees
+ */
+export const ResendEventInvitationsParams = zod.object({
+  "eventType": zod.enum(['venue', 'member']),
+  "eventId": zod.coerce.number().int()
+})
+
+export const resendEventInvitationsHeaderXMetVenueBusinessIdRegExp = new RegExp('^(0|[1-9]\\d{0,9})$');
+
+
+export const ResendEventInvitationsHeader = zod.object({
+  "X-Met-Venue-Business-Id": zod.string().regex(resendEventInvitationsHeaderXMetVenueBusinessIdRegExp).optional().describe('Selects the venue branch for owner-managed mobile requests.')
+})
+
+export const resendEventInvitationsBodyRecipientUidsItemMax = 128;
+
+export const resendEventInvitationsBodyRecipientUidsMax = 200;
+
+
+
+export const ResendEventInvitationsBody = zod.object({
+  "recipientUids": zod.array(zod.string().min(1).max(resendEventInvitationsBodyRecipientUidsItemMax)).min(1).max(resendEventInvitationsBodyRecipientUidsMax)
+})
+
+export const ResendEventInvitationsResponse = zod.object({
+  "success": zod.boolean()
 })
 
 
@@ -5366,7 +5402,8 @@ export const ResolveEventInviteResponse = zod.object({
   "creatorName": zod.string().nullable(),
   "latitude": zod.number().nullish(),
   "longitude": zod.number().nullish(),
-  "rsvpCount": zod.number().int()
+  "rsvpCount": zod.number().int(),
+  "joinApprovalRequired": zod.boolean()
 }),zod.null()])
 })
 
@@ -6131,6 +6168,12 @@ export const GetVenueManagerEventAttendeesResponse = zod.object({
   "status": zod.enum(['pending', 'accepted', 'declined', 'withdrawn']),
   "createdAt": zod.coerce.date(),
   "isVerifiedExplorer": zod.boolean()
+})),
+  "invitees": zod.array(zod.object({
+  "uid": zod.string(),
+  "displayName": zod.string(),
+  "photoUrl": zod.string().url().nullable(),
+  "hasResponded": zod.boolean()
 })),
   "corrections": zod.array(zod.object({
   "uid": zod.string(),
