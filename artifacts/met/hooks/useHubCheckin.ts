@@ -66,6 +66,8 @@ export function useHubCheckin(): {
   hubState: HubState | null;
   cooldownMinutes: number | null;
   pendingVenues: VenueResult[] | null;
+  /** Whether a successful venue check-in is still within its four-hour window. */
+  isCheckinActive: () => boolean;
   confirmVenue: (venue: VenueResult) => void;
   cancelVenueSelection: () => void;
   /** Bypass the 5-minute debounce and immediately run a location + nearby
@@ -79,6 +81,16 @@ export function useHubCheckin(): {
   const [hubState, setHubState] = useState<HubState | null>(null);
   const [cooldownMinutes, setCooldownMinutes] = useState<number | null>(null);
   const [pendingVenues, setPendingVenues] = useState<VenueResult[] | null>(null);
+  const [checkinExpiresAt, setCheckinExpiresAt] = useState<number | null>(null);
+  const checkinExpiresAtRef = useRef<number | null>(null);
+  const updateCheckinExpiresAt = (value: number | null) => {
+    checkinExpiresAtRef.current = value;
+    setCheckinExpiresAt(value);
+  };
+  const getPersistedCheckinAt = () => {
+    const expiresAt = checkinExpiresAtRef.current;
+    return expiresAt === null ? Date.now() : expiresAt - CHECKIN_COOLDOWN_MS;
+  };
 
   // Tracks the timestamp of the last successfully fired API call so we can
   // debounce without relying on component lifecycle timing.
@@ -120,7 +132,7 @@ export function useHubCheckin(): {
         // Persist so the banner never re-appears on the next cold start.
         void AsyncStorage.setItem(
           CHECKIN_STORAGE_KEY,
-          JSON.stringify({ hubState: updated, checkedInAt: Date.now() }),
+          JSON.stringify({ hubState: updated, checkedInAt: getPersistedCheckinAt() }),
         );
         return updated;
       });
@@ -146,7 +158,7 @@ export function useHubCheckin(): {
       // re-appears on the next cold start within the same 4-hour window.
       void AsyncStorage.setItem(
         CHECKIN_STORAGE_KEY,
-        JSON.stringify({ hubState: updated, checkedInAt: Date.now() }),
+        JSON.stringify({ hubState: updated, checkedInAt: getPersistedCheckinAt() }),
       );
       return updated;
     });
@@ -190,6 +202,7 @@ export function useHubCheckin(): {
           };
           setHubState(newState);
           setCooldownMinutes(null);
+          updateCheckinExpiresAt(Date.now() + CHECKIN_COOLDOWN_MS);
           // Persist so the app doesn't re-prompt on the next cold start.
           void AsyncStorage.setItem(
             CHECKIN_STORAGE_KEY,
@@ -247,8 +260,9 @@ export function useHubCheckin(): {
     lastFiredAt.current = 0;
 
     const doCheckin = async () => {
-
       const now = Date.now();
+      const activeExpiry = checkinExpiresAtRef.current;
+      if (activeExpiry !== null && now < activeExpiry) return;
       if (now - lastFiredAt.current < CHECKIN_INTERVAL_MS) return;
 
       // Check location permission before attempting a position read.
@@ -325,7 +339,10 @@ export function useHubCheckin(): {
             hubState: HubState;
             checkedInAt: number;
           };
-          if (Date.now() - parsed.checkedInAt < CHECKIN_COOLDOWN_MS) {
+          if (
+            Number.isFinite(parsed.checkedInAt) &&
+            Date.now() - parsed.checkedInAt < CHECKIN_COOLDOWN_MS
+          ) {
             // Still within cooldown — restore badge state and push the
             // debounce clock forward so the immediate doCheckin() is skipped.
             // Merge persisted state with any in-session QR verification.
@@ -337,6 +354,7 @@ export function useHubCheckin(): {
                 getQrVerified(parsed.hubState.placeId),
             };
             setHubState(restoredState);
+            updateCheckinExpiresAt(parsed.checkedInAt + CHECKIN_COOLDOWN_MS);
             lastFiredAt.current = Date.now();
           }
         }
@@ -351,6 +369,21 @@ export function useHubCheckin(): {
     return () => clearInterval(id);
   }, [authedUid, performCheckin]);
 
+  useEffect(() => {
+    if (checkinExpiresAt === null) return;
+    const expireCheckin = () => {
+      updateCheckinExpiresAt(null);
+      setHubState(null);
+    };
+    const remainingMs = checkinExpiresAt - Date.now();
+    if (remainingMs <= 0) {
+      expireCheckin();
+      return;
+    }
+    const timeout = setTimeout(expireCheckin, remainingMs);
+    return () => clearTimeout(timeout);
+  }, [checkinExpiresAt]);
+
   /** Resets the debounce timer and immediately runs a location + nearby
    *  lookup — intended for the manual "Check in" CTA. */
   const attemptCheckin = useCallback(() => {
@@ -358,5 +391,23 @@ export function useHubCheckin(): {
     void doCheckinRef.current?.();
   }, []);
 
-  return { hubState, cooldownMinutes, pendingVenues, confirmVenue, cancelVenueSelection, attemptCheckin, setQrVerified };
+  const isCheckinActive = useCallback(
+    () =>
+      !!hubState &&
+      !hubState.isMock &&
+      checkinExpiresAtRef.current !== null &&
+      Date.now() < checkinExpiresAtRef.current,
+    [hubState],
+  );
+
+  return {
+    hubState,
+    cooldownMinutes,
+    pendingVenues,
+    isCheckinActive,
+    confirmVenue,
+    cancelVenueSelection,
+    attemptCheckin,
+    setQrVerified,
+  };
 }

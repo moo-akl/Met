@@ -80,13 +80,13 @@ export function CanopyVisibility({ visible, onToggle, title, subtitle }: {
   subtitle: string;
 }) {
   const c = useColors();
-  return <View style={[s.visibility, { backgroundColor: c.brandPanel }]}>
-    <View style={s.radio}><Feather name={visible ? "radio" : "eye-off"} size={20} color={c.brandPanelText} /></View>
+  return <View testID="home-visibility-control" style={[s.visibility, { backgroundColor: c.primarySoft }]}>
+    <View style={s.radio}><Feather name={visible ? "radio" : "eye-off"} size={18} color={c.primary} /></View>
     <View style={s.visibilityCopy}>
-      <Text style={[s.visibilityTitle, { color: c.brandPanelText }]}>{title}</Text>
-      <Text style={[s.visibilitySub, { color: c.brandPanelText }]}>{subtitle}</Text>
+      <Text style={[s.visibilityTitle, { color: c.text }]}>{title}</Text>
+      <Text style={[s.visibilitySub, { color: c.mutedForeground }]}>{subtitle}</Text>
     </View>
-    <Switch testID="home-visibility-switch" accessibilityLabel={title} value={visible} onValueChange={onToggle} trackColor={{ false: c.mutedForeground, true: c.primary }} />
+    <Switch testID="home-visibility-switch" accessibilityLabel={title} value={visible} onValueChange={onToggle} trackColor={{ false: c.border, true: c.primary }} />
   </View>;
 }
 
@@ -134,11 +134,11 @@ const s = StyleSheet.create({
   requestDot: { position: "absolute", right: 7, top: 7, width: 9, height: 9, borderRadius: 5, borderWidth: 2 },
   notificationBadge: { position: "absolute", right: 2, top: 2, minWidth: 17, height: 17, paddingHorizontal: 3, borderRadius: 9, borderWidth: 2, alignItems: "center", justifyContent: "center" },
   notificationCount: { color: "#FFFFFF", fontSize: 8, lineHeight: 11, fontWeight: "700" },
-  visibility: { marginHorizontal: 20, marginBottom: 9, minHeight: 68, padding: 12, borderRadius: 4, flexDirection: "row", alignItems: "center", gap: 10 },
+  visibility: { marginHorizontal: 20, marginBottom: 9, minHeight: 54, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 14, flexDirection: "row", alignItems: "center", gap: 8 },
   radio: { width: 32, alignItems: "center" },
   visibilityCopy: { flex: 1 },
-  visibilityTitle: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
-  visibilitySub: { fontSize: 11, lineHeight: 16, marginTop: 3, opacity: 0.85 },
+  visibilityTitle: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  visibilitySub: { fontSize: 10, lineHeight: 14, marginTop: 2 },
   map: { marginHorizontal: 20, marginBottom: 14, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderRadius: 0, overflow: "hidden", position: "relative" },
   expand: { position: "absolute", top: 10, right: 10, minHeight: 44, paddingHorizontal: 12, borderRadius: 5, borderWidth: 1, flexDirection: "row", alignItems: "center", gap: 7 },
   expandText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },

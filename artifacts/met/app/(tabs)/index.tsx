@@ -41,7 +41,12 @@ import { usePermissionStatus } from "@/hooks/usePermissionStatus";
 import { useVisibility } from "@/hooks/useVisibility";
 import { useWeeklyRankings } from "@/hooks/useWeeklyRankings";
 import { useHasUnreadChats } from "@/hooks/useHasUnreadChats";
-import { countUnblockedCrossedPaths, getHomeActivityRoute, sumWeeklyCheckins } from "@/lib/homeMetrics";
+import {
+  countUnblockedCrossedPaths,
+  getHomeActivityRoute,
+  getHomeCheckinAction,
+  sumWeeklyCheckins,
+} from "@/lib/homeMetrics";
 import {
   type LangCode,
   getLanguage,
@@ -259,8 +264,15 @@ export default function HomeScreen() {
     },
   });
   const unreadNotificationCount = notificationsInbox.data?.unreadCount ?? 0;
-  const { hubState, cooldownMinutes, pendingVenues, confirmVenue, cancelVenueSelection } =
-    useHubCheckin();
+  const {
+    hubState,
+    cooldownMinutes,
+    pendingVenues,
+    isCheckinActive,
+    confirmVenue,
+    cancelVenueSelection,
+    attemptCheckin,
+  } = useHubCheckin();
 
   const { data: weeklyRankings, isLoading: rankingsLoading, error: rankingsError, refetch: refetchRankings } = useWeeklyRankings();
   const weeklyCheckinCount = sumWeeklyCheckins(weeklyRankings);
@@ -481,48 +493,75 @@ export default function HomeScreen() {
           pendingVenues={pendingVenues}
           confirmVenue={confirmVenue}
           cancelVenueSelection={cancelVenueSelection}
+          showStatusCard={false}
         />
 
         <View style={[styles.activitySection, { borderTopColor: border }]}>
           <Text style={[styles.activityTitle, { color: text }]}>{t("home.activityTitle")}</Text>
-          <View style={styles.activityMetrics}>
-            <Pressable
-              testID="home-metric-rankings"
-              accessibilityRole="button"
-              accessibilityLabel={t("home.statA11y", {
-                label: t("home.checkInsMetric"),
-                value: weeklyRankings ? weeklyCheckinCount : "—",
-              })}
-              accessibilityHint={t("home.myRankingsTitle")}
-              accessibilityState={{ expanded: rankingsOpen }}
-              onPress={() => setRankingsOpen(true)}
-              style={({ pressed }) => [styles.activityMetric, pressed && styles.activityMetricPressed]}
-            >
-              <View style={[styles.metricCircle, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}>
-                {rankingsLoading && !weeklyRankings
-                  ? <ActivityIndicator size="small" color={colors.primary} />
-                  : <Text style={[styles.metricValue, { color: colors.text }]}>{weeklyRankings ? weeklyCheckinCount.toLocaleString() : "—"}</Text>}
-              </View>
-              <Text style={[styles.metricLabel, { color: text }]}>{t("home.checkInsMetric")}</Text>
-              <Text style={[styles.metricHint, { color: muted }]}>{t("home.myRankingsTitle")}</Text>
-            </Pressable>
+          <View style={styles.activityMetricsFrame}>
+            <View style={styles.activityMetrics}>
+              <Pressable
+                testID="home-metric-rankings"
+                accessibilityRole="button"
+                accessibilityLabel={t("home.statA11y", {
+                  label: t("home.checkInsMetric"),
+                  value: weeklyRankings ? weeklyCheckinCount : "—",
+                })}
+                accessibilityHint={t("home.myRankingsTitle")}
+                accessibilityState={{ expanded: rankingsOpen }}
+                onPress={() => setRankingsOpen(true)}
+                style={({ pressed }) => [styles.activityMetric, pressed && styles.activityMetricPressed]}
+              >
+                <View style={[styles.metricCircle, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}>
+                  {rankingsLoading && !weeklyRankings
+                    ? <ActivityIndicator size="small" color={colors.primary} />
+                    : <Text style={[styles.metricValue, { color: colors.text }]}>{weeklyRankings ? weeklyCheckinCount.toLocaleString() : "—"}</Text>}
+                </View>
+                <Text style={[styles.metricLabel, { color: text }]}>{t("home.checkInsMetric")}</Text>
+                <Text style={[styles.metricHint, { color: muted }]}>{t("home.myRankingsTitle")}</Text>
+              </Pressable>
 
+              <Pressable
+                testID="home-metric-encounters"
+                accessibilityRole="button"
+                accessibilityLabel={t("home.statA11y", {
+                  label: t("home.crossedPathsMetric"),
+                  value: crossedPathsCount,
+                })}
+                accessibilityHint={t("home.crossedPathsMetric")}
+                onPress={() => router.push("/(tabs)/recent" as never)}
+                style={({ pressed }) => [styles.activityMetric, pressed && styles.activityMetricPressed]}
+              >
+                <View style={[styles.metricCircle, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}>
+                  <Text style={[styles.metricValue, { color: colors.text }]}>{crossedPathsCount.toLocaleString()}</Text>
+                </View>
+                <Text numberOfLines={2} style={[styles.metricLabel, { color: text }]}>{t("home.crossedPathsMetric")}</Text>
+              </Pressable>
+            </View>
             <Pressable
-              testID="home-metric-encounters"
+              testID="home-checkin-pin"
               accessibilityRole="button"
-              accessibilityLabel={t("home.statA11y", {
-                label: t("home.crossedPathsMetric"),
-                value: crossedPathsCount,
-              })}
-              accessibilityHint={t("recent.recentSection")}
-              onPress={() => router.push("/(tabs)/recent" as never)}
-              style={({ pressed }) => [styles.activityMetric, pressed && styles.activityMetricPressed]}
+              accessibilityLabel={t("home.checkInCta")}
+              accessibilityHint={hubState && isCheckinActive() ? t("home.myRankingsTitle") : t("venue.selectTitle")}
+              onPress={() => {
+                if (hubState && getHomeCheckinAction(isCheckinActive()) === "open-visitors") {
+                  router.push({
+                    pathname: "/leaderboard/[placeId]",
+                    params: { placeId: hubState.placeId, placeName: hubState.placeName },
+                  } as never);
+                  return;
+                }
+                attemptCheckin();
+              }}
+              style={({ pressed }) => [styles.checkinPinButton, pressed && styles.activityMetricPressed]}
             >
-              <View style={[styles.metricCircle, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}>
-                <Text style={[styles.metricValue, { color: colors.text }]}>{crossedPathsCount.toLocaleString()}</Text>
-              </View>
-              <Text numberOfLines={2} style={[styles.metricLabel, { color: text }]}>{t("home.crossedPathsMetric")}</Text>
-              <Text style={[styles.metricHint, { color: muted }]}>{t("recent.recentSection")}</Text>
+              <Svg width={56} height={64} viewBox="0 0 64 72" accessibilityElementsHidden>
+                <Path
+                  d="M32 3C16.6 3 4 15.2 4 30.2 4 49.3 32 69 32 69s28-19.7 28-38.8C60 15.2 47.4 3 32 3Z"
+                  fill={colors.primary}
+                />
+                <Circle cx="32" cy="30" r="9" fill={colors.primaryForeground} />
+              </Svg>
             </Pressable>
           </View>
         </View>
@@ -946,15 +985,28 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   activityTitle: { fontFamily: "Inter_700Bold", fontSize: 14, marginBottom: 8 },
+  activityMetricsFrame: { position: "relative", paddingTop: 63 },
   activityMetrics: { flexDirection: "row", justifyContent: "center", alignItems: "flex-start", gap: 22 },
   activityMetric: {
     flex: 1,
     width: 138,
     maxWidth: 138,
-    minHeight: 112,
-    paddingVertical: 3,
+    minHeight: 104,
+    paddingTop: 0,
+    paddingBottom: 3,
     alignItems: "center",
     borderRadius: 14,
+  },
+  checkinPinButton: {
+    position: "absolute",
+    top: 0,
+    left: "50%",
+    marginLeft: -32,
+    width: 64,
+    height: 64,
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 2,
   },
   activityMetricPressed: { opacity: 0.76, transform: [{ scale: 0.97 }] },
   metricCircle: {

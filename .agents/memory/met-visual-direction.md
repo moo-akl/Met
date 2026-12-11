@@ -25,8 +25,8 @@ Home's “A place to begin” should show the nearest venues first.
 
 **How to apply:** Sort the full venue collection using the device location before limiting the displayed cards; do not invent a location when permission is unavailable.
 
-The approved Home direction is one clear “Make a plan together” action, a prominent geographic map, visibility status, and two small adjacent circle metrics for check-ins and people crossed paths with. Tapping the metrics opens rankings and encounters.
+The approved Home direction is one clear “Make a plan together” action, a prominent geographic map, a compact light visibility control, and two small adjacent circle metrics for check-ins and people crossed paths with. Keep the venue check-in pin separate and centered above both circles.
 
 **Why:** The user approved the Next Step design to reduce Home clutter while keeping the map and quick access to these two social signals.
 
-**How to apply:** Keep the map recognizable and the metrics compact; use real app data and existing rankings/encounter destinations instead of adding more Home cards.
+**How to apply:** Keep the map recognizable and the metrics compact; the check-in pin starts nearby venue selection, and after a successful check-in its next tap opens that venue's visitors and rankings. The four-hour cooldown remains unchanged. The check-ins circle opens last week's rankings; the crossed-paths circle opens encounters without an extra “Met List” caption.

@@ -36,6 +36,8 @@ describe("Canopy Home controls", () => {
   it("forwards the visibility switch to the real visibility handler", async () => {
     const onToggle = jest.fn();
     const screen = await render(<CanopyVisibility visible={false} onToggle={onToggle} title="Visibility paused" subtitle="Your choice" />);
+    const controlStyle = StyleSheet.flatten(screen.getByTestId("home-visibility-control").props.style);
+    expect(controlStyle.minHeight).toBe(54);
     expect(screen.getByTestId("home-visibility-switch").props.value).toBe(false);
     await fireEvent(screen.getByTestId("home-visibility-switch"), "valueChange", true);
     expect(onToggle).toHaveBeenCalledTimes(1);

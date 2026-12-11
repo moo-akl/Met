@@ -1,5 +1,6 @@
 import {
   countUnblockedCrossedPaths,
+  getHomeCheckinAction,
   getHomeActivityRoute,
   sumWeeklyCheckins,
 } from "./homeMetrics";
@@ -33,5 +34,10 @@ describe("Home activity metrics", () => {
       pathname: "/event-create",
       params: { mode: "hangout" },
     });
+  });
+
+  it("opens the active venue visitors during check-in and nearby venues afterward", () => {
+    expect(getHomeCheckinAction(true)).toBe("open-visitors");
+    expect(getHomeCheckinAction(false)).toBe("find-nearby-venues");
   });
 });

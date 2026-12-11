@@ -72,6 +72,7 @@ interface HubStatusBadgeProps {
   pendingVenues: VenueResult[] | null;
   confirmVenue: (venue: VenueResult) => void;
   cancelVenueSelection: () => void;
+  showStatusCard?: boolean;
 }
 
 function HubStatusBadgeInner({
@@ -80,6 +81,7 @@ function HubStatusBadgeInner({
   pendingVenues,
   confirmVenue,
   cancelVenueSelection,
+  showStatusCard = true,
 }: HubStatusBadgeProps) {
   const colors = useColors();
   const router = useRouter();
@@ -123,6 +125,7 @@ function HubStatusBadgeInner({
 
   // Show "Tap to compete!" tooltip for sessions 1–3 unless already dismissed
   React.useEffect(() => {
+    if (!showStatusCard) return;
     if (!hubState || tooltipCheckedRef.current) return;
     if (sessionCount === 0) return;
     if (sessionCount > 3) return;
@@ -137,7 +140,7 @@ function HubStatusBadgeInner({
     // Auto-hide after 4 s — visual only, does NOT persist dismissal
     const timer = setTimeout(() => fadeOutTooltip(), 4000);
     return () => clearTimeout(timer);
-  }, [hubState, sessionCount, discoveryDismissed, tooltipOpacity]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hubState, sessionCount, discoveryDismissed, tooltipOpacity, showStatusCard]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Fade the tooltip out visually — does NOT persist to storage. */
   const fadeOutTooltip = React.useCallback(() => {
@@ -151,6 +154,16 @@ function HubStatusBadgeInner({
   // Cooldown pill — shown when the server rejected a re-check-in (403 cooldown)
   // and there is no active hub state to display.
   if (!hubState && cooldownMinutes !== null && cooldownMinutes > 0) {
+    if (!showStatusCard) {
+      return (
+        <SelectVenueModal
+          visible={pendingVenues !== null && pendingVenues.length > 0}
+          venues={pendingVenues ?? []}
+          onSelect={confirmVenue}
+          onDismiss={cancelVenueSelection}
+        />
+      );
+    }
     const timeLabel = formatCooldown(cooldownMinutes);
     return (
       <>
@@ -221,6 +234,16 @@ function HubStatusBadgeInner({
   // Show the "Scan QR → Unlock Reward" prompt when at a registered venue
   // that hasn't been QR-verified yet this session.
   const showQrCta = hubState.isRegisteredVenue && !hubState.isQrVerified && !hubState.isMock;
+  if (!showStatusCard && !showQrCta) {
+    return (
+      <SelectVenueModal
+        visible={pendingVenues !== null && pendingVenues.length > 0}
+        venues={pendingVenues ?? []}
+        onSelect={confirmVenue}
+        onDismiss={cancelVenueSelection}
+      />
+    );
+  }
 
   return (
     <>
@@ -248,44 +271,46 @@ function HubStatusBadgeInner({
           <View style={[styles.tooltipArrow, { borderTopColor: colors.primary }]} />
         </Animated.View>
       )}
-      <Pressable
-        onPress={handlePress}
-        disabled={hubState.isMock}
-        accessibilityLabel={`Checked in at ${hubState.placeName}, ${hubState.streak} day streak. Tap to see visitors.`}
-        accessibilityRole="button"
-        style={({ pressed }) => pressed && !hubState.isMock ? { opacity: 0.88, transform: [{ scale: 0.99 }] } : undefined}
-      >
-        <View
-          style={[
-            styles.statusCard,
-            {
-              backgroundColor: colors.card,
-              borderColor: colors.border,
-            },
-          ]}
+      {showStatusCard ? (
+        <Pressable
+          onPress={handlePress}
+          disabled={hubState.isMock}
+          accessibilityLabel={`Checked in at ${hubState.placeName}, ${hubState.streak} day streak. Tap to see visitors.`}
+          accessibilityRole="button"
+          style={({ pressed }) => pressed && !hubState.isMock ? { opacity: 0.88, transform: [{ scale: 0.99 }] } : undefined}
         >
-          <View style={[styles.statusIcon, { backgroundColor: colors.primarySoft }]}>
-            <Feather name="map-pin" size={17} color={colors.primary} />
-          </View>
-          <View style={styles.statusCopy}>
-            <Text style={[styles.statusEyebrow, { color: colors.mutedForeground }]}>YOU’RE AT</Text>
-            <Text numberOfLines={1} style={[styles.placeName, { color: colors.foreground }]}>
-              {hubState.placeName}
-            </Text>
-          </View>
-          <View style={[styles.streakPill, { backgroundColor: colors.primarySoft }]}>
-            <Feather name="activity" size={14} color={colors.primary} />
-            <Text style={[styles.streakCount, { color: colors.primary }]}>{hubState.streak}</Text>
-          </View>
-
-          {/* Dev-only MOCK label */}
-          {hubState.isMock ? (
-            <View style={styles.mockBadge}>
-              <Text style={styles.mockText}>MOCK</Text>
+          <View
+            style={[
+              styles.statusCard,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <View style={[styles.statusIcon, { backgroundColor: colors.primarySoft }]}>
+              <Feather name="map-pin" size={17} color={colors.primary} />
             </View>
-          ) : null}
-        </View>
-      </Pressable>
+            <View style={styles.statusCopy}>
+              <Text style={[styles.statusEyebrow, { color: colors.mutedForeground }]}>YOU’RE AT</Text>
+              <Text numberOfLines={1} style={[styles.placeName, { color: colors.foreground }]}>
+                {hubState.placeName}
+              </Text>
+            </View>
+            <View style={[styles.streakPill, { backgroundColor: colors.primarySoft }]}>
+              <Feather name="activity" size={14} color={colors.primary} />
+              <Text style={[styles.streakCount, { color: colors.primary }]}>{hubState.streak}</Text>
+            </View>
+
+            {/* Dev-only MOCK label */}
+            {hubState.isMock ? (
+              <View style={styles.mockBadge}>
+                <Text style={styles.mockText}>MOCK</Text>
+              </View>
+            ) : null}
+          </View>
+        </Pressable>
+      ) : null}
 
       {/* "Scan QR → Unlock Reward" CTA — shown when at a registered venue
           that hasn't been QR-verified yet this check-in session. */}

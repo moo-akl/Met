@@ -22,3 +22,9 @@ export function countUnblockedCrossedPaths(
 ): number {
   return encounters.reduce((total, encounter) => total + (encounter.blocked ? 0 : 1), 0);
 }
+
+export function getHomeCheckinAction(isWithinActiveCheckin: boolean):
+  | "open-visitors"
+  | "find-nearby-venues" {
+  return isWithinActiveCheckin ? "open-visitors" : "find-nearby-venues";
+}
