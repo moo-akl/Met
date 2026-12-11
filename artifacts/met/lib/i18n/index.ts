@@ -11,6 +11,7 @@ import { fr } from "./locales/fr";
 import { nl } from "./locales/nl";
 import { pt } from "./locales/pt";
 import { ru } from "./locales/ru";
+import { th } from "./locales/th";
 import { vi } from "./locales/vi";
 import { zh } from "./locales/zh";
 
@@ -21,6 +22,7 @@ export type LangCode =
   | "zh"
   | "ru"
   | "fr"
+  | "th"
   | "vi"
   | "pt"
   | "nl";
@@ -36,6 +38,7 @@ export const SUPPORTED_LANGUAGES: { code: LangCode; label: string; native: strin
     { code: "vi", label: "Vietnamese", native: "Tiếng Việt", rtl: false },
     { code: "pt", label: "Portuguese", native: "Português", rtl: false },
     { code: "nl", label: "Dutch", native: "Nederlands", rtl: false },
+    { code: "th", label: "Thai", native: "ไทย", rtl: false },
   ];
 
 const LANG_KEY = "met:lang:v1";
@@ -55,6 +58,7 @@ export const i18n = new I18n(
     vi: vi as unknown as Locale,
     pt: pt as unknown as Locale,
     nl: nl as unknown as Locale,
+    th: th as unknown as Locale,
   },
   { defaultLocale: "en", enableFallback: true, locale: "en" },
 );

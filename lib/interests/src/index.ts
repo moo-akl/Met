@@ -99,6 +99,15 @@ export const interestLocales: Record<string, InterestLabels> = {
     movies: "Xem phim", cycling: "Đạp xe", wine: "Rượu vang", volunteering: "Tình nguyện",
     podcasts: "Podcast", wellness: "Sức khỏe", running: "Chạy bộ", "board games": "Cờ bàn",
   },
+  th: {
+    sport: "กีฬา", music: "ดนตรี", art: "ศิลปะ", travel: "ท่องเที่ยว", food: "อาหาร",
+    gaming: "เกม", tech: "เทคโนโลยี", fitness: "ฟิตเนส", photography: "ถ่ายภาพ",
+    reading: "อ่านหนังสือ", film: "ภาพยนตร์", nature: "ธรรมชาติ", cooking: "ทำอาหาร",
+    fashion: "แฟชั่น", hiking: "เดินป่า", yoga: "โยคะ", dancing: "เต้น",
+    coffee: "กาแฟ", dogs: "สุนัข", cats: "แมว",
+    movies: "ดูหนัง", cycling: "ปั่นจักรยาน", wine: "ไวน์", volunteering: "จิตอาสา",
+    podcasts: "พอดแคสต์", wellness: "สุขภาพ", running: "วิ่ง", "board games": "บอร์ดเกม",
+  },
 };
 
 /**

@@ -10,8 +10,10 @@ import { fr } from "../i18n/locales/fr";
 import { vi } from "../i18n/locales/vi";
 import { pt } from "../i18n/locales/pt";
 import { nl } from "../i18n/locales/nl";
+import { th } from "../i18n/locales/th";
+import { i18n, SUPPORTED_LANGUAGES } from "../i18n";
 
-const locales = { en, es, ar, zh, ru, fr, vi, pt, nl };
+const locales = { en, es, ar, zh, ru, fr, vi, pt, nl, th };
 const keys = new Set(
   ["branches", "dashboard", "setup"].flatMap((screen) => {
     const source = readFileSync(
@@ -37,4 +39,15 @@ test.each(Object.keys(locales))("branch labels resolve in %s without raw keys", 
     expect(value.length).toBeGreaterThan(0);
     expect(value).not.toMatch(/\{\{/);
   }
+});
+
+test("Thai is selectable and its bundled translations are active", () => {
+  expect(SUPPORTED_LANGUAGES).toContainEqual({
+    code: "th",
+    label: "Thai",
+    native: "ไทย",
+    rtl: false,
+  });
+  expect(i18n.t("common.cancel", { locale: "th" })).toBe("ยกเลิก");
+  expect(th.interestLabels.coffee).toBe("กาแฟ");
 });
