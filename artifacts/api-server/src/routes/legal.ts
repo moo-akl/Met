@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { eq, and } from "drizzle-orm";
+import { eq, and, or, isNull } from "drizzle-orm";
 import {
   communityEventsTable,
   db,
@@ -547,6 +547,10 @@ router.get("/event-invite/:token", async (req: Request, res: Response): Promise<
     location: string | null;
     imageUrl: string | null;
   } | null = null;
+  let privatePlan: {
+    title: string;
+    imageUrl: string | null;
+  } | null = null;
   try {
     const [event] = await db
       .select({
@@ -555,35 +559,53 @@ router.get("/event-invite/:token", async (req: Request, res: Response): Promise<
         startsAt: communityEventsTable.startsAt,
         location: communityEventsTable.location,
         imageUrl: communityEventsTable.imageUrl,
+        galleryPhotos: communityEventsTable.galleryPhotos,
+        visibility: communityEventsTable.visibility,
       })
       .from(communityEventsTable)
       .where(and(
         eq(communityEventsTable.inviteTokenHash, hashEventInviteToken(token)),
-        eq(communityEventsTable.visibility, "public"),
-        eq(communityEventsTable.joinApprovalRequired, true),
         eq(communityEventsTable.verifiedExplorersOnly, false),
         eq(communityEventsTable.isHidden, false),
+        or(
+          and(
+            eq(communityEventsTable.visibility, "public"),
+            eq(communityEventsTable.joinApprovalRequired, true),
+          ),
+          and(
+            eq(communityEventsTable.visibility, "invite_only"),
+            eq(communityEventsTable.joinApprovalRequired, false),
+            isNull(communityEventsTable.invitePasscodeHash),
+          ),
+        ),
       ))
       .limit(1);
-    const startsAt = event?.startsAt ?? null;
-    publicHangout =
-      event &&
-      typeof event.title === "string" &&
-      startsAt &&
-      Number.isFinite(startsAt.getTime())
-        ? {
-            title: event.title,
-            description: event.description ?? null,
-            startsAt,
-            location: event.location ?? null,
-            imageUrl: event.imageUrl ?? null,
-          }
-        : null;
+    if (event?.visibility === "invite_only" && event.title) {
+      privatePlan = {
+        title: event.title,
+        imageUrl: event.galleryPhotos?.[0] ?? event.imageUrl ?? null,
+      };
+    } else {
+      const startsAt = event?.startsAt ?? null;
+      publicHangout =
+        event &&
+        typeof event.title === "string" &&
+        startsAt &&
+        Number.isFinite(startsAt.getTime())
+          ? {
+              title: event.title,
+              description: event.description ?? null,
+              startsAt,
+              location: event.location ?? null,
+              imageUrl: event.galleryPhotos?.[0] ?? event.imageUrl ?? null,
+            }
+          : null;
+    }
   } catch (error) {
-    req.log?.warn({ error }, "Could not load public Hangout share preview");
+    req.log?.warn({ error }, "Could not load event share preview");
   }
-  const previewTitle = publicHangout
-    ? escapeHtml(publicHangout.title)
+  const previewTitle = publicHangout || privatePlan
+    ? escapeHtml((publicHangout ?? privatePlan)!.title)
     : "You’re invited to Met";
   const previewDescription = publicHangout
     ? escapeHtml(
@@ -601,11 +623,15 @@ router.get("/event-invite/:token", async (req: Request, res: Response): Promise<
           publicHangout.description?.trim(),
         ].filter(Boolean).join(" · "),
       )
-    : "Open your invitation in Met to see the details.";
+    : privatePlan
+      ? "Open this private plan in Met to see the details."
+      : "Open your invitation in Met to see the details.";
   const previewImage = escapeHtml(
     publicHangout
       ? resolveEventPreviewImageUrl(publicHangout.imageUrl)
-      : DEFAULT_EVENT_PREVIEW_IMAGE,
+      : privatePlan
+        ? resolveEventPreviewImageUrl(privatePlan.imageUrl)
+        : DEFAULT_EVENT_PREVIEW_IMAGE,
   );
   const previewUrl = escapeHtml(
     new URL(req.originalUrl, CANONICAL_APP_ORIGIN).toString(),
@@ -617,6 +643,13 @@ router.get("/event-invite/:token", async (req: Request, res: Response): Promise<
         <h1>${previewTitle}</h1>
         <p>${previewDescription}</p>
         <p>Open Met to request to join. The host still approves every request.</p>
+      </section>`
+    : privatePlan
+      ? `<section class="event">
+        ${privatePlan.imageUrl ? `<img src="${previewImage}" alt="${escapeHtml(privatePlan.title)}" />` : ""}
+        <p class="eyebrow">PRIVATE PLAN INVITATION</p>
+        <h1>${previewTitle}</h1>
+        <p>Open Met to see the plan details and respond to the invitation.</p>
       </section>`
     : `<section class="event">
         <div class="mark" aria-hidden="true">M</div>

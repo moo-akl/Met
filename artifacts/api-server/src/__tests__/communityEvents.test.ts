@@ -2057,6 +2057,88 @@ describe.runIf(hasDatabase)("community event permissions and privacy", () => {
     expect(response.body).toEqual({ message: "Invitation not found." });
   });
 
+  it("lets a Plan owner create its share link when they share it later", async () => {
+    const eventBody = {
+      title: "A plan shared after creation",
+      startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+      visibility: "invite_only",
+      inviteeUids: [INVITEE_UID],
+      inviteLinkEnabled: false,
+    };
+    const created = await request(app)
+      .post("/api/events")
+      .set(uidHeader(OWNER_UID))
+      .send(eventBody)
+      .expect(201);
+    const eventId = created.body.id as number;
+
+    await request(app)
+      .post(`/api/community-events/${eventId}/invite-link`)
+      .set(uidHeader(OTHER_UID))
+      .expect(404);
+
+    const sharedLink = await request(app)
+      .post(`/api/community-events/${eventId}/invite-link`)
+      .set(uidHeader(OWNER_UID))
+      .expect(200);
+    expect(sharedLink.body.passcodeRequired).toBe(false);
+
+    const token = new URL(sharedLink.body.url as string).pathname.split("/").pop()!;
+    const resolved = await request(app)
+      .post("/api/event-invites/resolve")
+      .send({ token })
+      .expect(200);
+    expect(resolved.body.event).toMatchObject({
+      id: eventId,
+      title: eventBody.title,
+      joinApprovalRequired: false,
+    });
+  });
+
+  it("adds newly selected connections to a Plan and notifies them", async () => {
+    const eventBody = {
+      title: "A plan with a new connection",
+      startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+      visibility: "invite_only",
+      inviteeUids: [],
+      inviteLinkEnabled: true,
+    };
+    const created = await request(app)
+      .post("/api/events")
+      .set(uidHeader(OWNER_UID))
+      .send(eventBody)
+      .expect(201);
+    const eventId = created.body.id as number;
+
+    await request(app)
+      .put(`/api/community-events/${eventId}`)
+      .set(uidHeader(OWNER_UID))
+      .send({ ...eventBody, inviteeUids: [INVITEE_UID] })
+      .expect(200);
+
+    const ownerManage = await request(app)
+      .get(`/api/community-events/${eventId}/manage`)
+      .set(uidHeader(OWNER_UID))
+      .expect(200);
+    expect(ownerManage.body.inviteeUids).toEqual([INVITEE_UID]);
+
+    const notices = await db
+      .select({ data: notificationInboxTable.data })
+      .from(notificationInboxTable)
+      .where(eq(notificationInboxTable.uid, INVITEE_UID));
+    expect(notices).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          data: expect.objectContaining({
+            type: "event_invitation",
+            eventId: String(eventId),
+            eventType: "member",
+          }),
+        }),
+      ]),
+    );
+  });
+
   it("lets guests share and report public community events", async () => {
     const eventBody = {
       title: "Open community gathering",

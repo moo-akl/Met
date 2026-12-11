@@ -138,6 +138,7 @@ export const zh: LocaleTree = {
     networks: "活动",
     events: {
       friendPlanTitle: "仅好友可见的计划",
+      planShareMessage: "来 Met 和我一起参加「{{title}}」。",
       friendPlanHint: "邀请你的连接，或创建私人链接并通过任意应用分享。只有受邀者才能打开计划。",
       localDraftTitle: "从你的想法开始",
       localDraftSubtitle: "根据你自己的文字生成一份简单草稿。",
@@ -282,6 +283,10 @@ export const zh: LocaleTree = {
       starts: "开始时间",
       location: "地点",
       inviteMatches: "邀请联系人",
+      inviteConnections: "邀请联系人",
+      addSelectedInvitees: "添加邀请",
+      noNewConnections: "你已邀请所有联系人。",
+      invitesAdded: "邀请已发送。",
       inviteSelectedCount: "已选择 {{count}} 人",
       noMatches: "没有可邀请的联系人",
       inviteLinkTitle: "可分享的活动邀请链接",
@@ -1738,7 +1743,10 @@ export const zh: LocaleTree = {
   },
 
   trophies: {
-    title: "奖杯",
+    title: "奖励收藏",
+    countSummary: "已获得 {{count}} 项奖励",
+    openCollection: "查看全部奖励",
+    venueFallback: "场所奖励",
     empty: "在最喜欢的地方签到，排名第一，赢取奖杯！",
     loading: "正在加载奖杯…",
     howToWinTitle: "如何赢取奖杯",

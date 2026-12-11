@@ -1,12 +1,11 @@
 /**
  * TrophyCase
  *
- * Shows a pressable summary row ("Trophies →") on the profile page.
- * Tapping opens a full-screen modal with the trophy grid, a public/private
- * visibility toggle, and a how-to-win hint.
+ * Shows a compact circular rewards launcher on the profile page.
+ * Tapping opens a full-screen modal with the trophy grid, profile visibility
+ * setting, and a how-to-win hint.
  */
 
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Animated,
@@ -49,8 +48,6 @@ const TROPHY_COLORS: Record<string, { bg: string; border: string; text: string; 
   Silver: { bg: "#1A1A22", border: "#C0C0C0", text: "#D8D8D8", glow: "rgba(192,192,192,0.25)" },
   Bronze: { bg: "#1E1200", border: "#CD7F32", text: "#CD7F32", glow: "rgba(205,127,50,0.25)" },
 };
-
-const VISIBILITY_KEY = "met:trophies_public:v1";
 
 // ---------------------------------------------------------------------------
 // SVG Trophy Cup icon
@@ -126,6 +123,7 @@ function GoldShine({ children }: { children: React.ReactNode }) {
 // ---------------------------------------------------------------------------
 
 function TrophyCard({ trophy }: { trophy: Trophy }) {
+  const { t } = useT();
   const colors = TROPHY_COLORS[trophy.trophyType] ?? TROPHY_COLORS.Bronze!;
   const [year, month] = trophy.monthYear.split("-");
   const date = new Date(Number(year), Number(month) - 1);
@@ -140,7 +138,7 @@ function TrophyCard({ trophy }: { trophy: Trophy }) {
     >
       <TrophyCupIcon color={colors.text} size={32} />
       <Text style={[styles.hubName, { color: colors.text }]} numberOfLines={2}>
-        {trophy.hubName ?? trophy.hubId}
+        {trophy.hubName?.trim() || t("trophies.venueFallback")}
       </Text>
       <Text style={styles.monthLabel}>{monthLabel}</Text>
       <Text style={[styles.rankLabel, { color: colors.text }]}>
@@ -200,24 +198,23 @@ function HowToWinCard() {
 interface Props {
   trophies: Trophy[];
   loading?: boolean;
+  isPublic: boolean;
+  onChangePublic: (isPublic: boolean) => void;
 }
 
-export function TrophyCase({ trophies, loading }: Props) {
+export function TrophyCase({
+  trophies,
+  loading,
+  isPublic,
+  onChangePublic,
+}: Props) {
   const { t } = useT();
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const [modalVisible, setModalVisible] = useState(false);
-  const [isPublic, setIsPublic] = useState(true);
-
-  useEffect(() => {
-    AsyncStorage.getItem(VISIBILITY_KEY).then((val) => {
-      if (val !== null) setIsPublic(val === "1");
-    });
-  }, []);
 
   const handleToggleVisibility = (val: boolean) => {
-    setIsPublic(val);
-    void AsyncStorage.setItem(VISIBILITY_KEY, val ? "1" : "0");
+    onChangePublic(val);
   };
 
   if (loading) {
@@ -236,31 +233,37 @@ export function TrophyCase({ trophies, loading }: Props) {
 
   return (
     <>
-      {/* Pressable summary row that opens the trophy details sheet */}
-      <Pressable
-        onPress={() => setModalVisible(true)}
-        accessibilityRole="button"
-        style={({ pressed }) => [
-          styles.rowWrap,
-          {
-            backgroundColor: colors.card,
-            borderColor: colors.border,
-            opacity: pressed ? 0.82 : 1,
-            transform: [{ scale: pressed ? 0.98 : 1 }],
-          },
-        ]}
-      >
-        <TrophyCupIcon color={TROPHY_COLORS.Gold!.text} size={18} />
-        <Text style={[styles.rowTitle, { color: colors.foreground, flex: 1 }]}>
-          {t("trophies.title")}
-        </Text>
-        {count > 0 && (
-          <View style={[styles.countBadge, { backgroundColor: colors.primary + "22" }]}>
-            <Text style={[styles.countBadgeText, { color: colors.primary }]}>{count}</Text>
+      <View style={styles.collectionRow}>
+        <View style={styles.collectionCopy}>
+          <Text style={[styles.rowTitle, { color: colors.foreground }]}>
+            {t("trophies.title")}
+          </Text>
+          <Text style={[styles.rowMeta, { color: colors.mutedForeground }]}>
+            {t("trophies.countSummary", { count })}
+          </Text>
+        </View>
+        <Pressable
+          onPress={() => setModalVisible(true)}
+          accessibilityRole="button"
+          accessibilityLabel={`${t("trophies.title")}: ${count}`}
+          accessibilityHint={t("trophies.openCollection")}
+          testID="profile-rewards-open"
+          style={({ pressed }) => [
+            styles.collectionButton,
+            {
+              backgroundColor: colors.primarySoft,
+              borderColor: colors.border,
+              opacity: pressed ? 0.82 : 1,
+              transform: [{ scale: pressed ? 0.96 : 1 }],
+            },
+          ]}
+        >
+          <TrophyCupIcon color={colors.primary} size={23} />
+          <View style={[styles.countBadge, { backgroundColor: colors.primary }]}>
+            <Text style={[styles.countBadgeText, { color: colors.primaryForeground }]}>{count}</Text>
           </View>
-        )}
-        <Feather name="chevron-right" size={16} color={colors.mutedForeground} />
-      </Pressable>
+        </Pressable>
+      </View>
 
       {/* Full-screen modal with trophies grid + visibility toggle */}
       <Modal
@@ -353,6 +356,25 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
   },
+  collectionRow: {
+    minHeight: 64,
+    marginHorizontal: 16,
+    marginBottom: 8,
+    paddingHorizontal: 4,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 14,
+  },
+  collectionCopy: { flex: 1, gap: 4 },
+  collectionButton: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   rowTitle: {
     fontSize: 14,
     fontWeight: "600",
@@ -362,9 +384,15 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   countBadge: {
+    position: "absolute",
+    top: -2,
+    right: -4,
+    minWidth: 20,
+    height: 20,
     borderRadius: 10,
     paddingHorizontal: 8,
-    paddingVertical: 2,
+    alignItems: "center",
+    justifyContent: "center",
   },
   countBadgeText: {
     fontSize: 12,

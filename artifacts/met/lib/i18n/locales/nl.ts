@@ -138,6 +138,7 @@ export const nl: LocaleTree = {
     networks: "Evenementen",
     events: {
       friendPlanTitle: "Plan alleen voor vrienden",
+      planShareMessage: "Ga met me mee naar {{title}} op Met.",
       friendPlanHint: "Nodig connecties uit of maak een privékoppeling om via elke app te delen. Alleen uitgenodigde mensen kunnen het plan openen.",
       localDraftTitle: "Begin met je idee",
       localDraftSubtitle: "Een eenvoudige eerste versie, gemaakt met jouw eigen woorden.",
@@ -283,6 +284,10 @@ export const nl: LocaleTree = {
       starts: "Begint",
       location: "Locatie",
       inviteMatches: "Connecties uitnodigen",
+      inviteConnections: "Connecties uitnodigen",
+      addSelectedInvitees: "Uitnodigingen toevoegen",
+      noNewConnections: "Je hebt al je connecties uitgenodigd.",
+      invitesAdded: "Uitnodigingen verzonden.",
       inviteSelectedCount: "{{count}} geselecteerd",
       noMatches: "Geen connecties om uit te nodigen",
       inviteLinkTitle: "Deelbare uitnodigingslink",
@@ -1790,7 +1795,10 @@ export const nl: LocaleTree = {
   },
 
   trophies: {
-    title: "Trofeeën",
+    title: "Beloningen",
+    countSummary: "{{count}} beloningen verdiend",
+    openCollection: "Alle beloningen bekijken",
+    venueFallback: "Locatiebeloning",
     empty: "Check in op je favoriete plek, eindig eerste en win trofeeën!",
     loading: "Trofeeën laden…",
     howToWinTitle: "Hoe win je trofeeën",

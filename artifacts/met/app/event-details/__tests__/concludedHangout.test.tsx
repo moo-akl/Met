@@ -52,6 +52,13 @@ let mockRouteParams: { eventType: string; id: string; approxDistance?: string } 
   eventType: "member",
   id: "42",
 };
+let mockEncounters: Array<{
+  id: string;
+  realName: string;
+  photoUri: string;
+  status: string;
+}> = [];
+let mockPlanManageData: Record<string, unknown> | undefined;
 const mockQueryClient = { invalidateQueries: jest.fn().mockResolvedValue(undefined) };
 const mockRouter = { back: jest.fn(), push: jest.fn(), replace: jest.fn() };
 const mockRequestLocationPermission = jest.fn();
@@ -59,6 +66,7 @@ const mockOpenVenueManager = jest.fn();
 const mockWelcomeNoteStorage = new Map<string, string>();
 const mockDeleteMemberEvent = jest.fn();
 const mockDeleteVenueEvent = jest.fn();
+const mockUpdateCommunityEvent = jest.fn();
 const mockLightColors = {
   background: "#fff",
   border: "#ddd",
@@ -132,6 +140,14 @@ jest.mock("@tanstack/react-query", () => ({
         error: undefined,
       };
     }
+    if (options.queryKey?.[0] === "event-edit-options") {
+      return {
+        data: mockPlanManageData,
+        isLoading: false,
+        error: undefined,
+        refetch: jest.fn().mockResolvedValue({}),
+      };
+    }
     return { data: undefined, isLoading: false, error: undefined };
   },
   useQueryClient: () => mockQueryClient,
@@ -159,7 +175,7 @@ jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: mockBottomInset }),
 }));
 jest.mock("@/contexts/AppContext", () => ({
-  useApp: () => ({ authedUid: "guest-user" }),
+  useApp: () => ({ authedUid: "guest-user", encounters: mockEncounters }),
 }));
 jest.mock("@/hooks/useColors", () => ({
   useColors: () => mockColors,
@@ -206,6 +222,10 @@ jest.mock("@workspace/api-client-react", () => ({
   useDeleteVenueOwnerMeEvent: () => ({ mutate: mockDeleteVenueEvent, isPending: false }),
   useCreateCommunityEventInviteLink: () => ({ mutateAsync: jest.fn(), isPending: false }),
   useCreateVenueOwnerEventInviteLink: () => ({ mutateAsync: jest.fn(), isPending: false }),
+  useUpdateCommunityEvent: () => ({
+    mutateAsync: mockUpdateCommunityEvent,
+    isPending: false,
+  }),
   useReportCommunityEvent: () => ({ mutateAsync: jest.fn(), isPending: false }),
   useRsvpCommunityEvent: () => ({ mutateAsync: jest.fn(), isPending: false }),
   useRateCommunityEventHost: () => ({ mutateAsync: jest.fn(), isPending: false }),
@@ -252,6 +272,9 @@ describe("event detail layouts", () => {
       .mockResolvedValue({ success: true });
     mockEvent = { ...baseEvent };
     mockRouteParams = { eventType: "member", id: "42" };
+    mockEncounters = [];
+    mockPlanManageData = undefined;
+    mockUpdateCommunityEvent.mockReset().mockResolvedValue({});
     mockRequestLocationPermission.mockClear();
     mockColors = { ...mockLightColors };
     mockBottomInset = 0;
@@ -307,6 +330,58 @@ describe("event detail layouts", () => {
       typeof root.root.findByProps({ testID: "event-detail-location-cell" }).props.onPress,
     ).toBe("function");
 
+    act(() => root.unmount());
+  });
+
+  it("lets a Plan creator invite connected people after creation", async () => {
+    mockEvent = {
+      ...baseEvent,
+      ownerUid: "guest-user",
+      joinApprovalRequired: false,
+      visibility: "invite_only",
+    };
+    mockEncounters = [
+      {
+        id: "new-connection",
+        realName: "New Connection",
+        photoUri: "https://example.test/connection.jpg",
+        status: "connected",
+      },
+    ];
+    mockPlanManageData = {
+      title: mockEvent.title,
+      startsAt: mockEvent.startsAt,
+      visibility: "invite_only",
+      inviteeUids: ["already-invited"],
+      inviteLinkEnabled: false,
+      joinApprovalRequired: false,
+      verifiedExplorersOnly: false,
+    };
+    const root = renderScreen();
+
+    expect(root.root.findByProps({ testID: "button-invite-plan-connections" })).toBeTruthy();
+    expect(root.root.findByProps({ testID: "button-share-event" })).toBeTruthy();
+    act(() => {
+      root.root
+        .findByProps({ testID: "button-invite-plan-connections" })
+        .props.onPress();
+    });
+    act(() => {
+      root.root.findByProps({ testID: "invite-person-new-connection" }).props.onPress();
+    });
+    await act(async () => {
+      root.root.findByProps({ testID: "invite-people-confirm" }).props.onPress();
+      await Promise.resolve();
+    });
+
+    expect(mockUpdateCommunityEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventId: 42,
+        data: expect.objectContaining({
+          inviteeUids: ["already-invited", "new-connection"],
+        }),
+      }),
+    );
     act(() => root.unmount());
   });
 

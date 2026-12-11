@@ -138,6 +138,7 @@ export const pt: LocaleTree = {
     networks: "Eventos",
     events: {
       friendPlanTitle: "Plano só para amigos",
+      planShareMessage: "Vem comigo para {{title}} no Met.",
       friendPlanHint: "Convide suas conexões ou crie um link privado para compartilhar em qualquer app. Só as pessoas convidadas podem abrir o plano.",
       localDraftTitle: "Comece pela sua ideia",
       localDraftSubtitle: "Um rascunho simples feito com as suas próprias palavras.",
@@ -283,6 +284,10 @@ export const pt: LocaleTree = {
       starts: "Começa",
       location: "Local",
       inviteMatches: "Convidar conexões",
+      inviteConnections: "Convidar conexões",
+      addSelectedInvitees: "Adicionar convites",
+      noNewConnections: "Você já convidou todas as suas conexões.",
+      invitesAdded: "Convites enviados.",
       inviteSelectedCount: "{{count}} selecionados",
       noMatches: "Não há conexões para convidar",
       inviteLinkTitle: "Link de convite compartilhável",
@@ -1788,7 +1793,10 @@ export const pt: LocaleTree = {
   },
 
   trophies: {
-    title: "Troféus",
+    title: "Coleção de recompensas",
+    countSummary: "Recompensas recebidas: {{count}}",
+    openCollection: "Ver todas as recompensas",
+    venueFallback: "Recompensa do local",
     empty: "Faça check-in no seu lugar favorito, fique em 1º e ganhe troféus!",
     loading: "Carregando troféus…",
     howToWinTitle: "Como ganhar troféus",

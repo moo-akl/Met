@@ -504,7 +504,7 @@ export default function HomeScreen() {
                 testID="home-metric-rankings"
                 accessibilityRole="button"
                 accessibilityLabel={t("home.statA11y", {
-                  label: t("home.checkInsMetric"),
+                  label: t("home.myRankingsTitle"),
                   value: weeklyRankings ? weeklyCheckinCount : "—",
                 })}
                 accessibilityHint={t("home.myRankingsTitle")}
@@ -517,8 +517,8 @@ export default function HomeScreen() {
                     ? <ActivityIndicator size="small" color={colors.primary} />
                     : <Text style={[styles.metricValue, { color: colors.text }]}>{weeklyRankings ? weeklyCheckinCount.toLocaleString() : "—"}</Text>}
                 </View>
-                <Text style={[styles.metricLabel, { color: text }]}>{t("home.checkInsMetric")}</Text>
-                <Text style={[styles.metricHint, { color: muted }]}>{t("home.myRankingsTitle")}</Text>
+                <Text style={[styles.metricLabel, { color: text }]}>{t("home.myRankingsTitle")}</Text>
+                <Text style={[styles.metricHint, { color: muted }]}>{t("home.myRankingsSubtitle")}</Text>
               </Pressable>
 
               <Pressable

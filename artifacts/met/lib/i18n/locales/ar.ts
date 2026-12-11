@@ -138,6 +138,7 @@ export const ar: LocaleTree = {
     networks: "الفعاليات",
     events: {
       friendPlanTitle: "خطة للأصدقاء فقط",
+      planShareMessage: "انضم إليّ في {{title}} على Met.",
       friendPlanHint: "ادعُ اتصالاتك أو أنشئ رابطًا خاصًا لمشاركته عبر أي تطبيق. لا يمكن فتح الخطة إلا للمدعوين.",
       localDraftTitle: "ابدأ بفكرتك",
       localDraftSubtitle: "مسودة بسيطة مبنية على كلماتك.",
@@ -283,6 +284,10 @@ export const ar: LocaleTree = {
       starts: "تبدأ",
       location: "المكان",
       inviteMatches: "دعوة الاتصالات",
+      inviteConnections: "دعوة الأصدقاء المتصلين",
+      addSelectedInvitees: "إضافة الدعوات",
+      noNewConnections: "لقد دعوت جميع الأشخاص المتصلين بك.",
+      invitesAdded: "تم إرسال الدعوات.",
       inviteSelectedCount: "{{count}} محدد",
       noMatches: "لا توجد اتصالات لدعوتها",
       inviteLinkTitle: "رابط دعوة قابل للمشاركة",
@@ -1790,7 +1795,10 @@ export const ar: LocaleTree = {
   },
 
   trophies: {
-    title: "الكؤوس",
+    title: "مجموعة المكافآت",
+    countSummary: "عدد المكافآت: {{count}}",
+    openCollection: "عرض كل المكافآت",
+    venueFallback: "مكافأة من مكان",
     empty: "سجّل حضورك في مكانك المفضل، احتل المرتبة الأولى، واربح كأسك!",
     loading: "جار تحميل الكؤوس...",
     howToWinTitle: "كيف تفوز بالكؤوس",

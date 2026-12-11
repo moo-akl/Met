@@ -138,6 +138,7 @@ export const vi: LocaleTree = {
     networks: "Sự kiện",
     events: {
       friendPlanTitle: "Kế hoạch riêng cho bạn bè",
+      planShareMessage: "Cùng tham gia {{title}} với tôi trên Met.",
       friendPlanHint: "Mời các kết nối hoặc tạo liên kết riêng tư để chia sẻ qua bất kỳ ứng dụng nào. Chỉ người được mời mới mở được kế hoạch.",
       localDraftTitle: "Bắt đầu từ ý tưởng của bạn",
       localDraftSubtitle: "Bản nháp đơn giản được tạo từ chính lời bạn viết.",
@@ -283,6 +284,10 @@ export const vi: LocaleTree = {
       starts: "Bắt đầu",
       location: "Địa điểm",
       inviteMatches: "Mời kết nối",
+      inviteConnections: "Mời kết nối",
+      addSelectedInvitees: "Thêm lời mời",
+      noNewConnections: "Bạn đã mời tất cả kết nối.",
+      invitesAdded: "Đã gửi lời mời.",
       inviteSelectedCount: "Đã chọn {{count}}",
       noMatches: "Chưa có kết nối để mời",
       inviteLinkTitle: "Liên kết lời mời có thể chia sẻ",
@@ -1790,7 +1795,10 @@ export const vi: LocaleTree = {
   },
 
   trophies: {
-    title: "Cúp",
+    title: "Bộ sưu tập phần thưởng",
+    countSummary: "Đã nhận {{count}} phần thưởng",
+    openCollection: "Xem tất cả phần thưởng",
+    venueFallback: "Phần thưởng tại địa điểm",
     empty: "Check-in tại địa điểm yêu thích, dẫn đầu bảng xếp hạng và nhận cúp!",
     loading: "Đang tải cúp…",
     howToWinTitle: "Cách giành cúp",

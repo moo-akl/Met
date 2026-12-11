@@ -2214,40 +2214,60 @@ router.post(
       res.status(404).json({ message: "Event not found" });
       return;
     }
-    const ownerCanSharePrivateEvent =
+    const ownerCanSharePrivatePlan =
       event.visibility === "invite_only" &&
       event.ownerUid === uid &&
-      Boolean(event.inviteTokenHash && event.inviteTokenEncrypted);
-    if (event.visibility === "invite_only" && !ownerCanSharePrivateEvent) {
-      res.status(409).json({ message: "Invite link is disabled for this event." });
+      !event.joinApprovalRequired;
+    if (event.visibility === "invite_only" && !ownerCanSharePrivatePlan) {
+      res.status(404).json({ message: "Event not found" });
       return;
     }
     try {
       let token: string;
       let passcodeRequired: boolean;
-      if (event.visibility === "public" && (!event.inviteTokenHash || !event.inviteTokenEncrypted)) {
-        const fields = createEventInviteLinkFields();
+      if (!event.inviteTokenHash || !event.inviteTokenEncrypted) {
+        const tokenFields = createEventInviteLinkFields();
+        const fields =
+          event.visibility === "invite_only"
+            ? {
+                ...tokenFields,
+                invitePasscodeSalt: event.invitePasscodeSalt,
+                invitePasscodeHash: event.invitePasscodeHash,
+              }
+            : tokenFields;
         const [created] = await db
           .update(communityEventsTable)
           .set(fields)
           .where(and(
             eq(communityEventsTable.id, event.id),
-            eq(communityEventsTable.visibility, "public"),
+            eq(communityEventsTable.visibility, event.visibility),
             eq(communityEventsTable.isHidden, false),
-            isNull(communityEventsTable.inviteTokenHash),
+            ...(event.visibility === "invite_only"
+              ? [eq(communityEventsTable.ownerUid, uid)]
+              : []),
+            ...(event.inviteTokenHash
+              ? [eq(communityEventsTable.inviteTokenHash, event.inviteTokenHash)]
+              : [isNull(communityEventsTable.inviteTokenHash)]),
           ))
           .returning({
             inviteTokenEncrypted: communityEventsTable.inviteTokenEncrypted,
+            invitePasscodeHash: communityEventsTable.invitePasscodeHash,
           });
         const stored = created?.inviteTokenEncrypted
           ? created
           : (await db
-              .select({ inviteTokenEncrypted: communityEventsTable.inviteTokenEncrypted })
+              .select({
+                inviteTokenEncrypted: communityEventsTable.inviteTokenEncrypted,
+                invitePasscodeHash: communityEventsTable.invitePasscodeHash,
+              })
               .from(communityEventsTable)
               .where(and(
                 eq(communityEventsTable.id, event.id),
-                eq(communityEventsTable.visibility, "public"),
+                eq(communityEventsTable.visibility, event.visibility),
                 eq(communityEventsTable.isHidden, false),
+                ...(event.visibility === "invite_only"
+                  ? [eq(communityEventsTable.ownerUid, uid)]
+                  : []),
               ))
               .limit(1))[0];
         if (!stored?.inviteTokenEncrypted) {
@@ -2255,14 +2275,10 @@ router.post(
           return;
         }
         token = decryptEventInviteToken(
-          created ? fields.inviteTokenEncrypted : stored.inviteTokenEncrypted,
+          stored.inviteTokenEncrypted,
         );
-        passcodeRequired = false;
+        passcodeRequired = Boolean(stored.invitePasscodeHash);
       } else {
-        if (!event.inviteTokenEncrypted) {
-          res.status(409).json({ message: "Invite link is disabled for this event." });
-          return;
-        }
         token = decryptEventInviteToken(event.inviteTokenEncrypted);
         passcodeRequired = Boolean(event.invitePasscodeHash);
       }

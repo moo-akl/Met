@@ -18,6 +18,8 @@ vi.mock("@workspace/db", () => ({
     startsAt: "communityStartsAt",
     location: "communityLocation",
     imageUrl: "communityImageUrl",
+    galleryPhotos: "communityGalleryPhotos",
+    invitePasscodeHash: "communityInvitePasscodeHash",
     inviteTokenHash: "communityInviteTokenHash",
     visibility: "communityVisibility",
     joinApprovalRequired: "communityJoinApprovalRequired",
@@ -116,6 +118,8 @@ describe("event invitation installation handoff page", () => {
       startsAt: new Date("2030-06-02T12:00:00.000Z"),
       location: "Lumphini Park",
       imageUrl: "https://cdn.example.test/hangout.jpg",
+      galleryPhotos: [],
+      visibility: "public",
     }]);
 
     const res = await request(app).get(`/event-invite/${token}`);
@@ -138,6 +142,30 @@ describe("event invitation installation handoff page", () => {
     expect(res.text).toContain('<meta property="og:title" content="You’re invited to Met" />');
     expect(res.text).toContain("Open your invitation in Met to see the details.");
     expect(res.text).not.toContain("private dinner address");
+  });
+
+  it("shows a private Plan title and cover without exposing its details", async () => {
+    mocks.chain.limit.mockResolvedValueOnce([{
+      title: "A quiet garden dinner",
+      description: "Bring the secret dessert.",
+      startsAt: new Date("2030-06-02T12:00:00.000Z"),
+      location: "Private dinner address",
+      imageUrl: null,
+      galleryPhotos: ["https://cdn.example.test/garden.jpg"],
+      visibility: "invite_only",
+    }]);
+
+    const res = await request(app).get(`/event-invite/${"d".repeat(43)}`);
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain(
+      '<meta property="og:title" content="A quiet garden dinner" />',
+    );
+    expect(res.text).toContain("https://cdn.example.test/garden.jpg");
+    expect(res.text).toContain("Open this private plan in Met to see the details.");
+    expect(res.text).not.toContain("Bring the secret dessert.");
+    expect(res.text).not.toContain("Private dinner address");
+    expect(res.text).not.toContain("June 2");
   });
 
   it("rejects malformed invitation tokens without rendering a continue link", async () => {

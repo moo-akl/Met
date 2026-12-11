@@ -2,7 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as Location from "expo-location";
 import { LinearGradient } from "expo-linear-gradient";
 import {
@@ -33,6 +33,7 @@ import { ManualPinPreview } from "@/components/LocationPinPickerModal";
 import { EventWelcomeNoteCard } from "@/components/EventWelcomeNoteCard";
 import { EventPhotoCarousel } from "@/components/EventPhotoCarousel";
 import { EventReviewSection } from "@/components/EventReviewSection";
+import InvitePeopleSheet from "@/components/InvitePeopleSheet";
 import { TrustScoreBadge } from "@/components/TrustScoreBadge";
 import { cancelEventReminder } from "@/lib/eventReminders";
 import { formatApproximateDistance } from "@/lib/hangoutDiscovery";
@@ -40,7 +41,10 @@ import {
   DEFAULT_EVENT_WELCOME_NOTE_STYLE,
   resolveEventWelcomeNoteStyle,
 } from "@/lib/eventWelcomeNoteStyle";
-import type { EventWelcomeNoteStyle } from "@workspace/api-client-react";
+import type {
+  CommunityEventInput,
+  EventWelcomeNoteStyle,
+} from "@workspace/api-client-react";
 import { formatRecurringPlanDate } from "@/lib/formatRecurringPlanDate";
 import {
   getActiveVenueBusinessHeaders,
@@ -64,6 +68,7 @@ import {
   useAcknowledgeEventWelcomeNote,
   useRequestToJoinCommunityEvent,
   useWithdrawCommunityEventJoinRequest,
+  useUpdateCommunityEvent,
   type EventFeedItem,
 } from "@workspace/api-client-react";
 
@@ -72,6 +77,7 @@ type RsvpStatus = "going" | "maybe" | "not_going";
 const WELCOME_NOTE_SEEN_KEY_PREFIX = "met:eventWelcomeNoteSeen:v1:";
 const WELCOME_NOTE_CLAIM_ATTEMPTS = 3;
 const HERO_TITLE_MAX_FONT_SCALE = 1.2;
+const EMPTY_INVITEE_UIDS: string[] = [];
 
 function getWelcomeNoteSeenKey(uid: string, eventType: "venue" | "member", eventId: number) {
   return `${WELCOME_NOTE_SEEN_KEY_PREFIX}${encodeURIComponent(uid)}:${eventType}:${eventId}`;
@@ -99,13 +105,16 @@ export default function EventDetailsScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { t, lang } = useT();
-  const { authedUid } = useApp();
+  const { authedUid, encounters } = useApp();
   const [actionError, setActionError] = useState("");
   const [reportPending, setReportPending] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [rsvpPending, setRsvpPending] = useState(false);
   const [joinRequestPending, setJoinRequestPending] = useState(false);
   const [checkinPending, setCheckinPending] = useState(false);
+  const [inviteConnectionsVisible, setInviteConnectionsVisible] = useState(false);
+  const [selectedConnectionUids, setSelectedConnectionUids] = useState<string[]>([]);
+  const [inviteConnectionsPending, setInviteConnectionsPending] = useState(false);
   const [startedEventKey, setStartedEventKey] = useState("");
   const [welcomeNote, setWelcomeNote] = useState<string | null>(null);
   const [welcomeNoteStyle, setWelcomeNoteStyle] = useState<EventWelcomeNoteStyle>(
@@ -450,6 +459,19 @@ export default function EventDetailsScreen() {
     ...getGetCommunityEventForEditQueryOptions(isValidRoute ? eventId : 0),
     enabled: isOwner && event?.eventType === "member",
   });
+  const updateCommunityEvent = useUpdateCommunityEvent();
+  const ownerInviteeUids = ownerManageQuery.data?.inviteeUids;
+  const alreadyInvitedUids = ownerInviteeUids ?? EMPTY_INVITEE_UIDS;
+  const inviteableConnections = useMemo(() => {
+    const alreadyInvited = new Set(ownerInviteeUids ?? EMPTY_INVITEE_UIDS);
+    return encounters
+      .filter((person) => person.status === "connected" && !alreadyInvited.has(person.id))
+      .map((person) => ({
+        id: person.id,
+        name: person.realName,
+        imageUri: person.photoUri,
+      }));
+  }, [ownerInviteeUids, encounters]);
   const shareInviteMutation = useCreateCommunityEventInviteLink();
   const shareVenueInviteMutation = useCreateVenueOwnerEventInviteLink({
     request: { headers: venueBusinessHeaders },
@@ -597,7 +619,7 @@ export default function EventDetailsScreen() {
       ? event.visibility === "public" || isOwner
       :
       event.visibility === "public" ||
-      (isOwner && ownerManageQuery.data?.inviteLinkEnabled)),
+      (isOwner && isFriendPlan)),
   );
   const canOpenPlanChat = Boolean(
     event?.eventType === "member" &&
@@ -647,12 +669,20 @@ export default function EventDetailsScreen() {
       if (event.eventType === "venue" && !event.placeId) {
         throw new Error("This venue event does not have a shareable venue link.");
       }
+      const isPlanLink = event.eventType === "member" && isFriendPlan;
+      let shareUrl = link.url;
+      if (isPlanLink) {
+        const versionedUrl = new URL(link.url);
+        versionedUrl.searchParams.set("preview", String(Date.now()));
+        shareUrl = versionedUrl.toString();
+      }
       const shareTitle =
-        event.visibility === "invite_only"
+        event.visibility === "invite_only" && !isPlanLink
           ? t("tabs.events.eventInvitation")
           : event.title;
-      const details =
-        event.visibility === "invite_only"
+      const details = isPlanLink
+        ? t("tabs.events.planShareMessage", { title: event.title })
+        : event.visibility === "invite_only"
           ? shareTitle
           : [
               event.title,
@@ -662,8 +692,8 @@ export default function EventDetailsScreen() {
               .filter(Boolean)
               .join("\n");
       await Share.share({
-        message: `${details}\n${link.url}`,
-        url: link.url,
+        message: `${details}\n${shareUrl}`,
+        url: shareUrl,
         title: shareTitle,
       });
       if (link.passcodeRequired) {
@@ -676,6 +706,63 @@ export default function EventDetailsScreen() {
       setActionError(
         error instanceof Error ? error.message : t("tabs.events.inviteLinkShareFailed"),
       );
+    }
+  };
+
+  const inviteSelectedConnections = async () => {
+    const current = ownerManageQuery.data;
+    if (
+      !event ||
+      event.eventType !== "member" ||
+      !isFriendPlan ||
+      !isOwner ||
+      !current ||
+      selectedConnectionUids.length === 0
+    ) {
+      return;
+    }
+    setInviteConnectionsPending(true);
+    try {
+      const data: CommunityEventInput = {
+        title: current.title,
+        description: current.description ?? null,
+        welcomeNote: current.welcomeNote ?? null,
+        welcomeNoteStyle: current.welcomeNoteStyle,
+        imageUrl: current.imageUrl ?? null,
+        galleryPhotos: current.galleryPhotos ?? [],
+        repeatFrequency: current.repeatFrequency ?? null,
+        recurrenceTimeZone: current.recurrenceTimeZone,
+        recurrenceEndDate: current.recurrenceEndDate ?? null,
+        contactPhone: current.contactPhone ?? null,
+        websiteUrl: current.websiteUrl ?? null,
+        publicEmail: current.publicEmail ?? null,
+        startsAt: current.startsAt,
+        endsAt: current.endsAt ?? null,
+        location: current.location ?? null,
+        locationPlaceId: current.locationPlaceId ?? null,
+        latitude: current.latitude ?? null,
+        longitude: current.longitude ?? null,
+        visibility: current.visibility,
+        inviteeUids: [...new Set([...alreadyInvitedUids, ...selectedConnectionUids])],
+        inviteLinkEnabled: current.inviteLinkEnabled,
+        joinApprovalRequired: current.joinApprovalRequired,
+        verifiedExplorersOnly: current.verifiedExplorersOnly,
+      };
+      await updateCommunityEvent.mutateAsync({ eventId: event.id, data });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: getGetEventsFeedQueryKey() }),
+        queryClient.invalidateQueries({
+          queryKey: getGetEventDetailsQueryKey(event.eventType, event.id),
+        }),
+        ownerManageQuery.refetch(),
+      ]);
+      setInviteConnectionsVisible(false);
+      setSelectedConnectionUids([]);
+      Alert.alert(t("tabs.events.invitesAdded"));
+    } catch {
+      Alert.alert(t("tabs.events.eventActionError"));
+    } finally {
+      setInviteConnectionsPending(false);
     }
   };
 
@@ -1377,6 +1464,7 @@ export default function EventDetailsScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`${t("common.share")}: ${event.title}`}
+                testID="button-share-event"
                 disabled={shareInviteMutation.isPending}
                 onPress={() => void shareEvent()}
                 style={[
@@ -1394,6 +1482,26 @@ export default function EventDetailsScreen() {
                 )}
                 <Text style={[styles.shareText, { color: colors.primary }]}>
                   {t("common.share")}
+                </Text>
+              </Pressable>
+            ) : null}
+            {isFriendPlan && isOwner ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t("tabs.events.inviteConnections")}
+                testID="button-invite-plan-connections"
+                onPress={() => {
+                  setSelectedConnectionUids([]);
+                  setInviteConnectionsVisible(true);
+                }}
+                style={[
+                  styles.shareButton,
+                  { borderColor: colors.border, backgroundColor: colors.card },
+                ]}
+              >
+                <Feather name="user-plus" size={16} color={colors.primary} />
+                <Text style={[styles.shareText, { color: colors.primary }]}>
+                  {t("tabs.events.inviteConnections")}
                 </Text>
               </Pressable>
             ) : null}
@@ -1734,6 +1842,28 @@ export default function EventDetailsScreen() {
           </View>
         </View>
       </Modal>
+      {inviteConnectionsVisible ? (
+        <InvitePeopleSheet
+          visible
+          title={t("tabs.events.inviteConnections")}
+          people={inviteableConnections}
+          selectedIds={selectedConnectionUids}
+          onChangeSelectedIds={setSelectedConnectionUids}
+          onClose={() => {
+            setInviteConnectionsVisible(false);
+            setSelectedConnectionUids([]);
+          }}
+          onConfirm={() => void inviteSelectedConnections()}
+          confirmLabel={t("tabs.events.addSelectedInvitees")}
+          confirming={inviteConnectionsPending}
+          confirmDisabled={
+            inviteConnectionsPending ||
+            selectedConnectionUids.length === 0 ||
+            !ownerManageQuery.data
+          }
+          emptyLabel={t("tabs.events.noNewConnections")}
+        />
+      ) : null}
     </View>
   );
 }

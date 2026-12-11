@@ -1,6 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import React, { useMemo, useState } from "react";
 import {
+  ActivityIndicator,
   FlatList,
   Image,
   Modal,
@@ -29,8 +30,12 @@ type Props = {
   selectedIds: string[];
   onChangeSelectedIds: (ids: string[]) => void;
   onClose: () => void;
+  onConfirm?: () => void;
   emptyLabel: string;
   searchLabel?: string;
+  confirmLabel?: string;
+  confirming?: boolean;
+  confirmDisabled?: boolean;
 };
 
 export default function InvitePeopleSheet({
@@ -40,8 +45,12 @@ export default function InvitePeopleSheet({
   selectedIds,
   onChangeSelectedIds,
   onClose,
+  onConfirm,
   emptyLabel,
   searchLabel,
+  confirmLabel,
+  confirming = false,
+  confirmDisabled = false,
 }: Props) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -217,14 +226,25 @@ export default function InvitePeopleSheet({
         >
           <Pressable
             accessibilityRole="button"
-            onPress={onClose}
-            style={[styles.doneButton, { backgroundColor: colors.primary }]}
+            disabled={confirming || confirmDisabled}
+            onPress={onConfirm ?? onClose}
+            style={[
+              styles.doneButton,
+              {
+                backgroundColor: colors.primary,
+                opacity: confirming || confirmDisabled ? 0.6 : 1,
+              },
+            ]}
             testID="invite-people-confirm"
           >
-            <Text style={[styles.doneText, { color: colors.primaryForeground }]}>
-              {t("common.done")}
-              {selectedIds.length > 0 ? ` · ${selectedIds.length}` : ""}
-            </Text>
+            {confirming ? (
+              <ActivityIndicator size="small" color={colors.primaryForeground} />
+            ) : (
+              <Text style={[styles.doneText, { color: colors.primaryForeground }]}>
+                {confirmLabel ?? t("common.done")}
+                {!confirmLabel && selectedIds.length > 0 ? ` · ${selectedIds.length}` : ""}
+              </Text>
+            )}
           </Pressable>
         </View>
       </KeyboardAvoidingView>

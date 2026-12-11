@@ -139,6 +139,7 @@ export const th = {
     "networks": "กิจกรรม",
     "events": {
       "friendPlanTitle": "แผนสำหรับเพื่อนเท่านั้น",
+      "planShareMessage": "มาร่วม {{title}} กับฉันใน Met",
       "friendPlanHint": "เชิญเพื่อนหรือสร้างลิงก์ส่วนตัวเพื่อแชร์ในแอปต่างๆ เฉพาะคนที่ได้รับเชิญเท่านั้นที่จะเปิดแผนนี้ได้",
       "localDraftTitle": "เริ่มต้นจากไอเดียของคุณ",
       "localDraftSubtitle": "ร่างแผนแบบง่ายๆ จากคำพูดของคุณเอง",
@@ -282,6 +283,10 @@ export const th = {
       "starts": "เริ่ม",
       "location": "สถานที่",
       "inviteMatches": "เชิญเพื่อนที่เชื่อมต่อ",
+      "inviteConnections": "ชวนคนรู้จัก",
+      "addSelectedInvitees": "เพิ่มคำเชิญ",
+      "noNewConnections": "คุณได้เชิญคนรู้จักทั้งหมดแล้ว",
+      "invitesAdded": "ส่งคำเชิญแล้ว",
       "inviteSelectedCount": "เลือกแล้ว {{count}} คน",
       "noMatches": "ไม่มีเพื่อนที่เชื่อมต่อให้เชิญได้ในขณะนี้",
       "inviteLinkTitle": "ลิงก์คำเชิญที่แชร์ได้",
@@ -1700,7 +1705,10 @@ export const th = {
     "step2": "รายชื่อคนที่คุณเชื่อมต่อด้วยกันจะอยู่ที่นี่ แตะที่ชื่อเพื่อดูโปรไฟล์หรือเริ่มแชทได้เลย"
   },
   "trophies": {
-    "title": "ถ้วยรางวัล",
+    "title": "คอลเลกชันรางวัล",
+    "countSummary": "ได้รับรางวัล {{count}} รายการ",
+    "openCollection": "ดูรางวัลทั้งหมด",
+    "venueFallback": "รางวัลจากสถานที่",
     "empty": "ยังไม่มีถ้วยรางวัล หมั่นมาเช็คอินบ่อยๆ นะ!",
     "loading": "กำลังโหลดถ้วยรางวัล...",
     "howToWinTitle": "วิธีคว้าถ้วยรางวัล",

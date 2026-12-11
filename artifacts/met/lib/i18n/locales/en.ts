@@ -146,6 +146,7 @@ export const en = {
     events: {
       friendPlanTitle: "Friends-only plan",
       friendPlanHint: "Invite connections or create a private link to share in any app. Only invited people can open the plan.",
+      planShareMessage: "Join me for {{title}} on Met.",
       localDraftTitle: "Start with your idea",
       localDraftSubtitle: "A simple starting draft made from your own words.",
       localDraftPlaceholder: "e.g. Coffee and a walk by the water",
@@ -290,6 +291,10 @@ export const en = {
       starts: "Starts",
       location: "Location",
       inviteMatches: "Invite Connections",
+      inviteConnections: "Invite connections",
+      addSelectedInvitees: "Add invitations",
+      noNewConnections: "Everyone you’re connected with has already been invited.",
+      invitesAdded: "Invitations sent.",
       inviteSelectedCount: "{{count}} selected",
       noMatches: "No Connections available to invite",
       inviteLinkTitle: "Shareable invite link",
@@ -1831,7 +1836,10 @@ export const en = {
   },
 
   trophies: {
-    title: "Trophies",
+    title: "Rewards collection",
+    countSummary: "{{count}} rewards earned",
+    openCollection: "View all rewards",
+    venueFallback: "Venue reward",
     empty: "No trophies yet — keep checking in!",
     loading: "Loading trophies…",
     howToWinTitle: "How to Win Trophies",

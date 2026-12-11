@@ -156,14 +156,6 @@ export default function ProfileScreen() {
   const [saving, setSaving] = useState(false);
   const [showDragHint, setShowDragHint] = useState(false);
   const [upgradeModalVisible, setUpgradeModalVisible] = useState(false);
-  const [trophies, setTrophies] = useState<{
-    placeId: string;
-    placeName: string | null;
-    month: string;
-    rank: number;
-    checkinCount: number;
-  }[]>([]);
-
   const [myTrophies, setMyTrophies] = useState<Trophy[]>([]);
   const [myTrophiesLoading, setMyTrophiesLoading] = useState(false);
 
@@ -302,15 +294,6 @@ export default function ProfileScreen() {
     );
   };
 
-
-  // Fetch monthly champion trophies earned by this user.
-  useEffect(() => {
-    if (!authedUid) return;
-    api
-      .getChampionBadges({ uid: authedUid }, authedUid)
-      .then((badges) => setTrophies(badges))
-      .catch(() => {});
-  }, [authedUid]);
 
   // Fetch the new trophy collection (rank 1–3 monthly wins).
   useEffect(() => {
@@ -1178,132 +1161,14 @@ export default function ProfileScreen() {
         />
 
 
-        {trophies.length > 0 ? (
-          <View style={{ gap: 12, marginTop: 4 }}>
-            {/* Header row with public/private toggle */}
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <View
-                  style={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: 16,
-                    backgroundColor: colors.primarySoft,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Feather name="award" size={18} color={colors.primary} />
-                </View>
-                <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>
-                  Rewards Collection
-                </Text>
-              </View>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <Feather
-                  name={(profile?.rewardsPublic ?? true) ? "eye" : "eye-off"}
-                  size={13}
-                  color={colors.mutedForeground}
-                />
-                <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: colors.mutedForeground }}>
-                  {(profile?.rewardsPublic ?? true) ? "Public" : "Private"}
-                </Text>
-                <Switch
-                  value={profile?.rewardsPublic ?? true}
-                  onValueChange={async (val) => {
-                    if (!profile) return;
-                    await setProfile({ ...profile, rewardsPublic: val });
-                  }}
-                  trackColor={{ false: colors.muted, true: colors.primary }}
-                  thumbColor="#FFFFFF"
-                  ios_backgroundColor={colors.muted}
-                />
-              </View>
-            </View>
-            {trophies.map((trophy, i) => {
-              const rank = trophy.rank as 1 | 2 | 3;
-              const RANK_CONFIG = {
-                1: {
-                  bg: isDark ? "#342D1B" : "#FFF8E1",
-                  border: "#FFD700",
-                  accent: "#B8860B",
-                  label: "CHAMPION",
-                  icon: "award",
-                },
-                2: {
-                  bg: isDark ? "#29302C" : "#F5F5F5",
-                  border: "#C0C0C0",
-                  accent: "#707070",
-                  label: "RUNNER-UP",
-                  icon: "star",
-                },
-                3: {
-                  bg: isDark ? "#35281F" : "#FBF0E8",
-                  border: "#CD7F32",
-                  accent: "#8B4513",
-                  label: "3RD PLACE",
-                  icon: "award",
-                },
-              } as const;
-              const cfg = RANK_CONFIG[rank] ?? RANK_CONFIG[3];
-              const monthLabel = new Date(trophy.month + "T00:00:00").toLocaleDateString(
-                undefined,
-                { month: "long", year: "numeric" },
-              );
-              return (
-                <View
-                  key={`${trophy.placeId}-${trophy.month}-${i}`}
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 12,
-                    backgroundColor: "transparent",
-                    borderBottomWidth: StyleSheet.hairlineWidth,
-                    borderColor: colors.border,
-                    borderRadius: 0,
-                    paddingVertical: 12,
-                    paddingHorizontal: 4,
-                  }}
-                >
-                  <View
-                    style={{
-                      width: 46,
-                      height: 46,
-                      borderRadius: 23,
-                      backgroundColor: cfg.border + "30",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Feather name={cfg.icon} size={22} color={cfg.accent} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text
-                      style={{
-                        fontFamily: "Inter_700Bold",
-                        fontSize: 10,
-                        color: cfg.accent,
-                        letterSpacing: 1,
-                        marginBottom: 3,
-                      }}
-                    >
-                      {cfg.label}
-                    </Text>
-                    <Text
-                       style={{ fontFamily: "Inter_700Bold", fontSize: 15, color: colors.foreground }}
-                      numberOfLines={1}
-                    >
-                      {trophy.placeName ?? trophy.placeId}
-                    </Text>
-                    <Text style={{ fontFamily: "Inter_400Regular", fontSize: 12, color: cfg.accent, marginTop: 2 }}>
-                      {monthLabel} · {trophy.checkinCount} check-ins
-                    </Text>
-                  </View>
-                </View>
-              );
-            })}
-          </View>
-        ) : null}
+        <TrophyCase
+          trophies={myTrophies}
+          loading={myTrophiesLoading}
+          isPublic={profile?.rewardsPublic ?? true}
+          onChangePublic={async (isPublic) => {
+            if (profile) await setProfile({ ...profile, rewardsPublic: isPublic });
+          }}
+        />
 
         {__DEV__ && !storeDemo ? (
           <View style={{ gap: 8, marginTop: 8 }}>
@@ -1644,7 +1509,6 @@ export default function ProfileScreen() {
                 ))}
               </View>
             ) : null}
-            <TrophyCase trophies={myTrophies} loading={myTrophiesLoading} />
             <ReputationRadar summary={reviewSummary} />
             {tier === "free" ? (
               <Pressable

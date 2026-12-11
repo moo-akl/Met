@@ -138,6 +138,7 @@ export const ru: LocaleTree = {
     networks: "События",
     events: {
       friendPlanTitle: "План только для друзей",
+      planShareMessage: "Пойдём со мной на «{{title}}» в Met.",
       friendPlanHint: "Пригласите знакомых или создайте приватную ссылку, чтобы поделиться ею в любом приложении. Открыть план смогут только приглашённые.",
       localDraftTitle: "Начните со своей идеи",
       localDraftSubtitle: "Простой черновик на основе ваших слов.",
@@ -283,6 +284,10 @@ export const ru: LocaleTree = {
       starts: "Начало",
       location: "Место",
       inviteMatches: "Пригласить контакты",
+      inviteConnections: "Пригласить контакты",
+      addSelectedInvitees: "Добавить приглашения",
+      noNewConnections: "Все ваши контакты уже приглашены.",
+      invitesAdded: "Приглашения отправлены.",
       inviteSelectedCount: "Выбрано: {{count}}",
       noMatches: "Нет контактов для приглашения",
       inviteLinkTitle: "Ссылка-приглашение",
@@ -1795,7 +1800,10 @@ export const ru: LocaleTree = {
   },
 
   trophies: {
-    title: "Трофеи",
+    title: "Коллекция наград",
+    countSummary: "Получено наград: {{count}}",
+    openCollection: "Посмотреть все награды",
+    venueFallback: "Награда заведения",
     empty: "Отметься в любимом месте, займи первое место и выиграй трофей!",
     loading: "Загрузка трофеев…",
     howToWinTitle: "Как выиграть трофеи",
