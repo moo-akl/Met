@@ -69,6 +69,10 @@ import {
 import { loadQrIntent, qrIntentHref, type QrIntent } from "@/lib/qrIntent";
 import { ensureMinimalProfile } from "@/lib/qrCheckin";
 import {
+  claimPendingEventInviteRoute,
+  getPendingEventInviteRoute,
+} from "@/lib/pendingEventInvite";
+import {
   tiktokIdentify,
   tiktokTrackRegistration,
 } from "@/lib/tiktok";
@@ -528,7 +532,29 @@ export default function OnboardingScreen() {
         void clearVenueOwnerIntent();
         router.replace("/venue-owner/setup");
       } else {
-        setPhase("photo");
+        const pendingInviteRoute = await getPendingEventInviteRoute();
+        const inviteUid = pendingInviteRoute ? await getCurrentUserId() : null;
+        if (pendingInviteRoute && inviteUid && api.isConfigured()) {
+          try {
+            const minimal = await ensureMinimalProfile(inviteUid, null);
+            try {
+              await ensureMyCode();
+              const referralCode = inviteCode.trim().toUpperCase();
+              if (referralCode) await recordReferral(referralCode);
+            } catch {
+              // Referral bookkeeping must not block the invitation.
+            }
+            claimPendingEventInviteRoute(pendingInviteRoute);
+            await setProfile(minimal);
+            router.replace(pendingInviteRoute as never);
+          } catch {
+            // If a minimal profile cannot be provisioned, keep the invitation
+            // pending and let the standard profile setup continue.
+            setPhase("photo");
+          }
+        } else {
+          setPhase("photo");
+        }
       }
     }
     // Identify the user for both new and returning sessions.

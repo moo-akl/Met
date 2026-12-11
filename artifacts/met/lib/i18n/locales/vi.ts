@@ -139,6 +139,7 @@ export const vi: LocaleTree = {
     events: {
       friendPlanTitle: "Kế hoạch riêng cho bạn bè",
       planShareMessage: "Cùng tham gia {{title}} với tôi trên Met.",
+      activityInviteShareMessage: "{{inviter}} mời bạn tham gia {{title}} trên Met.",
       friendPlanHint: "Mời các kết nối hoặc tạo liên kết riêng tư để chia sẻ qua bất kỳ ứng dụng nào. Chỉ người được mời mới mở được kế hoạch.",
       localDraftTitle: "Bắt đầu từ ý tưởng của bạn",
       localDraftSubtitle: "Bản nháp đơn giản được tạo từ chính lời bạn viết.",

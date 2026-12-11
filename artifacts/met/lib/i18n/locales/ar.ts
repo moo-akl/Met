@@ -139,6 +139,7 @@ export const ar: LocaleTree = {
     events: {
       friendPlanTitle: "خطة للأصدقاء فقط",
       planShareMessage: "انضم إليّ في {{title}} على Met.",
+      activityInviteShareMessage: "دعاك {{inviter}} إلى {{title}}. انضم عبر Met.",
       friendPlanHint: "ادعُ اتصالاتك أو أنشئ رابطًا خاصًا لمشاركته عبر أي تطبيق. لا يمكن فتح الخطة إلا للمدعوين.",
       localDraftTitle: "ابدأ بفكرتك",
       localDraftSubtitle: "مسودة بسيطة مبنية على كلماتك.",

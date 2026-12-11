@@ -139,6 +139,7 @@ export const nl: LocaleTree = {
     events: {
       friendPlanTitle: "Plan alleen voor vrienden",
       planShareMessage: "Ga met me mee naar {{title}} op Met.",
+      activityInviteShareMessage: "{{inviter}} nodigt je uit voor {{title}}. Doe mee op Met.",
       friendPlanHint: "Nodig connecties uit of maak een privékoppeling om via elke app te delen. Alleen uitgenodigde mensen kunnen het plan openen.",
       localDraftTitle: "Begin met je idee",
       localDraftSubtitle: "Een eenvoudige eerste versie, gemaakt met jouw eigen woorden.",

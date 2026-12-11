@@ -140,6 +140,7 @@ export const th = {
     "events": {
       "friendPlanTitle": "แผนสำหรับเพื่อนเท่านั้น",
       "planShareMessage": "มาร่วม {{title}} กับฉันใน Met",
+      "activityInviteShareMessage": "{{inviter}} ชวนคุณไป {{title}} มาร่วมกันใน Met",
       "friendPlanHint": "เชิญเพื่อนหรือสร้างลิงก์ส่วนตัวเพื่อแชร์ในแอปต่างๆ เฉพาะคนที่ได้รับเชิญเท่านั้นที่จะเปิดแผนนี้ได้",
       "localDraftTitle": "เริ่มต้นจากไอเดียของคุณ",
       "localDraftSubtitle": "ร่างแผนแบบง่ายๆ จากคำพูดของคุณเอง",

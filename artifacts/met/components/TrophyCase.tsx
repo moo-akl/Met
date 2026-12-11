@@ -8,6 +8,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Animated,
   FlatList,
   Modal,
@@ -219,11 +220,17 @@ export function TrophyCase({
 
   if (loading) {
     return (
-      <View style={[styles.rowWrap, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <TrophyCupIcon color={TROPHY_COLORS.Gold!.text} size={16} />
-        <Text style={[styles.rowTitle, { color: colors.foreground }]}>{t("trophies.title")}</Text>
-        <Text style={[styles.rowMeta, { color: colors.mutedForeground }]}>
-          {t("trophies.loading")}
+      <View style={styles.collectionLauncher}>
+        <View
+          style={[
+            styles.collectionButton,
+            { backgroundColor: colors.primarySoft, borderColor: colors.border },
+          ]}
+        >
+          <ActivityIndicator size="small" color={colors.primary} />
+        </View>
+        <Text style={[styles.rowTitle, { color: colors.foreground }]} numberOfLines={2}>
+          {t("trophies.title")}
         </Text>
       </View>
     );
@@ -233,15 +240,7 @@ export function TrophyCase({
 
   return (
     <>
-      <View style={styles.collectionRow}>
-        <View style={styles.collectionCopy}>
-          <Text style={[styles.rowTitle, { color: colors.foreground }]}>
-            {t("trophies.title")}
-          </Text>
-          <Text style={[styles.rowMeta, { color: colors.mutedForeground }]}>
-            {t("trophies.countSummary", { count })}
-          </Text>
-        </View>
+      <View style={styles.collectionLauncher}>
         <Pressable
           onPress={() => setModalVisible(true)}
           accessibilityRole="button"
@@ -263,6 +262,9 @@ export function TrophyCase({
             <Text style={[styles.countBadgeText, { color: colors.primaryForeground }]}>{count}</Text>
           </View>
         </Pressable>
+        <Text style={[styles.rowTitle, { color: colors.foreground }]} numberOfLines={2}>
+          {t("trophies.title")}
+        </Text>
       </View>
 
       {/* Full-screen modal with trophies grid + visibility toggle */}
@@ -356,21 +358,17 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
   },
-  collectionRow: {
-    minHeight: 64,
-    marginHorizontal: 16,
-    marginBottom: 8,
-    paddingHorizontal: 4,
-    flexDirection: "row",
+  collectionLauncher: {
+    flex: 1,
+    minWidth: 0,
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: 14,
+    justifyContent: "center",
+    gap: 6,
   },
-  collectionCopy: { flex: 1, gap: 4 },
   collectionButton: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",

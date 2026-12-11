@@ -139,6 +139,7 @@ export const fr: LocaleTree = {
     events: {
       friendPlanTitle: "Plan entre amis",
       planShareMessage: "Rejoins-moi pour {{title}} sur Met.",
+      activityInviteShareMessage: "{{inviter}} vous invite à {{title}}. Rejoignez-nous sur Met.",
       friendPlanHint: "Invitez vos relations ou créez un lien privé à partager dans n’importe quelle application. Seules les personnes invitées peuvent ouvrir le plan.",
       localDraftTitle: "Commencez par votre idée",
       localDraftSubtitle: "Un brouillon simple à partir de vos propres mots.",

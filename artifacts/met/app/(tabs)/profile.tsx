@@ -21,7 +21,6 @@ import { ActionSheet } from "@/components/ActionSheet";
 import { AppHeader } from "@/components/AppHeader";
 import { SortableChips } from "@/components/SortableChips";
 import { UserNameHeader } from "@/components/UserNameHeader";
-import { TrustScoreBadge } from "@/components/TrustScoreBadge";
 import { ReputationRadar, StarDisplay } from "@/components/ReputationRadar";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { MyQrSheet } from "@/components/MyQrSheet";
@@ -57,6 +56,7 @@ import { loadDragHintDismissed, MAX_EXTRA_PHOTOS_BY_TIER, saveDragHintDismissed 
 import { api } from "@/lib/api/client";
 import type { SocialLinks, SocialPlatform } from "@/lib/types";
 import { useGetMyVerifiedExplorer } from "@workspace/api-client-react";
+import Svg, { Circle } from "react-native-svg";
 
 const SOCIAL_FIELDS: Array<{ key: SocialPlatform; labelKey: string }> = [
   { key: "instagram", labelKey: "socials.instagram" },
@@ -129,6 +129,25 @@ export default function ProfileScreen() {
   const profileScore = profileSteps.filter(Boolean).length;
   const profileTotal = profileSteps.length;
   const profileIncomplete = !!profile && profileScore < profileTotal;
+  const explorer = explorerQuery.data;
+  const explorerProgress = explorer
+    ? explorer.isVerifiedExplorer
+      ? 100
+      : Math.round(
+          ([
+            [explorer.distinctVenues, explorer.requirements.distinctVenues],
+            [
+              explorer.positiveMeetingReviews,
+              explorer.requirements.positiveMeetingReviews,
+            ],
+          ].reduce((sum, [value, goal]) => {
+            const safeGoal = Math.max(1, goal ?? 0);
+            return sum + Math.min(1, (value ?? 0) / safeGoal);
+          }, 0) /
+            2) *
+            100,
+        )
+    : null;
 
   const [editing, setEditing] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
@@ -457,6 +476,15 @@ export default function ProfileScreen() {
       socials,
       interests,
       ...photoVerification,
+      incomplete:
+        profile.incomplete &&
+        !(
+          name.trim() &&
+          finalPhotoUri.trim() &&
+          (photoVerification.verified ?? profile.verified)
+        )
+          ? true
+          : undefined,
     });
     setSaving(false);
     setEditing(false);
@@ -891,9 +919,6 @@ export default function ProfileScreen() {
                 isSubscriber={tier !== "free"}
                 hasPhoto={!!photoUri}
               />
-              {trustScore !== null ? (
-                <TrustScoreBadge score={trustScore} size="sm" showScore />
-              ) : null}
               {averageRating !== null && averageRating > 0 ? (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                   <StarDisplay rating={averageRating} size={14} />
@@ -1152,23 +1177,6 @@ export default function ProfileScreen() {
             </Text>
           ) : null}
         </View>
-
-        <View
-          style={[
-            styles.divider,
-            { backgroundColor: colors.border },
-          ]}
-        />
-
-
-        <TrophyCase
-          trophies={myTrophies}
-          loading={myTrophiesLoading}
-          isPublic={profile?.rewardsPublic ?? true}
-          onChangePublic={async (isPublic) => {
-            if (profile) await setProfile({ ...profile, rewardsPublic: isPublic });
-          }}
-        />
 
         {__DEV__ && !storeDemo ? (
           <View style={{ gap: 8, marginTop: 8 }}>
@@ -1431,84 +1439,37 @@ export default function ProfileScreen() {
 
         {!editing ? (
           <>
-            {explorerQuery.data ? (
-              <View
-                style={{
-                  gap: 12,
-                  padding: 16,
-                  borderRadius: 18,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  backgroundColor: colors.card,
-                  marginBottom: 16,
+            <View
+              style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}
+              testID="profile-metric-circles"
+            >
+              <TrophyCase
+                trophies={myTrophies}
+                loading={myTrophiesLoading}
+                isPublic={profile?.rewardsPublic ?? true}
+                onChangePublic={async (isPublic) => {
+                  if (profile) await setProfile({ ...profile, rewardsPublic: isPublic });
                 }}
+              />
+              <ProfileMetricCircle
+                label={t("trustScore.label")}
+                value={trustScore === null ? "—" : String(trustScore)}
+                icon="shield"
+                progress={
+                  trustScore === null
+                    ? null
+                    : Math.max(0, Math.min(100, trustScore))
+                }
+                testID="profile-trust-score"
+              />
+              <ProfileMetricCircle
+                label={t("verifiedExplorer.title")}
+                value={explorerProgress === null ? "—" : `${explorerProgress}%`}
+                icon="compass"
+                progress={explorerProgress}
                 testID="verified-explorer-progress"
-              >
-                <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
-                  <View
-                    style={{
-                      width: 38,
-                      height: 38,
-                      borderRadius: 19,
-                      backgroundColor: colors.primarySoft,
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Feather name="compass" size={19} color={colors.primary} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.sectionLabel, { color: colors.text }]}>
-                      {t("verifiedExplorer.title")}
-                    </Text>
-                    <Text style={{ color: colors.mutedForeground, fontSize: 12, lineHeight: 17 }}>
-                      {explorerQuery.data.isVerifiedExplorer
-                        ? t("verifiedExplorer.unlocked")
-                        : t("verifiedExplorer.description")}
-                    </Text>
-                  </View>
-                </View>
-                {([
-                  {
-                    label: t("verifiedExplorer.venuesVisited", {
-                      defaultValue: "Venues visited",
-                    }),
-                    value: explorerQuery.data.distinctVenues,
-                    goal: explorerQuery.data.requirements.distinctVenues,
-                  },
-                  {
-                    label: t("verifiedExplorer.positiveMeetingReviews", {
-                      defaultValue: "Positive meeting reviews",
-                    }),
-                    value: explorerQuery.data.positiveMeetingReviews,
-                    goal: explorerQuery.data.requirements.positiveMeetingReviews,
-                  },
-                ]).map((item) => (
-                  <View key={item.label} style={{ gap: 6 }}>
-                    <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
-                      <Text style={{ flex: 1, color: colors.text, fontSize: 12 }}>
-                        {item.label}
-                      </Text>
-                      <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>
-                        {Math.min(item.value, item.goal)}/{item.goal}
-                      </Text>
-                    </View>
-                    <View style={{ height: 6, borderRadius: 999, backgroundColor: colors.muted }}>
-                      <View
-                        style={{
-                          width: `${Math.min(100, (item.value / item.goal) * 100)}%`,
-                          height: "100%",
-                          borderRadius: 999,
-                          backgroundColor: explorerQuery.data.isVerifiedExplorer
-                            ? colors.primary
-                            : colors.accent,
-                        }}
-                      />
-                    </View>
-                  </View>
-                ))}
-              </View>
-            ) : null}
+              />
+            </View>
             <ReputationRadar summary={reviewSummary} />
             {tier === "free" ? (
               <Pressable
@@ -1618,6 +1579,107 @@ export default function ProfileScreen() {
           onClose={() => setPioneerDashboardVisible(false)}
         />
       ) : null}
+    </View>
+  );
+}
+
+function ProfileMetricCircle({
+  label,
+  value,
+  icon,
+  progress,
+  testID,
+}: {
+  label: string;
+  value: string;
+  icon: React.ComponentProps<typeof Feather>["name"];
+  progress: number | null;
+  testID: string;
+}) {
+  const colors = useColors();
+  const size = 72;
+  const center = size / 2;
+  const radius = 30;
+  const circumference = 2 * Math.PI * radius;
+  const clampedProgress = Math.max(0, Math.min(100, progress ?? 0));
+
+  return (
+    <View
+      style={{ flex: 1, minWidth: 0, alignItems: "center", gap: 6 }}
+      testID={testID}
+      accessibilityLabel={`${label}: ${value}`}
+    >
+      <View
+        style={{
+          width: size,
+          height: size,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+          <Circle
+            cx={center}
+            cy={center}
+            r={radius}
+            stroke={colors.border}
+            strokeWidth={3}
+            fill="none"
+          />
+          <Circle
+            cx={center}
+            cy={center}
+            r={radius}
+            stroke={colors.primary}
+            strokeWidth={3}
+            strokeLinecap="round"
+            strokeDasharray={[
+              (circumference * clampedProgress) / 100,
+              circumference,
+            ]}
+            rotation={-90}
+            originX={center}
+            originY={center}
+            fill="none"
+          />
+        </Svg>
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 1,
+          }}
+        >
+          <Feather name={icon} size={13} color={colors.primary} />
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={{
+              color: colors.foreground,
+              fontFamily: "Inter_700Bold",
+              fontSize: 15,
+              maxWidth: 54,
+            }}
+          >
+            {value}
+          </Text>
+        </View>
+      </View>
+      <Text
+        numberOfLines={2}
+        style={{
+          minHeight: 28,
+          textAlign: "center",
+          color: colors.mutedForeground,
+          fontFamily: "Inter_500Medium",
+          fontSize: 10,
+          lineHeight: 13,
+        }}
+      >
+        {label}
+      </Text>
     </View>
   );
 }

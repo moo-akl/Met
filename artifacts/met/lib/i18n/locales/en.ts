@@ -147,6 +147,7 @@ export const en = {
       friendPlanTitle: "Friends-only plan",
       friendPlanHint: "Invite connections or create a private link to share in any app. Only invited people can open the plan.",
       planShareMessage: "Join me for {{title}} on Met.",
+      activityInviteShareMessage: "{{inviter}} invited you to {{title}}. Join on Met.",
       localDraftTitle: "Start with your idea",
       localDraftSubtitle: "A simple starting draft made from your own words.",
       localDraftPlaceholder: "e.g. Coffee and a walk by the water",

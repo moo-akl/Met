@@ -518,7 +518,6 @@ export default function HomeScreen() {
                     : <Text style={[styles.metricValue, { color: colors.text }]}>{weeklyRankings ? weeklyCheckinCount.toLocaleString() : "—"}</Text>}
                 </View>
                 <Text style={[styles.metricLabel, { color: text }]}>{t("home.myRankingsTitle")}</Text>
-                <Text style={[styles.metricHint, { color: muted }]}>{t("home.myRankingsSubtitle")}</Text>
               </Pressable>
 
               <Pressable

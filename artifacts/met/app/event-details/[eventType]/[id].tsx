@@ -680,8 +680,25 @@ export default function EventDetailsScreen() {
         event.visibility === "invite_only" && !isPlanLink
           ? t("tabs.events.eventInvitation")
           : event.title;
-      const details = isPlanLink
-        ? t("tabs.events.planShareMessage", { title: event.title })
+      const inviter = event.creatorName?.trim();
+      const activityInviteMessage = inviter
+        ? t("tabs.events.activityInviteShareMessage", {
+            inviter,
+            title: event.title,
+          })
+        : t("tabs.events.planShareMessage", { title: event.title });
+      const details = event.eventType === "member"
+        ? [
+            activityInviteMessage,
+            ...(!isFriendPlan
+              ? [
+                  new Date(event.startsAt).toLocaleString(lang),
+                  location,
+                ]
+              : []),
+          ]
+            .filter(Boolean)
+            .join("\n")
         : event.visibility === "invite_only"
           ? shareTitle
           : [

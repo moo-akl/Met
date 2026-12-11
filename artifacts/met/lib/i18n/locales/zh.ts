@@ -139,6 +139,7 @@ export const zh: LocaleTree = {
     events: {
       friendPlanTitle: "仅好友可见的计划",
       planShareMessage: "来 Met 和我一起参加「{{title}}」。",
+      activityInviteShareMessage: "{{inviter}} 邀请你参加「{{title}}」，快来 Met 一起加入。",
       friendPlanHint: "邀请你的连接，或创建私人链接并通过任意应用分享。只有受邀者才能打开计划。",
       localDraftTitle: "从你的想法开始",
       localDraftSubtitle: "根据你自己的文字生成一份简单草稿。",

@@ -9,6 +9,14 @@ const inviteSource = fs.readFileSync(
   path.join(__dirname, "..", "event-invite", "[token].tsx"),
   "utf8",
 );
+const onboardingSource = fs.readFileSync(
+  path.join(__dirname, "..", "onboarding.tsx"),
+  "utf8",
+);
+const eventDetailsSource = fs.readFileSync(
+  path.join(__dirname, "..", "event-details", "[eventType]", "[id].tsx"),
+  "utf8",
+);
 
 describe("event invitation sign-in and passcode flow", () => {
   it("restores a pending invitation before applying the normal profile gate", () => {
@@ -27,6 +35,21 @@ describe("event invitation sign-in and passcode flow", () => {
     ).toHaveLength(2);
     expect(inviteSource).toMatch(
       /await setPendingEventInvite\(token\);\s*router\.push\("\/onboarding" as never\)/,
+    );
+  });
+
+  it("shows a pending invite after first sign-in without requiring profile setup first", () => {
+    expect(onboardingSource).toMatch(
+      /const pendingInviteRoute = await getPendingEventInviteRoute\(\)[\s\S]*?ensureMinimalProfile\(inviteUid, null\)[\s\S]*?claimPendingEventInviteRoute\(pendingInviteRoute\)[\s\S]*?router\.replace\(pendingInviteRoute as never\)/,
+    );
+  });
+
+  it("shares community activities with the inviter and activity name", () => {
+    expect(eventDetailsSource).toMatch(
+      /activityInviteShareMessage[\s\S]*?inviter,[\s\S]*?title: event\.title/,
+    );
+    expect(eventDetailsSource).toMatch(
+      /const details = event\.eventType === "member"[\s\S]*?activityInviteMessage/,
     );
   });
 
