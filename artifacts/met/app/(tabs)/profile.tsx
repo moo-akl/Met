@@ -4,10 +4,13 @@ import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   Animated,
+  Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Switch,
   Text,
@@ -21,7 +24,7 @@ import { ActionSheet } from "@/components/ActionSheet";
 import { AppHeader } from "@/components/AppHeader";
 import { SortableChips } from "@/components/SortableChips";
 import { UserNameHeader } from "@/components/UserNameHeader";
-import { ReputationRadar, StarDisplay } from "@/components/ReputationRadar";
+import { ReputationRadar, StarDisplay, type ReviewSummary } from "@/components/ReputationRadar";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { MyQrSheet } from "@/components/MyQrSheet";
 import { ShareCardSheet } from "@/components/ShareCardSheet";
@@ -177,6 +180,9 @@ export default function ProfileScreen() {
   const [upgradeModalVisible, setUpgradeModalVisible] = useState(false);
   const [myTrophies, setMyTrophies] = useState<Trophy[]>([]);
   const [myTrophiesLoading, setMyTrophiesLoading] = useState(false);
+  const [activeProfileMetric, setActiveProfileMetric] = useState<
+    "trustScore" | "verifiedExplorer" | null
+  >(null);
 
   const [isPioneer, setIsPioneer] = useState(profile?.isPioneer ?? false);
   const [prizeEligible, setPrizeEligible] = useState(false);
@@ -1460,6 +1466,7 @@ export default function ProfileScreen() {
                     ? null
                     : Math.max(0, Math.min(100, trustScore))
                 }
+                onPress={() => setActiveProfileMetric("trustScore")}
                 testID="profile-trust-score"
               />
               <ProfileMetricCircle
@@ -1467,10 +1474,10 @@ export default function ProfileScreen() {
                 value={explorerProgress === null ? "—" : `${explorerProgress}%`}
                 icon="compass"
                 progress={explorerProgress}
+                onPress={() => setActiveProfileMetric("verifiedExplorer")}
                 testID="verified-explorer-progress"
               />
             </View>
-            <ReputationRadar summary={reviewSummary} />
             {tier === "free" ? (
               <Pressable
                 onPress={() => setUpgradeModalVisible(true)}
@@ -1566,6 +1573,15 @@ export default function ProfileScreen() {
         onDismiss={() => setUpgradeModalVisible(false)}
       />
 
+      <ProfileMetricDetailsModal
+        metric={activeProfileMetric}
+        onClose={() => setActiveProfileMetric(null)}
+        trustScore={trustScore}
+        reviewSummary={reviewSummary}
+        explorer={explorer ?? null}
+        explorerLoading={explorerQuery.isLoading}
+      />
+
       {PIONEER_DISPLAY_ENABLED ? (
         <PioneerModal
           visible={pioneerModalVisible}
@@ -1588,12 +1604,14 @@ function ProfileMetricCircle({
   value,
   icon,
   progress,
+  onPress,
   testID,
 }: {
   label: string;
   value: string;
   icon: React.ComponentProps<typeof Feather>["name"];
   progress: number | null;
+  onPress: () => void;
   testID: string;
 }) {
   const colors = useColors();
@@ -1604,10 +1622,16 @@ function ProfileMetricCircle({
   const clampedProgress = Math.max(0, Math.min(100, progress ?? 0));
 
   return (
-    <View
-      style={{ flex: 1, minWidth: 0, alignItems: "center", gap: 6 }}
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => [
+        { flex: 1, minWidth: 0, alignItems: "center", gap: 6 },
+        { opacity: pressed ? 0.72 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] },
+      ]}
       testID={testID}
       accessibilityLabel={`${label}: ${value}`}
+      accessibilityHint={label}
     >
       <View
         style={{
@@ -1680,12 +1704,293 @@ function ProfileMetricCircle({
       >
         {label}
       </Text>
+    </Pressable>
+  );
+}
+
+function ProfileMetricDetailsModal({
+  metric,
+  onClose,
+  trustScore,
+  reviewSummary,
+  explorer,
+  explorerLoading,
+}: {
+  metric: "trustScore" | "verifiedExplorer" | null;
+  onClose: () => void;
+  trustScore: number | null;
+  reviewSummary: ReviewSummary | null;
+  explorer: {
+    isVerifiedExplorer: boolean;
+    distinctVenues: number;
+    positiveMeetingReviews: number;
+    requirements: {
+      distinctVenues: number;
+      positiveMeetingReviews: number;
+    };
+  } | null;
+  explorerLoading: boolean;
+}) {
+  const colors = useColors();
+  const { t } = useT();
+  const insets = useSafeAreaInsets();
+
+  const isExplorer = metric === "verifiedExplorer";
+  const title = isExplorer ? t("verifiedExplorer.title") : t("trustScore.label");
+
+  return (
+    <Modal
+      visible={metric !== null}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={onClose}
+    >
+      <View style={[styles.profileMetricModalBackdrop, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}>
+        <Pressable
+          style={StyleSheet.absoluteFillObject}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel={t("common.close")}
+          testID="profile-metric-modal-backdrop"
+        />
+        <View
+          style={[
+            styles.profileMetricModalCard,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+          onStartShouldSetResponder={() => true}
+          accessibilityViewIsModal
+        >
+          <View style={[styles.profileMetricModalHeader, { borderBottomColor: colors.border }]}>
+            <View style={[styles.profileMetricModalIcon, { backgroundColor: colors.primarySoft }]}>
+              <Feather
+                name={isExplorer ? "compass" : "shield"}
+                size={18}
+                color={colors.primary}
+              />
+            </View>
+            <Text style={[styles.profileMetricModalTitle, { color: colors.foreground }]}>
+              {title}
+            </Text>
+            <Pressable
+              onPress={onClose}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel={t("common.close")}
+              testID="profile-metric-modal-close"
+              style={styles.profileMetricModalClose}
+            >
+              <Feather name="x" size={20} color={colors.mutedForeground} />
+            </Pressable>
+          </View>
+
+          <ScrollView
+            style={styles.profileMetricModalScroll}
+            contentContainerStyle={styles.profileMetricModalContent}
+            showsVerticalScrollIndicator={false}
+          >
+            {isExplorer ? (
+              explorerLoading ? (
+                <ActivityIndicator size="small" color={colors.primary} />
+              ) : (
+                <>
+                  <Text style={[styles.profileMetricModalDescription, { color: colors.mutedForeground }]}>
+                    {t("verifiedExplorer.description")}
+                  </Text>
+                  {explorer ? (
+                    explorer.isVerifiedExplorer ? (
+                      <View
+                        style={[
+                          styles.explorerUnlocked,
+                          { backgroundColor: colors.primarySoft, borderColor: colors.border },
+                        ]}
+                      >
+                        <Feather name="check-circle" size={20} color={colors.primary} />
+                        <Text style={[styles.explorerUnlockedText, { color: colors.foreground }]}>
+                          {t("verifiedExplorer.unlocked")}
+                        </Text>
+                      </View>
+                    ) : (
+                      <View style={{ gap: 18 }}>
+                        <ExplorerProgressRow
+                          label={t("verifiedExplorer.venues")}
+                          value={explorer.distinctVenues}
+                          goal={explorer.requirements.distinctVenues}
+                        />
+                        <ExplorerProgressRow
+                          label={t("verifiedExplorer.positiveMeetings")}
+                          value={explorer.positiveMeetingReviews}
+                          goal={explorer.requirements.positiveMeetingReviews}
+                        />
+                      </View>
+                    )
+                  ) : (
+                    <Text style={[styles.profileMetricModalDescription, { color: colors.mutedForeground }]}>
+                      {t("verifiedExplorer.progress")}
+                    </Text>
+                  )}
+                </>
+              )
+            ) : (
+              <>
+                <View style={[styles.trustScoreHero, { backgroundColor: colors.primarySoft }]}>
+                  <Text style={[styles.trustScoreNumber, { color: colors.primary }]}>
+                    {trustScore === null ? "—" : trustScore}
+                  </Text>
+                  <Text style={[styles.trustScoreLabel, { color: colors.mutedForeground }]}>
+                    {t("trustScore.label")}
+                  </Text>
+                </View>
+                <ReputationRadar
+                  summary={reviewSummary}
+                  showHeading={false}
+                  compact
+                />
+              </>
+            )}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+function ExplorerProgressRow({
+  label,
+  value,
+  goal,
+}: {
+  label: string;
+  value: number;
+  goal: number;
+}) {
+  const colors = useColors();
+  const progress = goal > 0 ? Math.min(1, value / goal) : 0;
+
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+        <Text style={[styles.explorerProgressLabel, { color: colors.foreground }]}>
+          {label}
+        </Text>
+        <Text style={[styles.explorerProgressValue, { color: colors.mutedForeground }]}>
+          {value} / {goal}
+        </Text>
+      </View>
+      <View style={[styles.explorerProgressTrack, { backgroundColor: colors.muted }]}>
+        <View
+          style={[
+            styles.explorerProgressFill,
+            { backgroundColor: colors.primary, width: `${Math.round(progress * 100)}%` },
+          ]}
+        />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  profileMetricModalBackdrop: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 20,
+    backgroundColor: "rgba(0,0,0,0.42)",
+  },
+  profileMetricModalCard: {
+    width: "100%",
+    maxWidth: 420,
+    maxHeight: "82%",
+    borderRadius: 22,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+  profileMetricModalHeader: {
+    minHeight: 60,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 11,
+    paddingHorizontal: 18,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  profileMetricModalIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  profileMetricModalTitle: {
+    flex: 1,
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 17,
+  },
+  profileMetricModalClose: {
+    padding: 4,
+  },
+  profileMetricModalScroll: {
+    flexShrink: 1,
+  },
+  profileMetricModalContent: {
+    padding: 18,
+    gap: 16,
+  },
+  profileMetricModalDescription: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  trustScoreHero: {
+    minHeight: 112,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 16,
+    gap: 2,
+  },
+  trustScoreNumber: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 38,
+    lineHeight: 44,
+  },
+  trustScoreLabel: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 13,
+  },
+  explorerUnlocked: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+  },
+  explorerUnlockedText: {
+    flex: 1,
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 15,
+  },
+  explorerProgressLabel: {
+    flex: 1,
+    fontFamily: "Inter_500Medium",
+    fontSize: 14,
+  },
+  explorerProgressValue: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 13,
+    fontVariant: ["tabular-nums"],
+  },
+  explorerProgressTrack: {
+    height: 8,
+    borderRadius: 4,
+    overflow: "hidden",
+  },
+  explorerProgressFill: {
+    height: "100%",
+    borderRadius: 4,
+  },
   photoArea: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 14 },
   photoTarget: { position: "relative" },
   photoFrame: {

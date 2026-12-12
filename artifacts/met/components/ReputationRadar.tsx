@@ -27,6 +27,8 @@ export interface ReviewSummary {
 interface Props {
   summary: ReviewSummary | null;
   loading?: boolean;
+  showHeading?: boolean;
+  compact?: boolean;
 }
 
 export function StarDisplay({ rating, size = 20 }: { rating: number; size?: number }) {
@@ -74,9 +76,15 @@ export function StarDisplay({ rating, size = 20 }: { rating: number; size?: numb
   );
 }
 
-export function ReputationRadar({ summary, loading }: Props) {
+export function ReputationRadar({
+  summary,
+  loading,
+  showHeading = true,
+  compact = false,
+}: Props) {
   const colors = useColors();
   const { t } = useT();
+  const containerStyle = compact ? styles.compactCard : styles.card;
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -91,10 +99,19 @@ export function ReputationRadar({ summary, loading }: Props) {
 
   if (!summary || !summary.hasEnough) {
     return (
-      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <Text style={[styles.heading, { color: colors.foreground }]}>
-          {t("review.communityStanding")}
-        </Text>
+      <View
+        style={[
+          containerStyle,
+          compact
+            ? undefined
+            : { backgroundColor: colors.card, borderColor: colors.border },
+        ]}
+      >
+        {showHeading ? (
+          <Text style={[styles.heading, { color: colors.foreground }]}>
+            {t("review.communityStanding")}
+          </Text>
+        ) : null}
         <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
           {t("review.notEnoughReviews")}
         </Text>
@@ -110,23 +127,35 @@ export function ReputationRadar({ summary, loading }: Props) {
   return (
     <Animated.View
       style={[
-        styles.card,
-        { backgroundColor: colors.card, borderColor: colors.border, opacity: fadeAnim },
+        containerStyle,
+        compact
+          ? { opacity: fadeAnim }
+          : { backgroundColor: colors.card, borderColor: colors.border, opacity: fadeAnim },
       ]}
     >
       {/* Heading row */}
-      <View style={styles.headingRow}>
-        <Text style={[styles.heading, { color: colors.foreground }]}>
-          {t("review.communityStanding")}
-        </Text>
-        {summary.communityStanding !== undefined && (
+      {showHeading ? (
+        <View style={styles.headingRow}>
+          <Text style={[styles.heading, { color: colors.foreground }]}>
+            {t("review.communityStanding")}
+          </Text>
+          {summary.communityStanding !== undefined && (
+            <View style={[styles.standingBadge, { backgroundColor: colors.primary + "18" }]}>
+              <Text style={[styles.standingPct, { color: colors.primary }]}>
+                {Math.round(summary.communityStanding)}%
+              </Text>
+            </View>
+          )}
+        </View>
+      ) : summary.communityStanding !== undefined ? (
+        <View style={{ alignItems: "flex-end" }}>
           <View style={[styles.standingBadge, { backgroundColor: colors.primary + "18" }]}>
             <Text style={[styles.standingPct, { color: colors.primary }]}>
               {Math.round(summary.communityStanding)}%
             </Text>
           </View>
-        )}
-      </View>
+        </View>
+      ) : null}
 
       {/* Star rating display */}
       <View style={styles.ratingRow}>
@@ -179,6 +208,9 @@ const styles = StyleSheet.create({
     padding: 16,
     marginHorizontal: 16,
     marginBottom: 12,
+    gap: 12,
+  },
+  compactCard: {
     gap: 12,
   },
   headingRow: {

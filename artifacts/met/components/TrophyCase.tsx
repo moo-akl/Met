@@ -213,30 +213,11 @@ export function TrophyCase({
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const [modalVisible, setModalVisible] = useState(false);
+  const count = trophies.length;
 
   const handleToggleVisibility = (val: boolean) => {
     onChangePublic(val);
   };
-
-  if (loading) {
-    return (
-      <View style={styles.collectionLauncher}>
-        <View
-          style={[
-            styles.collectionButton,
-            { backgroundColor: colors.primarySoft, borderColor: colors.border },
-          ]}
-        >
-          <ActivityIndicator size="small" color={colors.primary} />
-        </View>
-        <Text style={[styles.rowTitle, { color: colors.foreground }]} numberOfLines={2}>
-          {t("trophies.title")}
-        </Text>
-      </View>
-    );
-  }
-
-  const count = trophies.length;
 
   return (
     <>
@@ -244,7 +225,7 @@ export function TrophyCase({
         <Pressable
           onPress={() => setModalVisible(true)}
           accessibilityRole="button"
-          accessibilityLabel={`${t("trophies.title")}: ${count}`}
+          accessibilityLabel={`${t("trophies.title")}: ${loading ? t("trophies.loading") : count}`}
           accessibilityHint={t("trophies.openCollection")}
           testID="profile-rewards-open"
           style={({ pressed }) => [
@@ -257,84 +238,119 @@ export function TrophyCase({
             },
           ]}
         >
-          <TrophyCupIcon color={colors.primary} size={23} />
-          <View style={[styles.countBadge, { backgroundColor: colors.primary }]}>
-            <Text style={[styles.countBadgeText, { color: colors.primaryForeground }]}>{count}</Text>
-          </View>
+          {loading ? (
+            <ActivityIndicator size="small" color={colors.primary} />
+          ) : (
+            <>
+              <TrophyCupIcon color={colors.primary} size={23} />
+              <View style={[styles.countBadge, { backgroundColor: colors.primary }]}>
+                <Text style={[styles.countBadgeText, { color: colors.primaryForeground }]}>{count}</Text>
+              </View>
+            </>
+          )}
         </Pressable>
         <Text style={[styles.rowTitle, { color: colors.foreground }]} numberOfLines={2}>
           {t("trophies.title")}
         </Text>
       </View>
 
-      {/* Full-screen modal with trophies grid + visibility toggle */}
+      {/* Centered popup with trophy details and visibility controls */}
       <Modal
         visible={modalVisible}
-        animationType="slide"
-        presentationStyle="pageSheet"
+        transparent
+        animationType="fade"
+        statusBarTranslucent
         onRequestClose={() => setModalVisible(false)}
       >
-        <View style={[styles.modal, { backgroundColor: colors.background, paddingTop: insets.top + 8 }]}>
-          {/* Modal header */}
-          <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
-            <TrophyCupIcon color={TROPHY_COLORS.Gold!.text} size={22} />
-            <Text style={[styles.modalTitle, { color: colors.foreground }]}>
-              {t("trophies.title")}
-            </Text>
-            <Pressable
-              onPress={() => setModalVisible(false)}
-              hitSlop={12}
-              style={styles.closeBtn}
-              accessibilityLabel={t("common.close")}
-            >
-              <Feather name="x" size={22} color={colors.mutedForeground} />
-            </Pressable>
-          </View>
-
-          {/* Visibility toggle */}
-          <View style={[styles.visibilityRow, { borderBottomColor: colors.border }]}>
-            <Feather
-              name={isPublic ? "eye" : "eye-off"}
-              size={16}
-              color={colors.mutedForeground}
-            />
-            <Text style={[styles.visibilityLabel, { color: colors.foreground }]}>
-              {t("trophies.visibility")}
-            </Text>
-            <Text style={[styles.visibilityValue, { color: colors.mutedForeground }]}>
-              {isPublic ? t("trophies.public") : t("trophies.private")}
-            </Text>
-            <Switch
-              value={isPublic}
-              onValueChange={handleToggleVisibility}
-              trackColor={{ false: colors.muted, true: colors.primary + "88" }}
-              thumbColor={isPublic ? colors.primary : colors.mutedForeground}
-            />
-          </View>
-
-          {/* Trophy grid or empty/how-to state */}
-          {count === 0 ? (
-            <View style={styles.modalContent}>
-              <HowToWinCard />
+        <View
+          style={[
+            styles.modalBackdrop,
+            {
+              paddingTop: Math.min(insets.top, 24) + 16,
+              paddingBottom: Math.min(insets.bottom, 24) + 16,
+            },
+          ]}
+        >
+          <Pressable
+            style={StyleSheet.absoluteFillObject}
+            onPress={() => setModalVisible(false)}
+            accessibilityRole="button"
+            accessibilityLabel={t("common.close")}
+          />
+          <View
+            style={[
+              styles.modal,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+            onStartShouldSetResponder={() => true}
+            accessibilityViewIsModal
+          >
+            {/* Modal header */}
+            <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
+              <TrophyCupIcon color={TROPHY_COLORS.Gold!.text} size={22} />
+              <Text style={[styles.modalTitle, { color: colors.foreground }]}>
+                {t("trophies.title")}
+              </Text>
+              <Pressable
+                onPress={() => setModalVisible(false)}
+                hitSlop={12}
+                style={styles.closeBtn}
+                accessibilityRole="button"
+                accessibilityLabel={t("common.close")}
+              >
+                <Feather name="x" size={22} color={colors.mutedForeground} />
+              </Pressable>
             </View>
-          ) : (
-            <FlatList<Trophy>
-              data={trophies}
-              keyExtractor={(item) => String(item.id)}
-              numColumns={3}
-              scrollEnabled
-              renderItem={({ item }: ListRenderItemInfo<Trophy>) => <TrophyCard trophy={item} />}
-              columnWrapperStyle={styles.row}
-              contentContainerStyle={[styles.grid, { paddingBottom: insets.bottom + 24 }]}
-              ListHeaderComponent={
-                <View style={styles.hintRow}>
-                  <Text style={[styles.hintText, { color: colors.mutedForeground }]}>
-                    {t("trophies.howToWinNote")}
-                  </Text>
+
+            {/* Visibility toggle */}
+            <View style={[styles.visibilityRow, { borderBottomColor: colors.border }]}>
+              <Feather
+                name={isPublic ? "eye" : "eye-off"}
+                size={16}
+                color={colors.mutedForeground}
+              />
+              <Text style={[styles.visibilityLabel, { color: colors.foreground }]}>
+                {t("trophies.visibility")}
+              </Text>
+              <Text style={[styles.visibilityValue, { color: colors.mutedForeground }]}>
+                {isPublic ? t("trophies.public") : t("trophies.private")}
+              </Text>
+              <Switch
+                value={isPublic}
+                onValueChange={handleToggleVisibility}
+                trackColor={{ false: colors.muted, true: colors.primary + "88" }}
+                thumbColor={isPublic ? colors.primary : colors.mutedForeground}
+              />
+            </View>
+
+            {/* Trophy grid or loading / empty state */}
+            <View style={styles.modalBody}>
+              {loading ? (
+                <ActivityIndicator size="large" color={colors.primary} style={styles.modalLoader} />
+              ) : count === 0 ? (
+                <View style={styles.modalContent}>
+                  <HowToWinCard />
                 </View>
-              }
-            />
-          )}
+              ) : (
+                <FlatList<Trophy>
+                  data={trophies}
+                  keyExtractor={(item) => String(item.id)}
+                  numColumns={3}
+                  scrollEnabled
+                  renderItem={({ item }: ListRenderItemInfo<Trophy>) => <TrophyCard trophy={item} />}
+                  columnWrapperStyle={styles.row}
+                  contentContainerStyle={styles.grid}
+                  ListHeaderComponent={
+                    <View style={styles.hintRow}>
+                      <Text style={[styles.hintText, { color: colors.mutedForeground }]}>
+                        {t("trophies.howToWinNote")}
+                      </Text>
+                    </View>
+                  }
+                />
+              )}
+            </View>
+          </View>
         </View>
       </Modal>
     </>
@@ -397,9 +413,29 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
 
-  /* Modal */
-  modal: {
+  /* Centered details popup */
+  modalBackdrop: {
     flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 20,
+    backgroundColor: "rgba(0,0,0,0.42)",
+  },
+  modal: {
+    width: "100%",
+    maxWidth: 420,
+    maxHeight: "82%",
+    flexShrink: 1,
+    borderWidth: 1,
+    borderRadius: 22,
+    overflow: "hidden",
+  },
+  modalBody: {
+    flexShrink: 1,
+    minHeight: 90,
+  },
+  modalLoader: {
+    paddingVertical: 32,
   },
   modalHeader: {
     flexDirection: "row",
