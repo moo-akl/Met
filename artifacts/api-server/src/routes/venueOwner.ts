@@ -2885,7 +2885,7 @@ router.post(
       }
       res.setHeader("Cache-Control", "no-store");
       res.json({
-        url: buildEventInviteUrl(token),
+        url: buildEventInviteUrl(token, { eventType: "venue", eventId: event.id }),
         passcodeRequired: Boolean(event.invitePasscodeHash),
       });
     } catch (error) {
@@ -2951,7 +2951,10 @@ router.post(
       }
       res.setHeader("Cache-Control", "no-store");
       res.json({
-        url: buildEventInviteUrl(decryptEventInviteToken(updated.inviteTokenEncrypted)),
+        url: buildEventInviteUrl(
+          decryptEventInviteToken(updated.inviteTokenEncrypted),
+          { eventType: "venue", eventId: event.id },
+        ),
         passcodeRequired: Boolean(updated.invitePasscodeHash),
       });
     } catch (error) {

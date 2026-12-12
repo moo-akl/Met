@@ -8,7 +8,7 @@
 
 export interface EventInviteResolveInput {
   /**
-     * @minLength 32
+     * @minLength 22
      * @maxLength 64
      */
   token: string;

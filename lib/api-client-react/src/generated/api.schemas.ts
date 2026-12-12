@@ -3317,7 +3317,7 @@ export interface AppFeedbackResponse {
 
 export interface EventInviteResolveInput {
   /**
-     * @minLength 32
+     * @minLength 22
      * @maxLength 64
      */
   token: string;
@@ -3375,7 +3375,7 @@ export const EventInviteRsvpBodyStatus = {
 
 export interface EventInviteRsvpBody {
   /**
-     * @minLength 32
+     * @minLength 22
      * @maxLength 64
      */
   token: string;

@@ -4,6 +4,8 @@ import {
   createEventInviteLinkFields,
   decryptEventInviteToken,
   buildEventInviteUrl,
+  createCompactEventInviteToken,
+  verifyCompactEventInviteToken,
   hashEventInviteToken,
   verifyEventInvitePasscode,
 } from "../lib/eventInviteLinks";
@@ -38,6 +40,31 @@ describe("event invite link credentials", () => {
     expect(fields.inviteTokenEncrypted).not.toContain(token);
     expect(fields.invitePasscodeSalt).toBeNull();
     expect(fields.invitePasscodeHash).toBeNull();
+  });
+
+  it("creates short signed links that stay valid only for the current event token", () => {
+    const token = "a".repeat(43);
+    const hash = hashEventInviteToken(token);
+    const compact = createCompactEventInviteToken("member", 12345, hash);
+
+    expect(compact.length).toBeLessThan(32);
+    expect(compact).toMatch(/^[A-Za-z0-9_-]{22,64}$/);
+    expect(
+      verifyCompactEventInviteToken(compact, "member", 12345, hash),
+    ).toBe(true);
+    expect(
+      verifyCompactEventInviteToken(compact, "venue", 12345, hash),
+    ).toBe(false);
+    expect(
+      verifyCompactEventInviteToken(
+        compact,
+        "member",
+        12345,
+        hashEventInviteToken("rotated-token"),
+      ),
+    ).toBe(false);
+    expect(buildEventInviteUrl(token, { eventType: "member", eventId: 12345 }))
+      .toBe(`https://met-app.org/i/${compact}`);
   });
 
   it("hashes optional passcodes and checks them without storing plaintext", () => {

@@ -9,6 +9,8 @@ import {
 import {
   hashEventInviteToken,
   isValidEventInviteToken,
+  parseCompactEventInviteToken,
+  verifyCompactEventInviteToken,
 } from "../lib/eventInviteLinks";
 import { isValidEventCheckinToken } from "../lib/eventCheckinLinks";
 
@@ -556,34 +558,53 @@ router.get(
       imageUrl: string | null;
     } | null = null;
     try {
-      const [event] = await db
-        .select({
-          title: communityEventsTable.title,
-          description: communityEventsTable.description,
-          startsAt: communityEventsTable.startsAt,
-          location: communityEventsTable.location,
-          imageUrl: communityEventsTable.imageUrl,
-          galleryPhotos: communityEventsTable.galleryPhotos,
-          visibility: communityEventsTable.visibility,
-          joinApprovalRequired: communityEventsTable.joinApprovalRequired,
-        })
-        .from(communityEventsTable)
-        .where(
-          and(
-            eq(communityEventsTable.inviteTokenHash, hashEventInviteToken(token)),
-            eq(communityEventsTable.verifiedExplorersOnly, false),
-            eq(communityEventsTable.isHidden, false),
-            or(
-              eq(communityEventsTable.visibility, "public"),
+      const compactInvite = parseCompactEventInviteToken(token);
+      const eventRows = compactInvite?.eventType === "venue"
+        ? []
+        : await db
+            .select({
+              id: communityEventsTable.id,
+              inviteTokenHash: communityEventsTable.inviteTokenHash,
+              title: communityEventsTable.title,
+              description: communityEventsTable.description,
+              startsAt: communityEventsTable.startsAt,
+              location: communityEventsTable.location,
+              imageUrl: communityEventsTable.imageUrl,
+              galleryPhotos: communityEventsTable.galleryPhotos,
+              visibility: communityEventsTable.visibility,
+              joinApprovalRequired: communityEventsTable.joinApprovalRequired,
+            })
+            .from(communityEventsTable)
+            .where(
               and(
-                eq(communityEventsTable.visibility, "invite_only"),
-                eq(communityEventsTable.joinApprovalRequired, false),
-                isNull(communityEventsTable.invitePasscodeHash),
+                compactInvite
+                  ? eq(communityEventsTable.id, compactInvite.eventId)
+                  : eq(communityEventsTable.inviteTokenHash, hashEventInviteToken(token)),
+                eq(communityEventsTable.verifiedExplorersOnly, false),
+                eq(communityEventsTable.isHidden, false),
+                or(
+                  eq(communityEventsTable.visibility, "public"),
+                  and(
+                    eq(communityEventsTable.visibility, "invite_only"),
+                    eq(communityEventsTable.joinApprovalRequired, false),
+                    isNull(communityEventsTable.invitePasscodeHash),
+                  ),
+                ),
               ),
-            ),
-          ),
-        )
-        .limit(1);
+            )
+            .limit(1);
+      const eventCandidate = eventRows[0];
+      const event =
+        eventCandidate &&
+        (!compactInvite ||
+          verifyCompactEventInviteToken(
+            token,
+            "member",
+            eventCandidate.id,
+            eventCandidate.inviteTokenHash,
+          ))
+          ? eventCandidate
+          : undefined;
       if (event?.visibility === "invite_only" && event.title) {
         privatePlan = {
           title: event.title,

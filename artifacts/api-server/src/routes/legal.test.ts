@@ -2,6 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import request from "supertest";
 import { PgDialect } from "drizzle-orm/pg-core";
+import {
+  createCompactEventInviteToken,
+  hashEventInviteToken,
+} from "../lib/eventInviteLinks";
 
 const mocks = vi.hoisted(() => ({
   chain: {
@@ -13,6 +17,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@workspace/db", () => ({
   db: mocks.chain,
   communityEventsTable: {
+    id: "communityId",
+    inviteTokenHash: "communityInviteTokenHash",
     title: "communityTitle",
     description: "communityDescription",
     startsAt: "communityStartsAt",
@@ -20,7 +26,6 @@ vi.mock("@workspace/db", () => ({
     imageUrl: "communityImageUrl",
     galleryPhotos: "communityGalleryPhotos",
     invitePasscodeHash: "communityInvitePasscodeHash",
-    inviteTokenHash: "communityInviteTokenHash",
     visibility: "communityVisibility",
     joinApprovalRequired: "communityJoinApprovalRequired",
     verifiedExplorersOnly: "communityVerifiedExplorersOnly",
@@ -104,7 +109,7 @@ describe("event invitation installation handoff page", () => {
     expect(res.text).not.toContain(`referrer=${token}`);
     expect(res.text).toContain("return here and tap");
     expect(res.text).toContain(
-      "Passcode-protected invitations will still ask for their passcode in the app.",
+      "Passcode-protected invitations still ask for their passcode in Met.",
     );
     expect(res.text).not.toContain("window.location");
     expect(res.text).not.toContain("<meta http-equiv=\"refresh\"");
@@ -135,6 +140,36 @@ describe("event invitation installation handoff page", () => {
     expect(res.text).toContain(
       `<meta property="og:url" content="https://met-app.org/i/${token}" />`,
     );
+  });
+
+  it("resolves a compact invitation URL and places the title before its image", async () => {
+    process.env["SESSION_SECRET"] ??= "test-event-invite-session-secret";
+    const rawToken = "c".repeat(22);
+    const inviteTokenHash = hashEventInviteToken(rawToken);
+    const compactToken = createCompactEventInviteToken(
+      "member",
+      77,
+      inviteTokenHash,
+    );
+    mocks.chain.limit.mockResolvedValueOnce([{
+      id: 77,
+      inviteTokenHash,
+      title: "Dinner with friends",
+      description: "A relaxed evening.",
+      startsAt: new Date("2030-06-02T12:00:00.000Z"),
+      location: "Bangkok",
+      imageUrl: "https://cdn.example.test/dinner.jpg",
+      galleryPhotos: [],
+      visibility: "public",
+      joinApprovalRequired: false,
+    }]);
+
+    const res = await request(app).get(`/i/${compactToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('<meta property="og:title" content="Dinner with friends" />');
+    expect(res.text.indexOf("<h1>Dinner with friends</h1>"))
+      .toBeLessThan(res.text.indexOf('src="https://cdn.example.test/dinner.jpg"'));
   });
 
   it("previews public direct-RSVP activities without claiming host approval", async () => {

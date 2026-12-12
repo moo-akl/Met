@@ -9,7 +9,7 @@ import type { EventInviteRsvpBodyStatus } from './eventInviteRsvpBodyStatus';
 
 export interface EventInviteRsvpBody {
   /**
-     * @minLength 32
+     * @minLength 22
      * @maxLength 64
      */
   token: string;

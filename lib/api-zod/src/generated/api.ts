@@ -5376,7 +5376,7 @@ export const ReportCommunityEventResponse = zod.object({
 /**
  * @summary Resolve a shareable event invitation
  */
-export const resolveEventInviteBodyTokenMin = 32;
+export const resolveEventInviteBodyTokenMin = 22;
 export const resolveEventInviteBodyTokenMax = 64;
 
 export const resolveEventInviteBodyPasscodeMax = 64;
@@ -5411,7 +5411,7 @@ export const ResolveEventInviteResponse = zod.object({
 /**
  * @summary RSVP to an event using its invitation link
  */
-export const rsvpToEventInviteBodyTokenMin = 32;
+export const rsvpToEventInviteBodyTokenMin = 22;
 export const rsvpToEventInviteBodyTokenMax = 64;
 
 export const rsvpToEventInviteBodyPasscodeMax = 64;

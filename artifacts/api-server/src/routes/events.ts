@@ -112,6 +112,8 @@ import {
   decryptEventInviteToken,
   hashEventInviteToken,
   isValidEventInviteToken,
+  parseCompactEventInviteToken,
+  verifyCompactEventInviteToken,
   verifyEventInvitePasscode,
 } from "../lib/eventInviteLinks";
 import {
@@ -1732,33 +1734,54 @@ router.post(
       return;
     }
 
-    const [row] = await db
-      .select({
-        event: communityEventsTable,
-        creatorName: profilesTable.displayName,
-      })
-      .from(communityEventsTable)
-      .leftJoin(
-        profilesTable,
-        eq(profilesTable.uid, communityEventsTable.ownerUid),
-      )
-      .where(
-        and(
-          eq(
-            communityEventsTable.inviteTokenHash,
-            hashEventInviteToken(parsed.data.token),
-          ),
-          or(
-            eq(communityEventsTable.visibility, "invite_only"),
-            eq(communityEventsTable.visibility, "public"),
-          ),
-          eq(communityEventsTable.verifiedExplorersOnly, false),
-          eq(communityEventsTable.isHidden, false),
-        ),
-      )
-      .limit(1);
+    const compactInvite = parseCompactEventInviteToken(parsed.data.token);
+    const communityRows = compactInvite?.eventType === "venue"
+      ? []
+      : await db
+          .select({
+            event: communityEventsTable,
+            creatorName: profilesTable.displayName,
+          })
+          .from(communityEventsTable)
+          .leftJoin(
+            profilesTable,
+            eq(profilesTable.uid, communityEventsTable.ownerUid),
+          )
+          .where(
+            and(
+              compactInvite
+                ? eq(communityEventsTable.id, compactInvite.eventId)
+                : eq(
+                    communityEventsTable.inviteTokenHash,
+                    hashEventInviteToken(parsed.data.token),
+                  ),
+              or(
+                eq(communityEventsTable.visibility, "invite_only"),
+                eq(communityEventsTable.visibility, "public"),
+              ),
+              eq(communityEventsTable.verifiedExplorersOnly, false),
+              eq(communityEventsTable.isHidden, false),
+            ),
+          )
+          .limit(1);
+    const communityCandidate = communityRows[0];
+    const row =
+      communityCandidate &&
+      (!compactInvite ||
+        verifyCompactEventInviteToken(
+          parsed.data.token,
+          "member",
+          communityCandidate.event.id,
+          communityCandidate.event.inviteTokenHash,
+        ))
+        ? communityCandidate
+        : undefined;
     if (!row) {
-      const [venueRow] = await db
+      if (compactInvite?.eventType === "member") {
+        res.status(404).json({ message: "Invitation not found." });
+        return;
+      }
+      const venueRows = await db
         .select({
           event: venueEventsTable,
           venueName: venueOwnerProfilesTable.businessName,
@@ -1771,7 +1794,12 @@ router.post(
           eq(venueOwnerProfilesTable.placeId, venueEventsTable.placeId),
         )
         .where(and(
-          eq(venueEventsTable.inviteTokenHash, hashEventInviteToken(parsed.data.token)),
+          compactInvite
+            ? eq(venueEventsTable.id, compactInvite.eventId)
+            : eq(
+                venueEventsTable.inviteTokenHash,
+                hashEventInviteToken(parsed.data.token),
+              ),
           eq(venueEventsTable.visibility, "invite_only"),
           eq(venueEventsTable.isPublished, true),
           eq(venueEventsTable.isHidden, false),
@@ -1779,6 +1807,18 @@ router.post(
           eq(venueOwnerProfilesTable.applicationStatus, "approved"),
         ))
         .limit(1);
+      const venueCandidate = venueRows[0];
+      const venueRow =
+        venueCandidate &&
+        (!compactInvite ||
+          verifyCompactEventInviteToken(
+            parsed.data.token,
+            "venue",
+            venueCandidate.event.id,
+            venueCandidate.event.inviteTokenHash,
+          ))
+          ? venueCandidate
+          : undefined;
       if (!venueRow) {
         res.status(404).json({ message: "Invitation not found." });
         return;
@@ -2285,7 +2325,10 @@ router.post(
       res.setHeader("Cache-Control", "no-store");
       res.json(
         CreateCommunityEventInviteLinkResponse.parse({
-          url: buildEventInviteUrl(token),
+          url: buildEventInviteUrl(token, {
+            eventType: "member",
+            eventId: event.id,
+          }),
           passcodeRequired,
         }),
       );
@@ -3775,24 +3818,41 @@ router.post(
       return;
     }
 
-    const [event] = await db
-      .select()
-      .from(communityEventsTable)
-      .where(
-        and(
-          eq(
-            communityEventsTable.inviteTokenHash,
-            hashEventInviteToken(parsedBody.data.token),
-          ),
-          or(
-            eq(communityEventsTable.visibility, "invite_only"),
-            eq(communityEventsTable.visibility, "public"),
-          ),
-          eq(communityEventsTable.verifiedExplorersOnly, false),
-          eq(communityEventsTable.isHidden, false),
-        ),
-      )
-      .limit(1);
+    const compactInvite = parseCompactEventInviteToken(parsedBody.data.token);
+    const communityEvents = compactInvite?.eventType === "venue"
+      ? []
+      : await db
+          .select()
+          .from(communityEventsTable)
+          .where(
+            and(
+              compactInvite
+                ? eq(communityEventsTable.id, compactInvite.eventId)
+                : eq(
+                    communityEventsTable.inviteTokenHash,
+                    hashEventInviteToken(parsedBody.data.token),
+                  ),
+              or(
+                eq(communityEventsTable.visibility, "invite_only"),
+                eq(communityEventsTable.visibility, "public"),
+              ),
+              eq(communityEventsTable.verifiedExplorersOnly, false),
+              eq(communityEventsTable.isHidden, false),
+            ),
+          )
+          .limit(1);
+    const communityCandidate = communityEvents[0];
+    const event =
+      communityCandidate &&
+      (!compactInvite ||
+        verifyCompactEventInviteToken(
+          parsedBody.data.token,
+          "member",
+          communityCandidate.id,
+          communityCandidate.inviteTokenHash,
+        ))
+        ? communityCandidate
+        : undefined;
     if (event && (
       !verifyEventInvitePasscode(
         parsedBody.data.passcode,
@@ -3857,16 +3917,37 @@ router.post(
       return;
     }
 
-    const [venueEvent] = await db
+    if (compactInvite?.eventType === "member") {
+      res.status(404).json({ message: "Invitation not found." });
+      return;
+    }
+    const venueEvents = await db
       .select()
       .from(venueEventsTable)
       .where(and(
-        eq(venueEventsTable.inviteTokenHash, hashEventInviteToken(parsedBody.data.token)),
+        compactInvite
+          ? eq(venueEventsTable.id, compactInvite.eventId)
+          : eq(
+              venueEventsTable.inviteTokenHash,
+              hashEventInviteToken(parsedBody.data.token),
+            ),
         eq(venueEventsTable.visibility, "invite_only"),
         eq(venueEventsTable.isPublished, true),
         eq(venueEventsTable.isHidden, false),
       ))
       .limit(1);
+    const venueCandidate = venueEvents[0];
+    const venueEvent =
+      venueCandidate &&
+      (!compactInvite ||
+        verifyCompactEventInviteToken(
+          parsedBody.data.token,
+          "venue",
+          venueCandidate.id,
+          venueCandidate.inviteTokenHash,
+        ))
+        ? venueCandidate
+        : undefined;
     if (!venueEvent) {
       res.status(404).json({ message: "Invitation not found." });
       return;

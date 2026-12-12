@@ -1,6 +1,7 @@
 import {
   createCipheriv,
   createDecipheriv,
+  createHmac,
   createHash,
   randomBytes,
   scryptSync,
@@ -14,7 +15,9 @@ const PASSCODE_SCRYPT_OPTIONS = {
   p: 1,
   maxmem: 64 * 1024 * 1024,
 };
-const INVITE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{32,64}$/;
+// Raw tokens and signed compact references share this URL-safe format. Retain
+// the previous 43-character raw tokens so already-shared invitations keep working.
+const INVITE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{22,64}$/;
 
 export type EventInviteLinkFields = {
   inviteTokenHash: string;
@@ -27,6 +30,14 @@ export type EventInviteTokenFields = Pick<
   EventInviteLinkFields,
   "inviteTokenHash" | "inviteTokenEncrypted"
 >;
+
+export type EventInviteType = "member" | "venue";
+
+export type CompactEventInviteReference = {
+  eventType: EventInviteType;
+  eventId: number;
+  signature: string;
+};
 
 function getEncryptionKey(): Buffer {
   const sessionSecret = process.env["SESSION_SECRET"];
@@ -42,6 +53,77 @@ export function isValidEventInviteToken(token: string): boolean {
 
 export function hashEventInviteToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
+}
+
+export function createCompactEventInviteToken(
+  eventType: EventInviteType,
+  eventId: number,
+  inviteTokenHash: string,
+): string {
+  if (!Number.isSafeInteger(eventId) || eventId < 1) {
+    throw new Error("A valid event id is required for a compact invitation link.");
+  }
+  const typeCode = eventType === "member" ? "m" : "v";
+  const signature = createCompactEventInviteSignature(
+    eventType,
+    eventId,
+    inviteTokenHash,
+  );
+  return `s${typeCode}_${eventId.toString(36)}_${signature}`;
+}
+
+function createCompactEventInviteSignature(
+  eventType: EventInviteType,
+  eventId: number,
+  inviteTokenHash: string,
+): string {
+  return createHmac("sha256", getEncryptionKey())
+    .update(`${eventType}:${eventId}:${inviteTokenHash}`)
+    .digest("base64url")
+    .slice(0, 18);
+}
+
+export function parseCompactEventInviteToken(
+  token: string,
+): CompactEventInviteReference | null {
+  const match = /^s([mv])_([0-9a-z]+)_([A-Za-z0-9_-]{18})$/.exec(token);
+  if (!match) return null;
+  const eventId = Number.parseInt(match[2]!, 36);
+  if (
+    !Number.isSafeInteger(eventId) ||
+    eventId < 1 ||
+    eventId.toString(36) !== match[2]
+  ) {
+    return null;
+  }
+  return {
+    eventType: match[1] === "m" ? "member" : "venue",
+    eventId,
+    signature: match[3]!,
+  };
+}
+
+export function verifyCompactEventInviteToken(
+  token: string,
+  eventType: EventInviteType,
+  eventId: number,
+  inviteTokenHash: string | null,
+): boolean {
+  if (!inviteTokenHash) return false;
+  const parsed = parseCompactEventInviteToken(token);
+  if (
+    !parsed ||
+    parsed.eventType !== eventType ||
+    parsed.eventId !== eventId
+  ) {
+    return false;
+  }
+  const expected = Buffer.from(
+    createCompactEventInviteSignature(eventType, eventId, inviteTokenHash),
+    "utf8",
+  );
+  const supplied = Buffer.from(parsed.signature, "utf8");
+  return expected.length === supplied.length && timingSafeEqual(expected, supplied);
 }
 
 function encryptEventInviteToken(token: string): string {
@@ -138,10 +220,20 @@ export function verifyEventInvitePasscode(
   return timingSafeEqual(expected, actual);
 }
 
-export function buildEventInviteUrl(token: string): string {
+export function buildEventInviteUrl(
+  token: string,
+  reference?: { eventType: EventInviteType; eventId: number },
+): string {
   const baseUrl = (process.env["APP_BASE_URL"] ?? "https://met-app.org").replace(
     /\/+$/,
     "",
   );
-  return `${baseUrl}/i/${encodeURIComponent(token)}`;
+  const shareToken = reference
+    ? createCompactEventInviteToken(
+        reference.eventType,
+        reference.eventId,
+        hashEventInviteToken(token),
+      )
+    : token;
+  return `${baseUrl}/i/${encodeURIComponent(shareToken)}`;
 }
