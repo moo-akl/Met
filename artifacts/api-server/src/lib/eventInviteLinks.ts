@@ -143,5 +143,5 @@ export function buildEventInviteUrl(token: string): string {
     /\/+$/,
     "",
   );
-  return `${baseUrl}/event-invite/${encodeURIComponent(token)}`;
+  return `${baseUrl}/i/${encodeURIComponent(token)}`;
 }

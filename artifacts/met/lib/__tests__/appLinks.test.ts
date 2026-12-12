@@ -47,6 +47,20 @@ describe("event invitation app links", () => {
     );
   });
 
+  it("registers the compact invitation path for both Android App Link hosts", () => {
+    const configuredHosts = appConfig.expo.android.intentFilters.flatMap(
+      (filter) =>
+        filter.data
+          .filter((entry) => entry.pathPrefix === "/i")
+          .map((entry) => entry.host),
+    );
+
+    expect(configuredHosts).toEqual(
+      expect.arrayContaining(["met-app.org", "metapp.replit.app"]),
+    );
+    expect(existsSync(resolve(__dirname, "../../app/i/[token].tsx"))).toBe(true);
+  });
+
   it("registers the event-details path for both Android App Link hosts", () => {
     const configuredHosts = appConfig.expo.android.intentFilters.flatMap(
       (filter) =>

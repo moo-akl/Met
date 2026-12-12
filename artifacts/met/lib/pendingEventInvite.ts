@@ -6,12 +6,21 @@ const TOKEN_PATTERN = /^[A-Za-z0-9_-]{32,64}$/;
 const MAX_PENDING_AGE_MS = 24 * 60 * 60 * 1000;
 
 type StoredPendingInvite = {
-  token: string;
   savedAt: number;
+  token?: string;
+  route?: string;
 };
 
 let memoryToken: string | null = null;
-let routeClaimedToken: string | null = null;
+let memoryRoute: string | null = null;
+let claimedRoute: string | null = null;
+
+const isEventDetailsRoute = (route: string): boolean =>
+  /^\/event-details\/(?:venue|member)\/[1-9]\d*$/.test(route);
+
+const isPendingRoute = (route: string): boolean =>
+  /^\/event-invite\/[A-Za-z0-9_-]{32,64}$/.test(route) ||
+  isEventDetailsRoute(route);
 
 /**
  * Temporarily retain an invitation token while the user signs in. The token
@@ -20,8 +29,9 @@ let routeClaimedToken: string | null = null;
 export async function setPendingEventInvite(token: string): Promise<void> {
   if (!TOKEN_PATTERN.test(token)) return;
 
-  routeClaimedToken = null;
+  claimedRoute = null;
   memoryToken = token;
+  memoryRoute = null;
   const pending: StoredPendingInvite = { token, savedAt: Date.now() };
   try {
     await AsyncStorage.setItem(
@@ -33,28 +43,69 @@ export async function setPendingEventInvite(token: string): Promise<void> {
   }
 }
 
+/**
+ * Keep a public event-detail destination while a recipient signs in after
+ * returning from the app-store page. Only validated route identifiers persist.
+ */
+export async function setPendingEventDetailsRoute(route: string): Promise<void> {
+  if (!isEventDetailsRoute(route)) return;
+
+  claimedRoute = null;
+  memoryToken = null;
+  memoryRoute = route;
+  try {
+    await AsyncStorage.setItem(
+      PENDING_EVENT_INVITE_STORAGE_KEY,
+      JSON.stringify({ route, savedAt: Date.now() }),
+    );
+  } catch {
+    // The in-memory copy still supports sign-in during this app session.
+  }
+}
+
 export async function getPendingEventInviteRoute(): Promise<string | null> {
-  let token = memoryToken;
-  if (!token) {
+  let route = memoryRoute;
+  if (!route && memoryToken) route = `/event-invite/${encodeURIComponent(memoryToken)}`;
+  if (!route) {
     try {
       const raw = await AsyncStorage.getItem(PENDING_EVENT_INVITE_STORAGE_KEY);
       if (raw) {
         const parsed: unknown = JSON.parse(raw);
         const now = Date.now();
+        const savedAt =
+          typeof parsed === "object" && parsed !== null && "savedAt" in parsed
+            ? parsed.savedAt
+            : null;
+        const token =
+          typeof parsed === "object" && parsed !== null && "token" in parsed
+            ? parsed.token
+            : null;
+        const storedRoute =
+          typeof parsed === "object" && parsed !== null && "route" in parsed
+            ? parsed.route
+            : null;
+        const validTimestamp =
+          typeof savedAt === "number" &&
+          Number.isFinite(savedAt) &&
+          now - savedAt <= MAX_PENDING_AGE_MS &&
+          now >= savedAt;
+
         if (
-          typeof parsed === "object" &&
-          parsed !== null &&
-          "token" in parsed &&
-          typeof parsed.token === "string" &&
-          "savedAt" in parsed &&
-          typeof parsed.savedAt === "number" &&
-          Number.isFinite(parsed.savedAt) &&
-          now - parsed.savedAt <= MAX_PENDING_AGE_MS &&
-          now >= parsed.savedAt &&
-          TOKEN_PATTERN.test(parsed.token)
+          validTimestamp &&
+          typeof token === "string" &&
+          TOKEN_PATTERN.test(token)
         ) {
-          token = parsed.token;
           memoryToken = token;
+          memoryRoute = null;
+          route = `/event-invite/${encodeURIComponent(token)}`;
+        } else if (
+          validTimestamp &&
+          typeof storedRoute === "string" &&
+          isEventDetailsRoute(storedRoute)
+        ) {
+          memoryToken = null;
+          memoryRoute = storedRoute;
+          route = storedRoute;
         } else {
           await AsyncStorage.removeItem(PENDING_EVENT_INVITE_STORAGE_KEY);
         }
@@ -64,8 +115,8 @@ export async function getPendingEventInviteRoute(): Promise<string | null> {
     }
   }
 
-  if (!token || routeClaimedToken === token) return null;
-  return `/event-invite/${encodeURIComponent(token)}`;
+  if (!route || claimedRoute === route) return null;
+  return route;
 }
 
 /**
@@ -73,12 +124,11 @@ export async function getPendingEventInviteRoute(): Promise<string | null> {
  * This avoids consuming the invitation during a cancelled React effect.
  */
 export function claimPendingEventInviteRoute(route: string): boolean {
-  const match = route.match(/^\/event-invite\/([A-Za-z0-9_-]{32,64})$/);
-  const token = match?.[1];
-  if (!token || routeClaimedToken === token) return false;
+  if (!isPendingRoute(route) || claimedRoute === route) return false;
 
-  routeClaimedToken = token;
+  claimedRoute = route;
   memoryToken = null;
+  memoryRoute = null;
   void AsyncStorage.removeItem(PENDING_EVENT_INVITE_STORAGE_KEY).catch(() => {
     // The claimed-token guard prevents duplicate navigation in this session.
   });

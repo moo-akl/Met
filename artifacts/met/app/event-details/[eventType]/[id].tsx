@@ -105,7 +105,7 @@ export default function EventDetailsScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { t, lang } = useT();
-  const { authedUid, encounters } = useApp();
+  const { authedUid, encounters, profile } = useApp();
   const [actionError, setActionError] = useState("");
   const [reportPending, setReportPending] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -669,47 +669,24 @@ export default function EventDetailsScreen() {
       if (event.eventType === "venue" && !event.placeId) {
         throw new Error("This venue event does not have a shareable venue link.");
       }
-      const isPlanLink = event.eventType === "member" && isFriendPlan;
-      let shareUrl = link.url;
-      if (isPlanLink) {
-        const versionedUrl = new URL(link.url);
-        versionedUrl.searchParams.set("preview", String(Date.now()));
-        shareUrl = versionedUrl.toString();
-      }
-      const shareTitle =
-        event.visibility === "invite_only" && !isPlanLink
-          ? t("tabs.events.eventInvitation")
-          : event.title;
-      const inviter = event.creatorName?.trim();
-      const activityInviteMessage = inviter
-        ? t("tabs.events.activityInviteShareMessage", {
-            inviter,
-            title: event.title,
-          })
-        : t("tabs.events.planShareMessage", { title: event.title });
-      const details = event.eventType === "member"
-        ? [
-            activityInviteMessage,
-            ...(!isFriendPlan
-              ? [
-                  new Date(event.startsAt).toLocaleString(lang),
-                  location,
-                ]
-              : []),
-          ]
-            .filter(Boolean)
-            .join("\n")
-        : event.visibility === "invite_only"
-          ? shareTitle
-          : [
-              event.title,
-              new Date(event.startsAt).toLocaleString(lang),
-              location,
-            ]
-              .filter(Boolean)
-              .join("\n");
+      const shareUrl = link.url;
+      const shareTitle = link.passcodeRequired
+        ? t("tabs.events.eventInvitation")
+        : event.title;
+      const inviter = profile?.name?.trim() || event.creatorName?.trim();
+      const invitationMessage = link.passcodeRequired
+        ? t("tabs.events.eventInvitation")
+        : inviter
+          ? t("tabs.events.activityInviteShareMessage", {
+              inviter,
+              title: event.title,
+            })
+          : t("tabs.events.planShareMessage", { title: event.title });
       await Share.share({
-        message: `${details}\n${shareUrl}`,
+        message:
+          Platform.OS === "ios"
+            ? invitationMessage
+            : `${invitationMessage}\n${shareUrl}`,
         url: shareUrl,
         title: shareTitle,
       });

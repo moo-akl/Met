@@ -55,7 +55,7 @@ export function decideProfileGateRoute(input: {
 }): string | null {
   const { root, authedUid, profile, permissionsCompleted } = input;
   // QR check-in and event-invite routes own their auth/onboarding branching.
-  if (root === "v" || root === "event-invite") return null;
+  if (root === "v" || root === "i" || root === "event-invite") return null;
   if (!profile) {
     if (authedUid && root === "venue-owner") return null;
     return root === "onboarding" ? null : "/onboarding";

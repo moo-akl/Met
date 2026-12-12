@@ -80,6 +80,11 @@
             {
               "scheme": "https",
               "host": "met-app.org",
+              "pathPrefix": "/i"
+            },
+            {
+              "scheme": "https",
+              "host": "met-app.org",
               "pathPrefix": "/event-invite"
             },
             {
@@ -131,6 +136,11 @@
               "scheme": "https",
               "host": "metapp.replit.app",
               "pathPrefix": "/v"
+            },
+            {
+              "scheme": "https",
+              "host": "metapp.replit.app",
+              "pathPrefix": "/i"
             },
             {
               "scheme": "https",

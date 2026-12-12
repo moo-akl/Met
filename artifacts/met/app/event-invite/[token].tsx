@@ -249,8 +249,7 @@ export default function EventInviteScreen() {
                 <View style={styles.actions}>
                   {(
                     [
-                      ["going", "check-circle", t("tabs.events.going")],
-                      ["maybe", "help-circle", t("tabs.events.maybe")],
+                      ["going", "check-circle", t("tabs.events.acceptPlanInvitation")],
                       ["not_going", "x-circle", t("tabs.events.notGoing")],
                     ] as const
                   ).map(([status, icon, label]) => (
@@ -259,6 +258,11 @@ export default function EventInviteScreen() {
                       accessibilityRole="button"
                       disabled={rsvpMutation.isPending}
                       onPress={() => void submitRsvp(status)}
+                      testID={
+                        status === "going"
+                          ? "event-invite-accept"
+                          : "event-invite-decline"
+                      }
                       style={[
                         styles.action,
                         {

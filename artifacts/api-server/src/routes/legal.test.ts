@@ -110,7 +110,7 @@ describe("event invitation installation handoff page", () => {
     expect(res.text).not.toContain("<meta http-equiv=\"refresh\"");
   });
 
-  it("shows a rich preview for public Hangouts shared to social platforms", async () => {
+  it("shows a rich preview for public activities shared to social platforms", async () => {
     const token = "b".repeat(43);
     mocks.chain.limit.mockResolvedValueOnce([{
       title: "Sunday in the Park",
@@ -120,9 +120,10 @@ describe("event invitation installation handoff page", () => {
       imageUrl: "https://cdn.example.test/hangout.jpg",
       galleryPhotos: [],
       visibility: "public",
+      joinApprovalRequired: true,
     }]);
 
-    const res = await request(app).get(`/event-invite/${token}`);
+    const res = await request(app).get(`/i/${token}`);
 
     expect(res.status).toBe(200);
     expect(res.text).toContain(
@@ -131,6 +132,31 @@ describe("event invitation installation handoff page", () => {
     expect(res.text).toContain("Lumphini Park");
     expect(res.text).toContain("https://cdn.example.test/hangout.jpg");
     expect(res.text).toContain("host still approves every request");
+    expect(res.text).toContain(
+      `<meta property="og:url" content="https://met-app.org/i/${token}" />`,
+    );
+  });
+
+  it("previews public direct-RSVP activities without claiming host approval", async () => {
+    const token = "e".repeat(43);
+    mocks.chain.limit.mockResolvedValueOnce([{
+      title: "Riverside Picnic",
+      description: "Bring a blanket.",
+      startsAt: new Date("2030-06-02T12:00:00.000Z"),
+      location: "Riverside Park",
+      imageUrl: "https://cdn.example.test/picnic.jpg",
+      galleryPhotos: [],
+      visibility: "public",
+      joinApprovalRequired: false,
+    }]);
+
+    const res = await request(app).get(`/i/${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain("Riverside Picnic");
+    expect(res.text).toContain("https://cdn.example.test/picnic.jpg");
+    expect(res.text).toContain("Open Met to respond to the invitation.");
+    expect(res.text).not.toContain("host still approves every request");
   });
 
   it("keeps private Plan details out of link previews", async () => {
@@ -232,6 +258,7 @@ describe("venue event detail links", () => {
     expect(res.body.applinks.details[0].paths).toContain("/connect/*");
     expect(res.body.applinks.details[0].paths).toContain("/event-details/*");
     expect(res.body.applinks.details[0].paths).toContain("/event-invite/*");
+    expect(res.body.applinks.details[0].paths).toContain("/i/*");
     expect(res.body.applinks.details[0].paths).toContain("/event-check-in/*");
   });
 

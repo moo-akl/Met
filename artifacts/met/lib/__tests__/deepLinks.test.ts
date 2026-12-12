@@ -138,6 +138,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   consumePendingEventInviteRoute,
   PENDING_EVENT_INVITE_STORAGE_KEY,
+  setPendingEventDetailsRoute,
   setPendingEventInvite,
 } from "../pendingEventInvite";
 
@@ -382,6 +383,20 @@ describe("routeDeepLink — screen routing", () => {
         (await AsyncStorage.getItem(PENDING_EVENT_INVITE_STORAGE_KEY)) ?? "{}",
       ) as Record<string, unknown>;
       expect(stored).toEqual({ token, savedAt: expect.any(Number) });
+    });
+
+    it("preserves a shared venue-event route through sign-in", async () => {
+      await setPendingEventDetailsRoute("/event-details/venue/123");
+
+      expect(await consumePendingEventInviteRoute()).toBe(
+        "/event-details/venue/123",
+      );
+      expect(await consumePendingEventInviteRoute()).toBeNull();
+    });
+
+    it("rejects untrusted paths for the sign-in return", async () => {
+      await setPendingEventDetailsRoute("/event-details/venue/123?next=/admin");
+      expect(await consumePendingEventInviteRoute()).toBeNull();
     });
 
     it("leaves direct invite links to Expo Router without adding a second navigation", async () => {

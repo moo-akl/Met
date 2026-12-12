@@ -483,8 +483,9 @@ const appleAppSiteAssociation = JSON.stringify(
             "/connect/*",
             // Network invite links  e.g. /join/CODE1234
             "/join/*",
-            // Shareable community-event invitations  e.g. /event-invite/<token>
+            // Shareable event invitations.
             "/event-invite/*",
+            "/i/*",
             // Venue event QR check-in links.
             "/event-check-in/*",
             // Shared event detail links  e.g. /event-details/venue/123
@@ -529,140 +530,148 @@ router.get("/.well-known/assetlinks.json", (_req: Request, res: Response) => {
     .send(assetLinks);
 });
 
-router.get("/event-invite/:token", async (req: Request, res: Response): Promise<void> => {
-  const token = typeof req.params["token"] === "string" ? req.params["token"] : "";
-  if (!isValidEventInviteToken(token)) {
-    res.status(404).type("text").send("Invitation not found.");
-    return;
-  }
-  const appStoreUrl =
-    "https://apps.apple.com/app/id6764364926";
-  const playStoreUrl =
-    "https://play.google.com/store/apps/details?id=app.met.founders";
-  const appUrl = `met:///event-invite/${encodeURIComponent(token)}`;
-  let publicHangout: {
-    title: string;
-    description: string | null;
-    startsAt: Date;
-    location: string | null;
-    imageUrl: string | null;
-  } | null = null;
-  let privatePlan: {
-    title: string;
-    imageUrl: string | null;
-  } | null = null;
-  try {
-    const [event] = await db
-      .select({
-        title: communityEventsTable.title,
-        description: communityEventsTable.description,
-        startsAt: communityEventsTable.startsAt,
-        location: communityEventsTable.location,
-        imageUrl: communityEventsTable.imageUrl,
-        galleryPhotos: communityEventsTable.galleryPhotos,
-        visibility: communityEventsTable.visibility,
-      })
-      .from(communityEventsTable)
-      .where(and(
-        eq(communityEventsTable.inviteTokenHash, hashEventInviteToken(token)),
-        eq(communityEventsTable.verifiedExplorersOnly, false),
-        eq(communityEventsTable.isHidden, false),
-        or(
-          and(
-            eq(communityEventsTable.visibility, "public"),
-            eq(communityEventsTable.joinApprovalRequired, true),
-          ),
-          and(
-            eq(communityEventsTable.visibility, "invite_only"),
-            eq(communityEventsTable.joinApprovalRequired, false),
-            isNull(communityEventsTable.invitePasscodeHash),
-          ),
-        ),
-      ))
-      .limit(1);
-    if (event?.visibility === "invite_only" && event.title) {
-      privatePlan = {
-        title: event.title,
-        imageUrl: event.galleryPhotos?.[0] ?? event.imageUrl ?? null,
-      };
-    } else {
-      const startsAt = event?.startsAt ?? null;
-      publicHangout =
-        event &&
-        typeof event.title === "string" &&
-        startsAt &&
-        Number.isFinite(startsAt.getTime())
-          ? {
-              title: event.title,
-              description: event.description ?? null,
-              startsAt,
-              location: event.location ?? null,
-              imageUrl: event.galleryPhotos?.[0] ?? event.imageUrl ?? null,
-            }
-          : null;
+router.get(
+  ["/event-invite/:token", "/i/:token"],
+  async (req: Request, res: Response): Promise<void> => {
+    const token =
+      typeof req.params["token"] === "string" ? req.params["token"] : "";
+    if (!isValidEventInviteToken(token)) {
+      res.status(404).type("text").send("Invitation not found.");
+      return;
     }
-  } catch (error) {
-    req.log?.warn({ error }, "Could not load event share preview");
-  }
-  const previewTitle = publicHangout || privatePlan
-    ? escapeHtml((publicHangout ?? privatePlan)!.title)
-    : "You’re invited to Met";
-  const previewDescription = publicHangout
-    ? escapeHtml(
-        [
-          new Intl.DateTimeFormat("en", {
-            weekday: "short",
-            month: "short",
-            day: "numeric",
-            hour: "numeric",
-            minute: "2-digit",
-            timeZone: "UTC",
-            timeZoneName: "short",
-          }).format(publicHangout.startsAt),
-          publicHangout.location,
-          publicHangout.description?.trim(),
-        ].filter(Boolean).join(" · "),
-      )
-    : privatePlan
-      ? "Open this private plan in Met to see the details."
-      : "Open your invitation in Met to see the details.";
-  const previewImage = escapeHtml(
-    publicHangout
-      ? resolveEventPreviewImageUrl(publicHangout.imageUrl)
+    const appStoreUrl = "https://apps.apple.com/app/id6764364926";
+    const playStoreUrl =
+      "https://play.google.com/store/apps/details?id=app.met.founders";
+    const appUrl = `met:///event-invite/${encodeURIComponent(token)}`;
+    let publicActivity: {
+      title: string;
+      description: string | null;
+      startsAt: Date;
+      location: string | null;
+      imageUrl: string | null;
+      joinApprovalRequired: boolean;
+    } | null = null;
+    let privatePlan: {
+      title: string;
+      imageUrl: string | null;
+    } | null = null;
+    try {
+      const [event] = await db
+        .select({
+          title: communityEventsTable.title,
+          description: communityEventsTable.description,
+          startsAt: communityEventsTable.startsAt,
+          location: communityEventsTable.location,
+          imageUrl: communityEventsTable.imageUrl,
+          galleryPhotos: communityEventsTable.galleryPhotos,
+          visibility: communityEventsTable.visibility,
+          joinApprovalRequired: communityEventsTable.joinApprovalRequired,
+        })
+        .from(communityEventsTable)
+        .where(
+          and(
+            eq(communityEventsTable.inviteTokenHash, hashEventInviteToken(token)),
+            eq(communityEventsTable.verifiedExplorersOnly, false),
+            eq(communityEventsTable.isHidden, false),
+            or(
+              eq(communityEventsTable.visibility, "public"),
+              and(
+                eq(communityEventsTable.visibility, "invite_only"),
+                eq(communityEventsTable.joinApprovalRequired, false),
+                isNull(communityEventsTable.invitePasscodeHash),
+              ),
+            ),
+          ),
+        )
+        .limit(1);
+      if (event?.visibility === "invite_only" && event.title) {
+        privatePlan = {
+          title: event.title,
+          imageUrl: event.galleryPhotos?.[0] ?? event.imageUrl ?? null,
+        };
+      } else {
+        const startsAt = event?.startsAt ?? null;
+        publicActivity =
+          event &&
+          event.visibility === "public" &&
+          typeof event.title === "string" &&
+          startsAt &&
+          Number.isFinite(startsAt.getTime())
+            ? {
+                title: event.title,
+                description: event.description ?? null,
+                startsAt,
+                location: event.location ?? null,
+                imageUrl: event.galleryPhotos?.[0] ?? event.imageUrl ?? null,
+                joinApprovalRequired: event.joinApprovalRequired,
+              }
+            : null;
+      }
+    } catch (error) {
+      req.log?.warn({ error }, "Could not load event share preview");
+    }
+    const previewTitle =
+      publicActivity || privatePlan
+        ? escapeHtml((publicActivity ?? privatePlan)!.title)
+        : "You’re invited to Met";
+    const previewDescription = publicActivity
+      ? escapeHtml(
+          [
+            new Intl.DateTimeFormat("en", {
+              weekday: "short",
+              month: "short",
+              day: "numeric",
+              hour: "numeric",
+              minute: "2-digit",
+              timeZone: "UTC",
+              timeZoneName: "short",
+            }).format(publicActivity.startsAt),
+            publicActivity.location,
+            publicActivity.description?.trim(),
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        )
       : privatePlan
-        ? resolveEventPreviewImageUrl(privatePlan.imageUrl)
-        : DEFAULT_EVENT_PREVIEW_IMAGE,
-  );
-  const previewUrl = escapeHtml(
-    new URL(req.originalUrl, CANONICAL_APP_ORIGIN).toString(),
-  );
-  const visibleEventDetails = publicHangout
-    ? `<section class="event">
-        ${publicHangout.imageUrl ? `<img src="${previewImage}" alt="${escapeHtml(publicHangout.title)}" />` : ""}
-        <p class="eyebrow">PUBLIC HANGOUT</p>
+        ? "Open this private plan in Met to see the details."
+        : "Open your invitation in Met to see the details.";
+    const previewImage = escapeHtml(
+      publicActivity
+        ? resolveEventPreviewImageUrl(publicActivity.imageUrl)
+        : privatePlan
+          ? resolveEventPreviewImageUrl(privatePlan.imageUrl)
+          : DEFAULT_EVENT_PREVIEW_IMAGE,
+    );
+    const previewUrl = escapeHtml(
+      new URL(req.originalUrl, CANONICAL_APP_ORIGIN).toString(),
+    );
+    const visibleEventDetails = publicActivity
+      ? `<section class="event">
+        ${publicActivity.imageUrl ? `<img src="${previewImage}" alt="${escapeHtml(publicActivity.title)}" />` : ""}
+        <p class="eyebrow">MET ACTIVITY</p>
         <h1>${previewTitle}</h1>
         <p>${previewDescription}</p>
-        <p>Open Met to request to join. The host still approves every request.</p>
+        <p>${publicActivity.joinApprovalRequired ? "Open Met to request to join. The host still approves every request." : "Open Met to respond to the invitation."}</p>
       </section>`
-    : privatePlan
-      ? `<section class="event">
+      : privatePlan
+        ? `<section class="event">
         ${privatePlan.imageUrl ? `<img src="${previewImage}" alt="${escapeHtml(privatePlan.title)}" />` : ""}
         <p class="eyebrow">PRIVATE PLAN INVITATION</p>
         <h1>${previewTitle}</h1>
         <p>Open Met to see the plan details and respond to the invitation.</p>
       </section>`
-    : `<section class="event">
+        : `<section class="event">
         <div class="mark" aria-hidden="true">M</div>
         <p class="eyebrow">A LITTLE CLOSER, TOGETHER</p>
         <h1>You’re invited</h1>
         <p>Your invitation is ready in Met. Open the app to see the details and respond.</p>
       </section>`;
-  res
-    .status(200)
-    .type("html")
-    .set("Cache-Control", "no-store")
-    .set("Referrer-Policy", "no-referrer")
-    .send(`<!doctype html>
+    res
+      .status(200)
+      .type("html")
+      .set("Cache-Control", "no-store")
+      .set("Referrer-Policy", "no-referrer")
+      .send(`<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -713,7 +722,8 @@ router.get("/event-invite/:token", async (req: Request, res: Response): Promise<
     </main>
   </body>
 </html>`);
-});
+  },
+);
 
 router.get("/event-check-in/:token", (req: Request, res: Response) => {
   const token = typeof req.params["token"] === "string" ? req.params["token"] : "";

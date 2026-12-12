@@ -116,7 +116,7 @@ export default function CommunityEventForm({
   const router = useRouter();
   const queryClient = useQueryClient();
   const { t, lang } = useT();
-  const { authedUid, encounters } = useApp();
+  const { authedUid, encounters, profile } = useApp();
   const { isDark } = useTheme();
   const explorerStatus = useGetMyVerifiedExplorer({
     query: { enabled: !!authedUid, staleTime: 60_000 },
@@ -549,10 +549,24 @@ export default function CommunityEventForm({
     ) {
       try {
         const link = await createInviteLink.mutateAsync({ eventId: event.id });
+        const inviter = profile?.name?.trim();
+        const invitationMessage = link.passcodeRequired
+          ? t("tabs.events.eventInvitation")
+          : inviter
+            ? t("tabs.events.activityInviteShareMessage", {
+                inviter,
+                title: event.title,
+              })
+            : t("tabs.events.planShareMessage", { title: event.title });
         await Share.share({
-          message: `${t("tabs.events.eventInvitation")}\n${link.url}`,
+          message:
+            Platform.OS === "ios"
+              ? invitationMessage
+              : `${invitationMessage}\n${link.url}`,
           url: link.url,
-          title: t("tabs.events.eventInvitation"),
+          title: link.passcodeRequired
+            ? t("tabs.events.eventInvitation")
+            : event.title,
         });
         const passcode = invitePasscode.trim();
         if (requireInvitePasscode && passcode) {

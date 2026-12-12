@@ -17,6 +17,10 @@ const eventDetailsSource = fs.readFileSync(
   path.join(__dirname, "..", "event-details", "[eventType]", "[id].tsx"),
   "utf8",
 );
+const communityEventSource = fs.readFileSync(
+  path.join(__dirname, "..", "..", "components", "CommunityEventForm.tsx"),
+  "utf8",
+);
 
 describe("event invitation sign-in and passcode flow", () => {
   it("restores a pending invitation before applying the normal profile gate", () => {
@@ -44,12 +48,32 @@ describe("event invitation sign-in and passcode flow", () => {
     );
   });
 
-  it("shares community activities with the inviter and activity name", () => {
+  it("captures public event-detail links before sign-in and restores them afterward", () => {
+    expect(layoutSource).toMatch(
+      /!authedUid && pathname\.startsWith\("\/event-details\/"\)[\s\S]*?setPendingEventDetailsRoute\(pathname\)/,
+    );
+    expect(onboardingSource).toMatch(
+      /getPendingEventInviteRoute\(\)[\s\S]*?claimPendingEventInviteRoute\(pendingInviteRoute\)[\s\S]*?router\.replace\(pendingInviteRoute as never\)/,
+    );
+  });
+
+  it("shares personal invitation copy with the activity name and compact link", () => {
     expect(eventDetailsSource).toMatch(
       /activityInviteShareMessage[\s\S]*?inviter,[\s\S]*?title: event\.title/,
     );
-    expect(eventDetailsSource).toMatch(
-      /const details = event\.eventType === "member"[\s\S]*?activityInviteMessage/,
+    expect(eventDetailsSource).toContain('Platform.OS === "ios"');
+    expect(eventDetailsSource).not.toContain("versionedUrl");
+    expect(communityEventSource).toContain("profile?.name?.trim()");
+    expect(communityEventSource).toContain("link.url");
+  });
+
+  it("offers a clear accept-or-decline choice before opening the event", () => {
+    expect(inviteSource).toContain('t("tabs.events.acceptPlanInvitation")');
+    expect(inviteSource).toContain('t("tabs.events.notGoing")');
+    expect(inviteSource).toMatch(/"event-invite-accept"/);
+    expect(inviteSource).toMatch(/"event-invite-decline"/);
+    expect(inviteSource).toContain(
+      "router.replace(`/event-details/${event.eventType}/${event.id}` as never)",
     );
   });
 

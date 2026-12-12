@@ -18,7 +18,7 @@ describe("event invite link credentials", () => {
     delete process.env["APP_BASE_URL"];
     try {
       expect(buildEventInviteUrl("invite_token-123")).toBe(
-        "https://met-app.org/event-invite/invite_token-123",
+        "https://met-app.org/i/invite_token-123",
       );
     } finally {
       if (previousBaseUrl === undefined) {

@@ -78,6 +78,7 @@ import { decideProfileGateRoute } from "@/lib/profileCompletion";
 import {
   claimPendingEventInviteRoute,
   getPendingEventInviteRoute,
+  setPendingEventDetailsRoute,
 } from "@/lib/pendingEventInvite";
 import { parseQrIntentFromUrl, saveQrIntent } from "@/lib/qrIntent";
 import {
@@ -439,11 +440,15 @@ function ProfileGate() {
   const { ready, profile, permissionsCompleted, authedUid, accountLifecycle } = useApp();
   const router = useRouter();
   const segments = useSegments();
+  const pathname = usePathname();
 
   useEffect(() => {
     if (!ready || (authedUid && accountLifecycle.status !== "active")) return;
     let cancelled = false;
     const applyGate = async () => {
+      if (!authedUid && pathname.startsWith("/event-details/")) {
+        await setPendingEventDetailsRoute(pathname);
+      }
       if (authedUid) {
         const pendingInviteRoute = await getPendingEventInviteRoute();
         if (cancelled) return;
@@ -478,7 +483,7 @@ function ProfileGate() {
     return () => {
       cancelled = true;
     };
-  }, [ready, profile, permissionsCompleted, authedUid, accountLifecycle.status, segments, router]);
+  }, [ready, profile, permissionsCompleted, authedUid, accountLifecycle.status, segments, pathname, router]);
 
   return null;
 }
