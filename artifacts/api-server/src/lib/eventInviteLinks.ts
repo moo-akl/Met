@@ -15,6 +15,8 @@ const PASSCODE_SCRYPT_OPTIONS = {
   p: 1,
   maxmem: 64 * 1024 * 1024,
 };
+const COMPACT_INVITE_SIGNATURE_LENGTH = 27;
+const LEGACY_COMPACT_INVITE_SIGNATURE_LENGTH = 18;
 // Raw tokens and signed compact references share this URL-safe format. Retain
 // the previous 43-character raw tokens so already-shared invitations keep working.
 const INVITE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{22,64}$/;
@@ -76,17 +78,20 @@ function createCompactEventInviteSignature(
   eventType: EventInviteType,
   eventId: number,
   inviteTokenHash: string,
+  signatureLength = COMPACT_INVITE_SIGNATURE_LENGTH,
 ): string {
   return createHmac("sha256", getEncryptionKey())
     .update(`${eventType}:${eventId}:${inviteTokenHash}`)
     .digest("base64url")
-    .slice(0, 18);
+    .slice(0, signatureLength);
 }
 
 export function parseCompactEventInviteToken(
   token: string,
 ): CompactEventInviteReference | null {
-  const match = /^s([mv])_([0-9a-z]+)_([A-Za-z0-9_-]{18})$/.exec(token);
+  const match = new RegExp(
+    `^s([mv])_([0-9a-z]+)_([A-Za-z0-9_-]{${LEGACY_COMPACT_INVITE_SIGNATURE_LENGTH}}|[A-Za-z0-9_-]{${COMPACT_INVITE_SIGNATURE_LENGTH}})$`,
+  ).exec(token);
   if (!match) return null;
   const eventId = Number.parseInt(match[2]!, 36);
   if (
@@ -119,7 +124,12 @@ export function verifyCompactEventInviteToken(
     return false;
   }
   const expected = Buffer.from(
-    createCompactEventInviteSignature(eventType, eventId, inviteTokenHash),
+    createCompactEventInviteSignature(
+      eventType,
+      eventId,
+      inviteTokenHash,
+      parsed.signature.length,
+    ),
     "utf8",
   );
   const supplied = Buffer.from(parsed.signature, "utf8");
