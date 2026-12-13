@@ -1218,7 +1218,7 @@ describe.runIf(hasDatabase)("community event permissions and privacy", () => {
           eventId: String(eventId),
           eventType: "member",
         },
-      });
+      }, { persistInInbox: false });
 
       await request(app)
         .post(`/api/community-events/${eventId}/join-requests`)
@@ -1253,7 +1253,7 @@ describe.runIf(hasDatabase)("community event permissions and privacy", () => {
           eventType: "member",
           requestStatus: "accepted",
         },
-      });
+      }, { persistInInbox: false });
       expect(mockSendPushWithStatus).toHaveBeenNthCalledWith(4, "invitee-token", {
         title: "Your hangout request was declined",
         body: "Open Met to explore other hangouts.",
@@ -1263,7 +1263,7 @@ describe.runIf(hasDatabase)("community event permissions and privacy", () => {
           eventType: "member",
           requestStatus: "declined",
         },
-      });
+      }, { persistInInbox: false });
 
       await request(app)
         .post(`/api/community-events/${eventId}/join-requests`)
@@ -1288,7 +1288,7 @@ describe.runIf(hasDatabase)("community event permissions and privacy", () => {
           eventId: String(eventId),
           eventType: "member",
         },
-      });
+      }, { persistInInbox: false });
     } finally {
       await db.update(profilesTable)
         .set({ pushToken: null })
@@ -1375,7 +1375,7 @@ describe.runIf(hasDatabase)("community event permissions and privacy", () => {
           eventId: String(eventId),
           eventType: "member",
         },
-      });
+      }, { persistInInbox: false });
     } finally {
       await db.update(profilesTable)
         .set({ pushToken: null, notificationPrefs: null })
@@ -1449,11 +1449,11 @@ describe.runIf(hasDatabase)("community event permissions and privacy", () => {
       expect(mockSendPushWithStatus).toHaveBeenCalledWith("owner-token", {
         ...hostAlert,
         body: "Other Guest asked to join your plan. Open Met to review.",
-      });
+      }, { persistInInbox: false });
       expect(mockSendPushWithStatus).toHaveBeenCalledWith("owner-token", {
         ...hostAlert,
         body: "Event Invitee asked to join your plan. Open Met to review.",
-      });
+      }, { persistInInbox: false });
     } finally {
       await db.update(profilesTable)
         .set({ pushToken: null, notificationPrefs: null })
@@ -1520,7 +1520,7 @@ describe.runIf(hasDatabase)("community event permissions and privacy", () => {
           eventId: String(eventId),
           eventType: "member",
         },
-      });
+      }, { persistInInbox: false });
 
       mockSendPushWithStatus.mockClear();
       await request(app)
@@ -1536,7 +1536,7 @@ describe.runIf(hasDatabase)("community event permissions and privacy", () => {
           eventId: String(eventId),
           eventType: "member",
         },
-      });
+      }, { persistInInbox: false });
     } finally {
       await db.update(profilesTable)
         .set({ pushToken: null, notificationPrefs: null })

@@ -150,3 +150,15 @@ export function checkNearbyPushAllowed(
   nearbyPushCache.set(key, now);
   return true;
 }
+
+/**
+ * Release a nearby-push cooldown when the provider rejects the send. The
+ * encounter itself is still recorded, but a later discovery event can retry
+ * instead of being silently suppressed for the whole cooldown window.
+ */
+export function clearNearbyPushCooldown(
+  observerUid: string,
+  observedUid: string,
+): void {
+  nearbyPushCache.delete(`${observerUid}:${observedUid}`);
+}

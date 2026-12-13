@@ -288,38 +288,80 @@ describe("routeNotifTap", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("routes reveal_accepted to /connection/<fromUid>", () => {
+  it("routes reveal_accepted to the notification-verified connection route", () => {
     const data: NotifData = { type: "reveal_accepted", fromUid: "user-xyz" };
     const result = routeNotifTap(data, { push });
     expect(result).toBe(true);
-    expect(push).toHaveBeenCalledWith("/connection/user-xyz");
+    expect(push).toHaveBeenCalledWith(
+      "/connection/user-xyz?fromNotification=1",
+    );
   });
 
-  it("routes encounter to /encounter/<encounterId>", () => {
+  it("routes encounter to the notification-verified encounter route", () => {
     const data: NotifData = { type: "encounter", encounterId: "enc-123" };
     const result = routeNotifTap(data, { push });
     expect(result).toBe(true);
-    expect(push).toHaveBeenCalledWith("/encounter/enc-123");
+    expect(push).toHaveBeenCalledWith(
+      "/encounter/enc-123?fromNotification=1",
+    );
   });
 
   it("routes reveal_request to /encounter/<fromUid> when encounterId absent", () => {
     const data: NotifData = { type: "reveal_request", fromUid: "user-req" };
     const result = routeNotifTap(data, { push });
     expect(result).toBe(true);
-    expect(push).toHaveBeenCalledWith("/encounter/user-req");
+    expect(push).toHaveBeenCalledWith(
+      "/encounter/user-req?fromNotification=1",
+    );
   });
 
-  it("routes unknown type to /encounter/<encounterId>", () => {
-    const data: NotifData = { encounterId: "enc-999" };
+  it("does not route unknown notification types to an encounter screen", () => {
+    const data = { type: "unknown", encounterId: "enc-999" } as NotifData;
     const result = routeNotifTap(data, { push });
-    expect(result).toBe(true);
-    expect(push).toHaveBeenCalledWith("/encounter/enc-999");
+    expect(result).toBe(false);
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("prefers encounterId over fromUid for encounter fallback", () => {
     const data: NotifData = { type: "encounter", encounterId: "enc-id", fromUid: "from-id" };
     routeNotifTap(data, { push });
-    expect(push).toHaveBeenCalledWith("/encounter/enc-id");
+    expect(push).toHaveBeenCalledWith(
+      "/encounter/enc-id?fromNotification=1",
+    );
+  });
+
+  it("routes a re-encounter notification to a verified connection screen", () => {
+    expect(routeNotifTap({
+      type: "reencounter",
+      encounterId: "peer-id",
+    }, { push })).toBe(true);
+    expect(push).toHaveBeenCalledWith(
+      "/connection/peer-id?fromNotification=1",
+    );
+  });
+
+  it.each([
+    ["crown_defense", { placeId: "place-1" }, "/leaderboard/place-1"],
+    ["venue_reward_winner", { placeId: "place-1" }, "/venue/place-1"],
+    [
+      "venue_reward_owner_notification",
+      { rewardId: "123", winnerUid: "peer-1" },
+      "/venue-owner/rewards/123",
+    ],
+    ["weekly_recap", {}, "/(tabs)/profile"],
+  ] as const)("routes %s to its relevant screen", (type, payload, path) => {
+    expect(routeNotifTap({ type, ...payload }, { push })).toBe(true);
+    expect(push).toHaveBeenCalledWith(path);
+  });
+
+  it("rejects malformed reward and ranking payloads", () => {
+    expect(routeNotifTap({
+      type: "venue_reward_owner_notification",
+      rewardId: "1/other",
+    }, { push })).toBe(false);
+    expect(routeNotifTap({ type: "venue_reward_winner" }, { push })).toBe(false);
+    expect(routeNotifTap({ type: "crown_defense" }, { push })).toBe(false);
+    expect(push).not.toHaveBeenCalled();
   });
 
   it.each([

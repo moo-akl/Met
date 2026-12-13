@@ -19,7 +19,11 @@ import {
 import { requireUid } from "../middlewares/requireUid";
 import { createUserRateLimiter } from "../middlewares/rateLimit";
 import { recordSymmetricEncounter } from "../lib/firestoreMirror";
-import { sendPush, checkNearbyPushAllowed } from "../lib/push";
+import {
+  sendPushWithStatus,
+  checkNearbyPushAllowed,
+  clearNearbyPushCooldown,
+} from "../lib/push";
 import { localiseInterest } from "../lib/interestLabels";
 import {
   getExplicitlyKnownUids,
@@ -144,13 +148,19 @@ router.post("/encounters", requireUid, encounterWriteLimit, async (req, res) => 
           isVisible: profilesTable.isVisible,
           interests: profilesTable.interests,
           preferredLocale: profilesTable.preferredLocale,
+          notificationPrefs: profilesTable.notificationPrefs,
         })
         .from(profilesTable)
         .where(eq(profilesTable.uid, body.observedUid))
         .limit(1);
       const other = Array.isArray(otherRows) ? otherRows[0] : undefined;
 
-      if (other?.pushToken && other.isVisible && checkNearbyPushAllowed(uid, body.observedUid)) {
+      if (
+        other?.pushToken &&
+        other.isVisible &&
+        other.notificationPrefs?.notifyNewEncounters !== false &&
+        checkNearbyPushAllowed(uid, body.observedUid)
+      ) {
         let pushBody = "You've crossed paths with someone.";
         const otherInterests = (other.interests ?? []) as string[];
         if (otherInterests.length > 0) {
@@ -168,11 +178,18 @@ router.post("/encounters", requireUid, encounterWriteLimit, async (req, res) => 
             pushBody = `Someone nearby also likes ${label}!`;
           }
         }
-        await sendPush(other.pushToken, {
+        const delivery = await sendPushWithStatus(other.pushToken, {
           title: "Someone nearby is using Met!",
           body: pushBody,
           data: { type: "encounter", encounterId: uid },
         });
+        if (!delivery.sent) {
+          clearNearbyPushCooldown(uid, body.observedUid);
+          req.log?.warn(
+            { recipientUid: body.observedUid, reason: delivery.reason },
+            "Nearby encounter notification was not delivered",
+          );
+        }
       }
 
       return {
@@ -334,15 +351,17 @@ router.post("/encounters/record", requireUid, encounterWriteLimit, async (req, r
 
         // Best-effort push to the other user — rate-limited to once per 15 min
         // per pair. Existing accepted connections remain intact in Hidden mode.
-        if (other.pushToken && checkNearbyPushAllowed(uid, body.otherUid)) {
+        if (other.pushToken) {
           const notifPrefs = other.notificationPrefs as {
             notifyNewEncounters?: boolean;
             notifyReencounter?: boolean;
-            notifyChat?: boolean;
           } | null | undefined;
 
           if (isConnected) {
-            if (notifPrefs?.notifyReencounter !== false) {
+            if (
+              notifPrefs?.notifyReencounter !== false &&
+              checkNearbyPushAllowed(uid, body.otherUid)
+            ) {
               const callerRows = await tx
                 .select({ displayName: profilesTable.displayName })
                 .from(profilesTable)
@@ -350,13 +369,23 @@ router.post("/encounters/record", requireUid, encounterWriteLimit, async (req, r
                 .limit(1);
               const callerRow = Array.isArray(callerRows) ? callerRows[0] : undefined;
               const callerName = callerRow?.displayName ?? "Someone you know";
-              await sendPush(other.pushToken, {
+              const delivery = await sendPushWithStatus(other.pushToken, {
                 title: "You've crossed paths again! 👋",
                 body: `${callerName} is nearby.`,
                 data: { type: "reencounter", encounterId: uid },
               });
+              if (!delivery.sent) {
+                clearNearbyPushCooldown(uid, body.otherUid);
+                req.log?.warn(
+                  { recipientUid: body.otherUid, reason: delivery.reason },
+                  "Nearby re-encounter notification was not delivered",
+                );
+              }
             }
-          } else if (notifPrefs?.notifyNewEncounters !== false) {
+          } else if (
+            notifPrefs?.notifyNewEncounters !== false &&
+            checkNearbyPushAllowed(uid, body.otherUid)
+          ) {
             let pushBody = "You've crossed paths with someone.";
             const otherInterests = (other.interests ?? []) as string[];
             if (otherInterests.length > 0) {
@@ -376,11 +405,18 @@ router.post("/encounters/record", requireUid, encounterWriteLimit, async (req, r
                 pushBody = `Someone nearby also likes ${label}!`;
               }
             }
-            await sendPush(other.pushToken, {
+            const delivery = await sendPushWithStatus(other.pushToken, {
               title: "Someone nearby is using Met!",
               body: pushBody,
               data: { type: "encounter", encounterId: uid },
             });
+            if (!delivery.sent) {
+              clearNearbyPushCooldown(uid, body.otherUid);
+              req.log?.warn(
+                { recipientUid: body.otherUid, reason: delivery.reason },
+                "Nearby encounter notification was not delivered",
+              );
+            }
           }
         }
 

@@ -21,10 +21,12 @@ import { Avatar } from "@/components/Avatar";
 import { UserNameHeader } from "@/components/UserNameHeader";
 import { PhotoLightbox } from "@/components/PhotoLightbox";
 import { SocialChip } from "@/components/SocialChip";
+import { NotificationEncounterGate } from "@/components/NotificationEncounterGate";
 import { useApp } from "@/contexts/AppContext";
 import { useColors } from "@/hooks/useColors";
 import { useT } from "@/lib/i18n";
 import { api } from "@/lib/api/client";
+import { loadNotificationEncounter } from "@/lib/notificationEncounter";
 import { isStoreDemoEnabled } from "@/lib/storeDemo";
 import { type ReportReason, submitReport } from "@/lib/reports";
 import type { SocialPlatform } from "@/lib/types";
@@ -34,10 +36,18 @@ function ConnectionScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { t } = useT();
-  const params = useLocalSearchParams<{ id: string | string[] }>();
+  const params = useLocalSearchParams<{
+    id: string | string[];
+    fromNotification?: string | string[];
+  }>();
   const id = Array.isArray(params.id) ? params.id[0] : params.id;
+  const fromNotification =
+    (Array.isArray(params.fromNotification)
+      ? params.fromNotification[0]
+      : params.fromNotification) === "1";
   const {
     allEncounters,
+    ready,
     authedUid,
     removeEncounter,
     setBlocked,
@@ -70,20 +80,69 @@ function ConnectionScreen() {
     averageReliability?: number;
     communityStanding?: number;
   } | null>(null);
+  const [notificationEncounterState, setNotificationEncounterState] = useState<
+    | { status: "idle" | "loading" | "unavailable" | "error" }
+    | { status: "available"; encounter: import("@/lib/types").Encounter }
+  >({ status: "idle" });
+  const [notificationRetry, setNotificationRetry] = useState(0);
 
-  const encounter = useMemo(
+  const localEncounter = useMemo(
     () => allEncounters.find((e) => e.id === id),
     [allEncounters, id],
   );
+  useEffect(() => {
+    if (!fromNotification) {
+      setNotificationEncounterState({ status: "idle" });
+      return;
+    }
+    if (!ready || !authedUid || !id) {
+      setNotificationEncounterState({ status: "loading" });
+      return;
+    }
+    let cancelled = false;
+    setNotificationEncounterState({ status: "loading" });
+    void loadNotificationEncounter(authedUid, id)
+      .then((result) => {
+        if (!cancelled) setNotificationEncounterState(result);
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        console.warn("[notifications] connection tap could not be verified", error);
+        setNotificationEncounterState({ status: "error" });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fromNotification, ready, authedUid, id, notificationRetry]);
+  const encounter = useMemo(() => {
+    if (!fromNotification) return localEncounter;
+    if (notificationEncounterState.status !== "available") return undefined;
+    const refreshed = notificationEncounterState.encounter;
+    return localEncounter
+      ? {
+          ...localEncounter,
+          ...refreshed,
+          note: localEncounter.note,
+          tags: localEncounter.tags,
+          openingMessage: localEncounter.openingMessage,
+          revealMessage: localEncounter.revealMessage,
+          blocked: localEncounter.blocked,
+        }
+      : refreshed;
+  }, [fromNotification, localEncounter, notificationEncounterState]);
 
   // If we land here with a non-connected encounter (race conditions, deep
   // links, etc.) bounce to the encounter screen so the right CTAs show.
   useEffect(() => {
     if (!encounter) return;
     if (encounter.status !== "connected") {
-      router.replace(`/encounter/${encounter.id}`);
+      router.replace(
+        fromNotification
+          ? `/encounter/${encodeURIComponent(encounter.id)}?fromNotification=1`
+          : `/encounter/${encodeURIComponent(encounter.id)}`,
+      );
     }
-  }, [encounter, router]);
+  }, [encounter, fromNotification, router]);
 
   // Fetch the peer's live profile so interests are always up-to-date,
   // even if the cached encounter pre-dates the peer adding interests.
@@ -144,19 +203,53 @@ function ConnectionScreen() {
     return () => ctrl.abort();
   }, [encounter?.id, authedUid]);
 
-  if (!encounter) {
+  if (fromNotification && (
+    notificationEncounterState.status === "idle" ||
+    notificationEncounterState.status === "loading"
+  )) {
     return (
-      <View
-        style={[
-          styles.container,
-          { backgroundColor: colors.background, paddingTop: insets.top + 24 },
-        ]}
-      >
+      <>
         <Stack.Screen options={{ headerShown: false }} />
-        <Text style={{ color: colors.foreground, padding: 24 }}>
-          {t("connection.gone")}
-        </Text>
-      </View>
+        <NotificationEncounterGate
+          state="loading"
+          message=""
+          onBack={() =>
+            router.canGoBack() ? router.back() : router.replace("/(tabs)")
+          }
+        />
+      </>
+    );
+  }
+  if (fromNotification && notificationEncounterState.status === "error") {
+    return (
+      <>
+        <Stack.Screen options={{ headerShown: false }} />
+        <NotificationEncounterGate
+          state="error"
+          message={t("encounter.verifyFailed")}
+          onRetry={() => setNotificationRetry((value) => value + 1)}
+          onBack={() =>
+            router.canGoBack() ? router.back() : router.replace("/(tabs)")
+          }
+        />
+      </>
+    );
+  }
+  if (
+    (fromNotification && notificationEncounterState.status === "unavailable") ||
+    !encounter
+  ) {
+    return (
+      <>
+        <Stack.Screen options={{ headerShown: false }} />
+        <NotificationEncounterGate
+          state="unavailable"
+          message={t("connection.gone")}
+          onBack={() =>
+            router.canGoBack() ? router.back() : router.replace("/(tabs)")
+          }
+        />
+      </>
     );
   }
 

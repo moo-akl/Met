@@ -1,10 +1,9 @@
 /**
  * Met — Firebase Cloud Functions.
  *
- * Today we ship a single trigger: `mirrorRevealStatusToPostgres`. It
- * watches the recipient's `users/{uid}/requests/{peerUid}` document and,
- * when its `status` flips to "accepted" or "declined", writes the same
- * change into the Postgres `reveal_requests` table.
+ * The functions mirror reveal status into Postgres and process background
+ * BLE encounters, including bounded retries for transient nearby-push
+ * delivery failures.
  *
  * Why this exists
  * ---------------
@@ -39,6 +38,7 @@
  * same sender, we flip that reverse row to "accepted" too.
  */
 
+import { createHash } from "node:crypto";
 import {
   onDocumentWrittenWithAuthContext,
   onDocumentCreated,
@@ -52,6 +52,10 @@ import {
   isExplicitRevealRelationshipStatus,
   withPostgresTransaction,
 } from "./privacy";
+import {
+  decideBlePushAttempt,
+  planBlePushRetryClaim,
+} from "./blePushRetryPolicy";
 
 admin.initializeApp();
 
@@ -88,6 +92,156 @@ const TERMINAL_STATUSES: ReadonlySet<TerminalStatus> = new Set([
 
 function isTerminalStatus(value: unknown): value is TerminalStatus {
   return typeof value === "string" && TERMINAL_STATUSES.has(value as TerminalStatus);
+}
+
+type BlePushFailure = {
+  status: "retryable" | "permanent";
+  reason: string;
+  clearToken: boolean;
+};
+
+type BlePushResult = { status: "sent" } | BlePushFailure;
+
+function getProviderErrorCode(error: unknown): string | undefined {
+  if (!error || typeof error !== "object" || !("code" in error)) return undefined;
+  const code = (error as { code?: unknown }).code;
+  return typeof code === "string" ? code : undefined;
+}
+
+function classifyFcmFailure(error: unknown): BlePushFailure {
+  const code = getProviderErrorCode(error) ?? "unknown";
+  if (
+    code === "messaging/registration-token-not-registered" ||
+    code === "messaging/invalid-registration-token"
+  ) {
+    return { status: "permanent", reason: code, clearToken: true };
+  }
+  if (code === "messaging/invalid-argument") {
+    return { status: "permanent", reason: code, clearToken: false };
+  }
+  return { status: "retryable", reason: code, clearToken: false };
+}
+
+function classifyExpoFailure(reason: string): BlePushFailure {
+  if (reason === "DeviceNotRegistered") {
+    return { status: "permanent", reason, clearToken: true };
+  }
+  if (reason === "MessageTooBig" || reason === "MessageTooSmall") {
+    return { status: "permanent", reason, clearToken: false };
+  }
+  return { status: "retryable", reason, clearToken: false };
+}
+
+function makeBleDeliveryId(detectionId: string, recipientUid: string): string {
+  return `ble_${createHash("sha256")
+    .update(`${detectionId}:${recipientUid}`)
+    .digest("hex")
+    .slice(0, 48)}`;
+}
+
+async function sendBleDevicePush(
+  token: string,
+  encounterId: string,
+  deliveryId: string,
+): Promise<BlePushResult> {
+  const payload = {
+    title: "Someone nearby is using Met!",
+    body: "You've crossed paths with someone.",
+    data: {
+      type: "encounter",
+      encounterId,
+      notificationId: deliveryId,
+    },
+  };
+
+  try {
+    if (
+      token.startsWith("ExponentPushToken[") ||
+      token.startsWith("ExpoPushToken[")
+    ) {
+      let response: Response;
+      try {
+        response = await fetch("https://exp.host/--/api/v2/push/send", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            to: token,
+            ...payload,
+            sound: "default",
+            channelId: "default",
+            collapseId: deliveryId,
+          }),
+        });
+      } catch {
+        return { status: "retryable", reason: "expo_network_error", clearToken: false };
+      }
+
+      const body = (await response.json().catch(() => null)) as
+        | {
+            data?:
+              | { status?: string; message?: string; details?: { error?: string } }
+              | Array<{ status?: string; message?: string; details?: { error?: string } }>;
+          }
+        | null;
+      if (!response.ok) {
+        return response.status === 429 || response.status >= 500
+          ? {
+              status: "retryable",
+              reason: `http_${response.status}`,
+              clearToken: false,
+            }
+          : {
+              status: "permanent",
+              reason: `http_${response.status}`,
+              clearToken: false,
+            };
+      }
+      const tickets = Array.isArray(body?.data)
+        ? body.data
+        : body?.data
+          ? [body.data]
+          : [];
+      const rejected = tickets.find((ticket) => ticket.status === "error");
+      if (rejected) {
+        return classifyExpoFailure(
+          rejected.details?.error ?? rejected.message ?? "provider_rejected",
+        );
+      }
+      if (tickets.length === 0) {
+        return {
+          status: "retryable",
+          reason: "missing_ticket",
+          clearToken: false,
+        };
+      }
+      return { status: "sent" };
+    }
+
+    await admin.messaging().send({
+      token,
+      notification: { title: payload.title, body: payload.body },
+      data: payload.data,
+      android: {
+        priority: "high",
+        notification: { channelId: "default", sound: "default", tag: deliveryId },
+      },
+      apns: {
+        headers: {
+          "apns-priority": "10",
+          "apns-collapse-id": deliveryId,
+        },
+        payload: {
+          aps: { sound: "default", badge: 1, "content-available": 1 },
+        },
+      },
+    });
+    return { status: "sent" };
+  } catch (error) {
+    return classifyFcmFailure(error);
+  }
 }
 
 export const mirrorRevealStatusToPostgres = onDocumentWrittenWithAuthContext(
@@ -393,14 +547,16 @@ export const mirrorRevealStatusToPostgres = onDocumentWrittenWithAuthContext(
  * 2. Validates: not self, not ghost-mode.
  * 3. Upserts the encounter in Postgres for BOTH directions (10-min dedup).
  * 4. Mirrors `met_people` docs in Firestore for both users (symmetric batch).
- * 5. Sends an Expo push notification to both users.
- * 6. Marks `processed: true` so retries skip re-processing.
+ * 5. Sends a native FCM push (or a legacy Expo-token push) to both users.
+ * 6. Queues isolated retry jobs for transient provider failures, then marks
+ *    the encounter document processed.
  *
  * Idempotency
  * -----------
- * The Postgres upsert uses ON CONFLICT … DO UPDATE, and the Firestore batch
- * uses `set … merge:true`, so duplicate deliveries are safe. A retry after
- * a crash before step 6 re-runs all steps harmlessly.
+ * The Postgres upsert uses ON CONFLICT … DO UPDATE. Push retries run from
+ * per-recipient child documents, so they never replay the encounter writes.
+ * Provider collapse IDs keep an ambiguous retried send from stacking a
+ * second visible alert.
  */
 export const onBleDetectionCreated = onDocumentCreated(
   {
@@ -416,9 +572,10 @@ export const onBleDetectionCreated = onDocumentCreated(
 
     const data = snap.data() as Record<string, unknown>;
 
-    // Idempotency guard — shouldn't normally be true on onCreate, but
-    // protects against an extremely unlikely double-delivery.
-    if (data["processed"] === true) return;
+    // Read live state because a retried create event still carries its
+    // original snapshot. Completed work must not be repeated.
+    const currentSnap = await snap.ref.get();
+    if (currentSnap.get("processed") === true) return;
 
     const observerUid =
       typeof data["observerUid"] === "string" ? data["observerUid"] : null;
@@ -436,38 +593,17 @@ export const onBleDetectionCreated = onDocumentCreated(
       return;
     }
 
-    const sendExpoPush = async (
-      token: string,
-      encounterId: string,
-    ): Promise<void> => {
-      try {
-        const resp = await fetch("https://exp.host/--/api/v2/push/send", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
-          body: JSON.stringify({
-            to: token,
-            title: "Someone nearby is using Met!",
-            body: "You've crossed paths with someone.",
-            data: { type: "encounter", encounterId },
-            sound: "default",
-            channelId: "default",
-          }),
-        });
-        if (!resp.ok) {
-          logger.warn(
-            { status: resp.status },
-            "onBleDetectionCreated: Expo push non-OK",
-          );
-        }
-      } catch (err) {
-        logger.warn({ err }, "onBleDetectionCreated: push fetch threw");
-      }
-    };
+    const sendDevicePush = sendBleDevicePush;
 
     const client = await getPool().connect();
+    const notificationDelivery = {
+      attempted: 0,
+      sent: 0,
+      failed: 0,
+      skipped: 0,
+      queued: 0,
+    };
+    const retryTargets: Array<{ recipientUid: string; peerUid: string }> = [];
     let outcome: {
       skipReason: string | null;
       observedUid: string | null;
@@ -500,8 +636,9 @@ export const onBleDetectionCreated = onDocumentCreated(
           uid_hash: string | null;
           push_token: string | null;
           is_visible: boolean;
+          notification_prefs: { notifyNewEncounters?: boolean } | null;
         }>(
-          `SELECT uid, uid_hash, push_token, is_visible
+          `SELECT uid, uid_hash, push_token, is_visible, notification_prefs
              FROM profiles
             WHERE uid = $1 OR uid = $2`,
           [observerUid, observedUid],
@@ -590,14 +727,42 @@ export const onBleDetectionCreated = onDocumentCreated(
         await client.query(upsertSql, [observerUid, observedUid, rssi]);
         await client.query(upsertSql, [observedUid, observerUid, rssi]);
 
-        // Keep notification delivery inside the same lock window as discovery
-        // writes; a Hide request must wait for any in-flight alert to finish.
-        if (observedRow.push_token) {
-          await sendExpoPush(observedRow.push_token, observerUid);
-        }
-        if (observerRow.push_token) {
-          await sendExpoPush(observerRow.push_token, observedUid);
-        }
+        // Keep initial delivery inside the privacy-lock window. Retry jobs
+        // re-check both profiles and preferences before sending again.
+        const deliverTo = async (
+          recipient: typeof observerRow,
+          peerUid: string,
+        ) => {
+          if (
+            !recipient.push_token ||
+            recipient.notification_prefs?.notifyNewEncounters === false
+          ) {
+            notificationDelivery.skipped += 1;
+            return;
+          }
+          notificationDelivery.attempted += 1;
+          const result = await sendDevicePush(
+            recipient.push_token,
+            peerUid,
+            makeBleDeliveryId(snap.id, recipient.uid),
+          );
+          if (result.status === "sent") {
+            notificationDelivery.sent += 1;
+            return;
+          }
+          notificationDelivery.failed += 1;
+          if (result.clearToken) {
+            await client.query(
+              `UPDATE profiles SET push_token = NULL WHERE uid = $1 AND push_token = $2`,
+              [recipient.uid, recipient.push_token],
+            );
+          }
+          if (result.status === "retryable") {
+            retryTargets.push({ recipientUid: recipient.uid, peerUid });
+          }
+        };
+        await deliverTo(observedRow, observerUid);
+        await deliverTo(observerRow, observedUid);
 
         return { skipReason: null, observedUid };
       });
@@ -617,16 +782,234 @@ export const onBleDetectionCreated = onDocumentCreated(
       return;
     }
 
-    // Mark processed after the guarded transaction commits.
+    // Queue only failed transient sends. The deterministic child ID makes
+    // queue creation idempotent if Firestore acknowledges a write late.
+    for (const target of retryTargets) {
+      const retryRef = snap.ref
+        .collection("push_retries")
+        .doc(target.recipientUid);
+      let queued = false;
+      for (let queueAttempt = 0; queueAttempt < 3 && !queued; queueAttempt += 1) {
+        try {
+          await retryRef.create({
+            sourceDetectionId: snap.id,
+            recipientUid: target.recipientUid,
+            peerUid: target.peerUid,
+            deliveryId: makeBleDeliveryId(snap.id, target.recipientUid),
+            status: "pending",
+            attempts: 0,
+            createdAt: admin.firestore.FieldValue.serverTimestamp(),
+          });
+          queued = true;
+        } catch (error) {
+          if (getProviderErrorCode(error) === "already-exists") {
+            queued = true;
+            break;
+          }
+          if (queueAttempt < 2) {
+            await new Promise((resolve) =>
+              setTimeout(resolve, 100 * 2 ** queueAttempt),
+            );
+          } else {
+            logger.error(
+              {
+                detectionId: snap.id,
+                recipientUid: target.recipientUid,
+                error,
+              },
+              "onBleDetectionCreated: could not queue retry for transient push failure",
+            );
+          }
+        }
+      }
+      if (queued) notificationDelivery.queued += 1;
+    }
+
+    // Mark processed after the guarded transaction and retry-queue writes.
     await snap.ref.update({
       processed: true,
       observedUid: outcome.observedUid,
+      notificationDelivery,
+      notificationRetryTargets: retryTargets,
     });
 
     logger.info(
-      { observerUid, observedUid: outcome.observedUid },
+      { observerUid, observedUid: outcome.observedUid, notificationDelivery },
       "onBleDetectionCreated: encounter recorded via background BLE",
     );
+  },
+);
+
+/**
+ * Retry transient BLE push failures without replaying the encounter write.
+ * Eventarc applies exponential backoff; the persisted attempt cap bounds the
+ * number of sends, and a stable platform notification ID replaces an
+ * ambiguous duplicate delivery instead of stacking a second alert.
+ */
+export const retryBleDetectionPush = onDocumentCreated(
+  {
+    document: "ble_detections/{detectionId}/push_retries/{recipientUid}",
+    secrets: [DATABASE_URL],
+    retry: true,
+    maxInstances: 20,
+  },
+  async (event) => {
+    const snap = event.data;
+    if (!snap) return;
+    const retryRef = snap.ref;
+    const deliveryId = snap.get("deliveryId");
+    const recipientUid = snap.get("recipientUid");
+    const peerUid = snap.get("peerUid");
+    if (
+      typeof deliveryId !== "string" ||
+      typeof recipientUid !== "string" ||
+      typeof peerUid !== "string"
+    ) {
+      await retryRef.update({ status: "permanent_failure", reason: "invalid_retry_data" });
+      return;
+    }
+
+    const claim = await admin.firestore().runTransaction(async (transaction) => {
+      const latest = await transaction.get(retryRef);
+      if (!latest.exists) return { status: "missing" as const };
+      const latestData = latest.data() ?? {};
+      const lease = latestData["leaseUntil"] as
+        | admin.firestore.Timestamp
+        | undefined;
+      const decision = planBlePushRetryClaim(
+        {
+          status: latestData["status"],
+          attempts: latestData["attempts"],
+          leaseUntilMillis: lease?.toMillis(),
+        },
+        Date.now(),
+      );
+      if (decision.status === "exhausted") {
+        transaction.update(retryRef, {
+          status: "exhausted",
+          finishedAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+        return decision;
+      }
+      if (decision.status === "claimed") {
+        transaction.update(retryRef, {
+          status: "sending",
+          attempts: decision.attempts,
+          leaseUntil: admin.firestore.Timestamp.fromMillis(
+            decision.leaseUntilMillis,
+          ),
+          lastAttemptAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+      }
+      return decision;
+    });
+
+    if (
+      claim.status === "finished" ||
+      claim.status === "missing" ||
+      claim.status === "exhausted"
+    ) {
+      return;
+    }
+    if (claim.status === "busy") {
+      throw new Error("BLE push retry is already being processed");
+    }
+
+    let result: BlePushResult | { status: "skipped"; reason: string };
+    const client = await getPool().connect();
+    try {
+      result = await withPostgresTransaction(client, async () => {
+        await acquireProfilePrivacyLocks(client, [recipientUid, peerUid]);
+        const profiles = await client.query<{
+          uid: string;
+          push_token: string | null;
+          is_visible: boolean;
+          notification_prefs: { notifyNewEncounters?: boolean } | null;
+        }>(
+          `SELECT uid, push_token, is_visible, notification_prefs
+             FROM profiles
+            WHERE uid = $1 OR uid = $2`,
+          [recipientUid, peerUid],
+        );
+        const recipient = profiles.rows.find((profile) => profile.uid === recipientUid);
+        const peer = profiles.rows.find((profile) => profile.uid === peerUid);
+        if (!recipient?.is_visible || !peer?.is_visible) {
+          return { status: "skipped", reason: "profile_hidden_or_missing" };
+        }
+        if (recipient.notification_prefs?.notifyNewEncounters === false) {
+          return { status: "skipped", reason: "notification_disabled" };
+        }
+        if (!recipient.push_token) {
+          return { status: "skipped", reason: "device_not_registered" };
+        }
+        const delivery = await sendBleDevicePush(
+          recipient.push_token,
+          peerUid,
+          deliveryId,
+        );
+        if (delivery.status === "permanent" && delivery.clearToken) {
+          await client.query(
+            `UPDATE profiles SET push_token = NULL WHERE uid = $1 AND push_token = $2`,
+            [recipientUid, recipient.push_token],
+          );
+        }
+        return delivery;
+      });
+    } catch (error) {
+      logger.error(
+        { detectionId: event.params.detectionId, recipientUid, error },
+        "retryBleDetectionPush: recipient lookup or send failed",
+      );
+      throw error;
+    }
+
+    const disposition = decideBlePushAttempt(claim.attempts, result);
+    if (disposition.status === "sent") {
+      await retryRef.update({
+        status: disposition.status,
+        sentAt: admin.firestore.FieldValue.serverTimestamp(),
+        leaseUntil: admin.firestore.FieldValue.delete(),
+      });
+      return;
+    }
+    if (
+      disposition.status === "skipped" ||
+      disposition.status === "permanent_failure"
+    ) {
+      const reason = "reason" in result ? result.reason : "unknown";
+      await retryRef.update({
+        status: disposition.status,
+        reason,
+        finishedAt: admin.firestore.FieldValue.serverTimestamp(),
+        leaseUntil: admin.firestore.FieldValue.delete(),
+      });
+      return;
+    }
+    if (disposition.status === "exhausted") {
+      await retryRef.update({
+        status: disposition.status,
+        reason: disposition.reason,
+        finishedAt: admin.firestore.FieldValue.serverTimestamp(),
+        leaseUntil: admin.firestore.FieldValue.delete(),
+      });
+      logger.error(
+        {
+          detectionId: event.params.detectionId,
+          recipientUid,
+          attempts: claim.attempts,
+          reason: disposition.reason,
+        },
+        "retryBleDetectionPush: retry limit reached",
+      );
+      return;
+    }
+
+    await retryRef.update({
+      status: disposition.status,
+      lastFailure: disposition.reason,
+      leaseUntil: admin.firestore.FieldValue.delete(),
+    });
+    throw new Error(`Temporary BLE push provider failure: ${disposition.reason}`);
   },
 );
 

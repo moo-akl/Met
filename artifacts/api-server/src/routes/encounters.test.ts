@@ -52,8 +52,9 @@ const drizzleMocks = vi.hoisted(() => ({
 // reference them AND tests can call mockReturnValueOnce directly without a
 // dynamic import (which can have subtle ordering issues in Vitest).
 const pushMocks = vi.hoisted(() => ({
-  sendPush: vi.fn().mockResolvedValue(undefined),
+  sendPushWithStatus: vi.fn().mockResolvedValue({ sent: true }),
   checkNearbyPushAllowed: vi.fn().mockReturnValue(false),
+  clearNearbyPushCooldown: vi.fn(),
 }));
 
 // Hoisted Firestore mirror mock refs — needed so resetAllMocks() in beforeEach
@@ -99,8 +100,9 @@ vi.mock("../lib/firestoreMirror", () => ({
 // Suppress outbound push notifications — sendPush calls the Expo Push API
 // over the network, which is irrelevant to route logic tests.
 vi.mock("../lib/push", () => ({
-  sendPush: pushMocks.sendPush,
+  sendPushWithStatus: pushMocks.sendPushWithStatus,
   checkNearbyPushAllowed: pushMocks.checkNearbyPushAllowed,
+  clearNearbyPushCooldown: pushMocks.clearNearbyPushCooldown,
 }));
 
 vi.mock("../lib/firebaseAdmin", () => ({
@@ -183,9 +185,10 @@ beforeEach(() => {
   dbMocks.chain.set.mockReturnThis();
   dbMocks.chain.delete.mockReturnThis();
   dbMocks.chain.onConflictDoUpdate.mockReturnThis();
-  // Default push behaviour: no-op send, rate-limit always denies.
-  pushMocks.sendPush.mockResolvedValue(undefined);
+  // Default push behaviour: successful no-op send, rate-limit always denies.
+  pushMocks.sendPushWithStatus.mockResolvedValue({ sent: true });
   pushMocks.checkNearbyPushAllowed.mockReturnValue(false);
+  pushMocks.clearNearbyPushCooldown.mockReset();
   // Default limit response: empty array so any unmatched DB lookup (e.g.
   // the push-token profile fetch added to POST /encounters) returns []
   // instead of undefined and causing a 500.
@@ -322,6 +325,49 @@ describe("POST /api/encounters", () => {
       });
     });
 
+    it("respects the recipient's notification preference in the legacy route", async () => {
+      dbMocks.chain.limit
+        .mockResolvedValueOnce([]) // no existing encounter
+        .mockResolvedValueOnce([{
+          pushToken: "tok-bob",
+          isVisible: true,
+          notificationPrefs: { notifyNewEncounters: false },
+          interests: [],
+        }]);
+      dbMocks.chain.returning.mockResolvedValueOnce([encounterFixture]);
+
+      const res = await postEncounterAs("alice", { observedUid: "bob" });
+
+      expect(res.status).toBe(200);
+      expect(pushMocks.checkNearbyPushAllowed).not.toHaveBeenCalled();
+      expect(pushMocks.sendPushWithStatus).not.toHaveBeenCalled();
+    });
+
+    it("logs and releases a failed legacy encounter push for retry", async () => {
+      pushMocks.checkNearbyPushAllowed.mockReturnValueOnce(true);
+      pushMocks.sendPushWithStatus.mockResolvedValueOnce({
+        sent: false,
+        reason: "provider_error",
+      });
+      dbMocks.chain.limit
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{
+          pushToken: "tok-bob",
+          isVisible: true,
+          notificationPrefs: null,
+          interests: [],
+        }]);
+      dbMocks.chain.returning.mockResolvedValueOnce([encounterFixture]);
+
+      const res = await postEncounterAs("alice", { observedUid: "bob" });
+
+      expect(res.status).toBe(200);
+      expect(pushMocks.clearNearbyPushCooldown).toHaveBeenCalledWith(
+        "alice",
+        "bob",
+      );
+    });
+
     it("returns 200 and bumps encounterCount when the same pair meets again after the dedup window", async () => {
       // Existing encounter with a lastSeenAt far in the past (> 10 minutes).
       const oldEncounter = {
@@ -389,7 +435,7 @@ describe("POST /api/encounters", () => {
       );
       expect(hiddenObserver.status).toBe(404);
       expect(firestoreMirrorMocks.recordSymmetricEncounter).not.toHaveBeenCalled();
-      expect(pushMocks.sendPush).not.toHaveBeenCalled();
+      expect(pushMocks.sendPushWithStatus).not.toHaveBeenCalled();
     });
 
     it("sends a generic push body when there are no shared interests", async () => {
@@ -406,9 +452,55 @@ describe("POST /api/encounters", () => {
         { pushToken: "tok-bob", interests: ["Music"] },
       );
 
-      expect(pushMocks.sendPush).toHaveBeenCalledWith(
+      expect(pushMocks.sendPushWithStatus).toHaveBeenCalledWith(
         "tok-bob",
         expect.objectContaining({ body: "You've crossed paths with someone." }),
+      );
+    });
+
+    it("respects the recipient's new-encounter notification preference", async () => {
+      pushMocks.checkNearbyPushAllowed.mockReturnValueOnce(true);
+
+      dbMocks.chain.limit
+        .mockResolvedValueOnce([]) // tier lookup
+        .mockResolvedValueOnce([]) // not connected
+        .mockResolvedValueOnce([{ interests: [] }]); // caller profile
+
+      const res = await postRecordEncounterAs(
+        "alice",
+        { otherUid: "bob" },
+        {
+          pushToken: "tok-bob",
+          notificationPrefs: { notifyNewEncounters: false },
+        },
+      );
+
+      expect(res.status).toBe(200);
+      expect(pushMocks.checkNearbyPushAllowed).not.toHaveBeenCalled();
+      expect(pushMocks.sendPushWithStatus).not.toHaveBeenCalled();
+    });
+
+    it("releases the cooldown and logs a retryable provider failure", async () => {
+      pushMocks.checkNearbyPushAllowed.mockReturnValueOnce(true);
+      pushMocks.sendPushWithStatus.mockResolvedValueOnce({
+        sent: false,
+        reason: "provider_error",
+      });
+      dbMocks.chain.limit
+        .mockResolvedValueOnce([]) // tier lookup
+        .mockResolvedValueOnce([]) // not connected
+        .mockResolvedValueOnce([{ interests: [] }]); // caller profile
+
+      const res = await postRecordEncounterAs(
+        "alice",
+        { otherUid: "bob" },
+        { pushToken: "tok-bob" },
+      );
+
+      expect(res.status).toBe(200);
+      expect(pushMocks.clearNearbyPushCooldown).toHaveBeenCalledWith(
+        "alice",
+        "bob",
       );
     });
 
@@ -426,7 +518,7 @@ describe("POST /api/encounters", () => {
         { pushToken: "tok-bob", interests: ["Music", "Travel"] },
       );
 
-      expect(pushMocks.sendPush).toHaveBeenCalledWith(
+      expect(pushMocks.sendPushWithStatus).toHaveBeenCalledWith(
         "tok-bob",
         expect.objectContaining({ body: expect.stringContaining("Travel") }),
       );
@@ -451,7 +543,7 @@ describe("POST /api/encounters", () => {
         },
       );
 
-      expect(pushMocks.sendPush).toHaveBeenCalledWith(
+      expect(pushMocks.sendPushWithStatus).toHaveBeenCalledWith(
         "tok-bob",
         expect.objectContaining({ body: expect.stringContaining("Viajes") }),
       );
@@ -473,7 +565,7 @@ describe("POST /api/encounters", () => {
         { pushToken: "tok-bob", interests: ["music"] },
       );
 
-      expect(pushMocks.sendPush).toHaveBeenCalledWith(
+      expect(pushMocks.sendPushWithStatus).toHaveBeenCalledWith(
         "tok-bob",
         expect.objectContaining({ body: expect.stringMatching(/also likes/i) }),
       );
@@ -585,11 +677,12 @@ describe("cross-process privacy serialization", () => {
       },
     );
     pushMocks.checkNearbyPushAllowed.mockReturnValue(true);
-    pushMocks.sendPush.mockImplementationOnce(async () => {
+    pushMocks.sendPushWithStatus.mockImplementationOnce(async () => {
       events.push("push-start");
       markPushStarted();
       await delayedPush;
       events.push("push-finished");
+      return { sent: true };
     });
     dbMocks.chain.limit
       .mockResolvedValueOnce([]) // encounter subscription tier lookup

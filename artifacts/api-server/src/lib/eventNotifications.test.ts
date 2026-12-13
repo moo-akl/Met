@@ -19,6 +19,7 @@ vi.mock("./push", () => ({
 }));
 
 import {
+  notifyCommunityEventInvitation,
   notifyCommunityEventChange,
   notifyCommunityEventJoinDecision,
   notifyCommunityEventJoinRequest,
@@ -281,6 +282,40 @@ describe.runIf(hasDatabase)("completed Hangout rating prompts", () => {
           eventId: String(eventId),
         }),
       }),
+      { persistInInbox: false },
+    );
+  });
+
+  it("stores and pushes a community event invitation exactly once", async () => {
+    const eventId = 909_092;
+    pushMock.send.mockClear();
+
+    await notifyCommunityEventInvitation({
+      eventId,
+      recipientUids: [acceptedUid],
+      kind: "plan",
+    });
+
+    const inboxRows = await db
+      .select({ data: notificationInboxTable.data })
+      .from(notificationInboxTable)
+      .where(inArray(notificationInboxTable.uid, [acceptedUid]));
+    const invitationRows = inboxRows.filter(
+      (row) =>
+        row.data.type === "event_invitation" &&
+        row.data.eventId === String(eventId),
+    );
+    expect(invitationRows).toHaveLength(1);
+    expect(pushMock.send).toHaveBeenCalledTimes(1);
+    expect(pushMock.send).toHaveBeenCalledWith(
+      `ExponentPushToken[${prefix}-accepted]`,
+      expect.objectContaining({
+        data: expect.objectContaining({
+          type: "event_invitation",
+          eventId: String(eventId),
+        }),
+      }),
+      { persistInInbox: false },
     );
   });
 
@@ -325,6 +360,7 @@ describe.runIf(hasDatabase)("completed Hangout rating prompts", () => {
           eventType: "member",
         },
       },
+      { persistInInbox: false },
     );
     expect(pushMock.send).toHaveBeenCalledWith(
       `ExponentPushToken[${prefix}-accepted]`,
@@ -338,6 +374,7 @@ describe.runIf(hasDatabase)("completed Hangout rating prompts", () => {
           requestStatus: "accepted",
         },
       },
+      { persistInInbox: false },
     );
     expect(pushMock.send).toHaveBeenCalledWith(
       `ExponentPushToken[${prefix}-accepted]`,
@@ -351,6 +388,7 @@ describe.runIf(hasDatabase)("completed Hangout rating prompts", () => {
           requestStatus: "declined",
         },
       },
+      { persistInInbox: false },
     );
     expect(pushMock.send).toHaveBeenCalledWith(
       `ExponentPushToken[${prefix}-accepted]`,
@@ -363,6 +401,7 @@ describe.runIf(hasDatabase)("completed Hangout rating prompts", () => {
           eventType: "member",
         },
       },
+      { persistInInbox: false },
     );
     expect(pushMock.send).toHaveBeenCalledWith(
       `ExponentPushToken[${prefix}-fallback]`,
@@ -375,6 +414,7 @@ describe.runIf(hasDatabase)("completed Hangout rating prompts", () => {
           eventType: "member",
         },
       },
+      { persistInInbox: false },
     );
   });
 

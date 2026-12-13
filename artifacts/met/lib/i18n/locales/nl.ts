@@ -942,6 +942,7 @@ export const nl: LocaleTree = {
     notePlaceholder: "Notities die alleen jij kunt zien",
     addTags: "Tags toevoegen",
     gone: "Deze ontmoeting is weg.",
+    verifyFailed: "We konden deze ontmoeting niet controleren. Controleer je verbinding en probeer het opnieuw.",
     metTimes_one: "1 keer ontmoet",
     metTimes_other: "{{count}} keer ontmoet",
     firstMetOn: "Eerst ontmoet op {{date}}",

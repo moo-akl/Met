@@ -945,6 +945,7 @@ export const ar: LocaleTree = {
     notePlaceholder: "ملاحظات تراها وحدك",
     addTags: "إضافة وسوم",
     gone: "هذا اللقاء لم يعد موجودًا.",
+    verifyFailed: "تعذر التحقق من هذا اللقاء. تحقق من اتصالك ثم حاول مرة أخرى.",
     metTimes_one: "التقيتما مرة واحدة",
     metTimes_other: "التقيتما {{count}} مرة",
     firstMetOn: "اللقاء الأول في {{date}}",

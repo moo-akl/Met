@@ -85,7 +85,7 @@ vi.mock("@workspace/db", () => ({
   venueRewardsTable: {},
   venueAnnouncementsTable: {},
   hubCheckinsTable: {},
-  profilesTable: {},
+  profilesTable: { uid: "profileUid", pushToken: "profilePushToken" },
   venueAdminCredentialsTable: {},
   venueBusinessesTable: {
     id: "id",
@@ -119,7 +119,10 @@ vi.mock("../middlewares/rateLimit", () => ({
   createIpRateLimiter: () => (_req: unknown, _res: unknown, next: () => void) => next(),
 }));
 
-vi.mock("../lib/push", () => ({ sendPush: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("../lib/push", () => ({
+  sendPush: vi.fn().mockResolvedValue(undefined),
+  sendPushWithStatus: vi.fn().mockResolvedValue({ sent: true }),
+}));
 vi.mock("../lib/eventNotifications", () => ({
   notifyVenueEventRsvps: vi.fn().mockResolvedValue(undefined),
 }));

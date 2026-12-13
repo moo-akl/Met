@@ -954,6 +954,7 @@ export const en = {
     notePlaceholder: "Notes only you can see",
     addTags: "Add tags",
     gone: "This encounter is gone.",
+    verifyFailed: "We couldn't check this encounter. Check your connection and try again.",
     metTimes_one: "Met 1 time",
     metTimes_other: "Met {{count}} times",
     firstMetOn: "First met on {{date}}",

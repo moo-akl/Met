@@ -353,6 +353,59 @@ function ChatBannerController({
   );
 }
 
+const pendingNotificationTaps: NotifData[] = [];
+
+/**
+ * Hold cold-start and warm-start taps until the authenticated app state is
+ * ready. Routing directly from the root effect can race ProfileGate on launch
+ * and send users to an encounter screen before their session/data are loaded.
+ */
+function NotificationTapController({
+  tappedIdsRef,
+}: {
+  tappedIdsRef: React.MutableRefObject<Set<string>>;
+}) {
+  const router = useRouter();
+  const { ready, authedUid, accountLifecycle } = useApp();
+  const [pendingVersion, setPendingVersion] = useState(0);
+
+  useEffect(() => {
+    return setupNotificationListeners((data) => {
+      pendingNotificationTaps.push(data);
+      if (pendingNotificationTaps.length > 10) pendingNotificationTaps.shift();
+      setPendingVersion((version) => version + 1);
+    }, tappedIdsRef.current);
+  }, [tappedIdsRef]);
+
+  useEffect(() => {
+    const next = pendingNotificationTaps[0];
+    if (!ready || !next) return;
+    const accountReminder = next.type === "account_deletion_reminder";
+    if (!accountReminder && (!authedUid || accountLifecycle.status !== "active")) {
+      return;
+    }
+
+    pendingNotificationTaps.shift();
+    try {
+      if (!routeNotifTap(next, router)) {
+        console.warn("[notifications] tap payload had no supported destination", {
+          type: next.type ?? "unknown",
+        });
+      }
+    } catch (error) {
+      console.warn("[notifications] tap navigation failed", {
+        type: next.type ?? "unknown",
+        error,
+      });
+    }
+    if (pendingNotificationTaps.length > 0) {
+      setPendingVersion((version) => version + 1);
+    }
+  }, [ready, authedUid, accountLifecycle.status, router, pendingVersion]);
+
+  return null;
+}
+
 /**
  * Syncs the device's active RevenueCat subscription tier to Postgres so
  * server-side gates (profile-view limits, spotlight, etc.) stay accurate.
@@ -771,23 +824,6 @@ export default function RootLayout() {
     [router],
   );
 
-  // Wire notification taps → deep-link to the matching encounter screen.
-  // Cold-start taps are also picked up here via getLastNotificationResponseAsync.
-  useEffect(() => {
-    const unsubscribe = setupNotificationListeners((data) => {
-      // Slight defer so the router is mounted before we navigate when
-      // the notification was a cold-start tap.
-      setTimeout(() => {
-        try {
-          routeNotifTap(data, router);
-        } catch (err) {
-          console.warn("[notifications] nav failed", err);
-        }
-      }, 50);
-    }, tappedIdsRef.current);
-    return unsubscribe;
-  }, [router]);
-
   if (!fontsLoaded && !fontError && !fontLoadTimedOut) return null;
 
   return (
@@ -800,6 +836,7 @@ export default function RootLayout() {
               <AppProvider>
                 <SubscriptionProvider>
                   <SubscriptionSyncer />
+                  <NotificationTapController tappedIdsRef={tappedIdsRef} />
                   <PushTokenRegistrar />
                   <ProfileGate />
                   <VenueOwnerLifecycleGate />

@@ -93,7 +93,7 @@ describe("hotspot installation handoff page", () => {
 describe("event invitation installation handoff page", () => {
   const token = "a".repeat(43);
 
-  it("offers an explicit continue action after installation without auto-opening the invite", async () => {
+  it("keeps the explicit app and store actions available on desktop", async () => {
     const res = await request(app).get(`/event-invite/${token}`);
 
     expect(res.status).toBe(200);
@@ -109,10 +109,45 @@ describe("event invitation installation handoff page", () => {
     expect(res.text).not.toContain(`referrer=${token}`);
     expect(res.text).toContain("return here and tap");
     expect(res.text).toContain(
-      "Passcode-protected invitations still ask for their passcode in Met.",
+      "Passcode-protected invitations will still ask for their passcode in the app.",
     );
     expect(res.text).not.toContain("window.location");
     expect(res.text).not.toContain("<meta http-equiv=\"refresh\"");
+  });
+
+  it.each([
+    [
+      "iPhone",
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15",
+      "https://apps.apple.com/app/id6764364926",
+    ],
+    [
+      "Android",
+      "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36",
+      "https://play.google.com/store/apps/details?id=app.met.founders",
+    ],
+  ])("hands mobile %s visitors to Met or the matching store", async (_label, userAgent, storeUrl) => {
+    const res = await request(app)
+      .get(`/i/${token}`)
+      .set("User-Agent", userAgent);
+
+    expect(res.status).toBe(200);
+    expect(res.headers.location).toBeUndefined();
+    expect(res.text).toContain(`var appUrl = "met:///event-invite/${token}"`);
+    expect(res.text).toContain(`var storeUrl = "${storeUrl}"`);
+    expect(res.text).toContain("window.location.href = appUrl");
+    expect(res.text).toContain("window.location.href = storeUrl");
+    expect(res.text).toContain('<meta property="og:title" content="You’re invited to Met" />');
+  });
+
+  it("does not run the handoff script for social preview crawlers", async () => {
+    const res = await request(app)
+      .get(`/i/${token}`)
+      .set("User-Agent", "facebookexternalhit/1.1 (iPhone; CPU iPhone OS 18_0)");
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('<meta property="og:image"');
+    expect(res.text).not.toContain("window.location.href");
   });
 
   it("shows a rich preview for public activities shared to social platforms", async () => {

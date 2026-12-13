@@ -160,6 +160,11 @@ export type NotifData = {
     | "reveal_request"
     | "reveal_accepted"
     | "encounter"
+    | "reencounter"
+    | "venue_reward_winner"
+    | "venue_reward_owner_notification"
+    | "crown_defense"
+    | "weekly_recap"
     | "chat_message"
     | "venue_owner_approved"
     | "venue_owner_rejected"
@@ -181,6 +186,9 @@ export type NotifData = {
   placeId?: string;
   eventId?: string;
   eventType?: "venue" | "member";
+  rewardId?: string;
+  winnerUid?: string;
+  notificationKind?: string;
   requestStatus?: "accepted" | "declined";
   foregroundFcmNotification?: "true";
 };
@@ -311,15 +319,41 @@ export function routeNotifTap(data: NotifData, router: NotifRouter): boolean {
     router.push(`/event-details/${data.eventType}/${data.eventId}`);
     return true;
   }
-  if (data.type === "reveal_accepted") {
-    if (!data.fromUid) return false;
-    router.push(`/connection/${data.fromUid}`);
+  if (data.type === "venue_reward_winner") {
+    if (!data.placeId) return false;
+    router.push(`/venue/${encodeURIComponent(data.placeId)}`);
     return true;
   }
-  // reveal_request, encounter, or unknown type → encounter screen
+  if (data.type === "venue_reward_owner_notification") {
+    if (!data.rewardId || !/^[1-9]\d*$/.test(data.rewardId)) return false;
+    router.push(`/venue-owner/rewards/${data.rewardId}`);
+    return true;
+  }
+  if (data.type === "crown_defense") {
+    if (!data.placeId) return false;
+    router.push(`/leaderboard/${encodeURIComponent(data.placeId)}`);
+    return true;
+  }
+  if (data.type === "weekly_recap") {
+    router.push("/(tabs)/profile");
+    return true;
+  }
+  if (data.type === "reveal_accepted") {
+    if (!data.fromUid) return false;
+    router.push(`/connection/${encodeURIComponent(data.fromUid)}?fromNotification=1`);
+    return true;
+  }
+  if (data.type === "reencounter") {
+    if (!data.encounterId) return false;
+    router.push(`/connection/${encodeURIComponent(data.encounterId)}?fromNotification=1`);
+    return true;
+  }
+  // Only known encounter types may use the encounter fallback. Unknown
+  // payloads should not be sent to an unrelated screen.
+  if (data.type !== "reveal_request" && data.type !== "encounter") return false;
   const peerUid = data.encounterId ?? data.fromUid;
   if (!peerUid) return false;
-  router.push(`/encounter/${peerUid}`);
+  router.push(`/encounter/${encodeURIComponent(peerUid)}?fromNotification=1`);
   return true;
 }
 

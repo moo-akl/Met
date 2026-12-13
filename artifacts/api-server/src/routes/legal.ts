@@ -16,6 +16,36 @@ import { isValidEventCheckinToken } from "../lib/eventCheckinLinks";
 
 const CANONICAL_APP_ORIGIN = "https://met-app.org";
 const DEFAULT_EVENT_PREVIEW_IMAGE = `${CANONICAL_APP_ORIGIN}/opengraph.jpg`;
+const EVENT_INVITE_APP_STORE_URL = "https://apps.apple.com/app/id6764364926";
+const EVENT_INVITE_PLAY_STORE_URL =
+  "https://play.google.com/store/apps/details?id=app.met.founders";
+
+function buildEventInviteHandoffScript(token: string, userAgent: string): string {
+  const isPreviewCrawler =
+    /bot|crawler|spider|facebookexternalhit|facebot|twitterbot|whatsapp|telegram|slackbot|discordbot|linkedinbot/i
+      .test(userAgent);
+  const isAppleMobile = /iPhone|iPad|iPod/i.test(userAgent);
+  const isAndroid = /Android/i.test(userAgent);
+  if (isPreviewCrawler || (!isAppleMobile && !isAndroid)) return "";
+
+  const appUrl = `met:///event-invite/${encodeURIComponent(token)}`;
+  const storeUrl = isAppleMobile
+    ? EVENT_INVITE_APP_STORE_URL
+    : EVENT_INVITE_PLAY_STORE_URL;
+  return `<script>
+    (function () {
+      var appUrl = ${JSON.stringify(appUrl)};
+      var storeUrl = ${JSON.stringify(storeUrl)};
+      var fallbackTimer = window.setTimeout(function () {
+        if (!document.hidden) window.location.href = storeUrl;
+      }, 1600);
+      document.addEventListener("visibilitychange", function () {
+        if (document.hidden) window.clearTimeout(fallbackTimer);
+      });
+      window.location.href = appUrl;
+    })();
+  </script>`;
+}
 
 // ---------------------------------------------------------------------------
 // Output-encoding helpers
@@ -541,10 +571,11 @@ router.get(
       res.status(404).type("text").send("Invitation not found.");
       return;
     }
-    const appStoreUrl = "https://apps.apple.com/app/id6764364926";
-    const playStoreUrl =
-      "https://play.google.com/store/apps/details?id=app.met.founders";
     const appUrl = `met:///event-invite/${encodeURIComponent(token)}`;
+    const handoffScript = buildEventInviteHandoffScript(
+      token,
+      req.get("user-agent") ?? "",
+    );
     let publicActivity: {
       title: string;
       description: string | null;
@@ -668,17 +699,17 @@ router.get(
     );
     const visibleEventDetails = publicActivity
       ? `<section class="event">
-        ${publicActivity.imageUrl ? `<img src="${previewImage}" alt="${escapeHtml(publicActivity.title)}" />` : ""}
         <p class="eyebrow">MET ACTIVITY</p>
         <h1>${previewTitle}</h1>
+        ${publicActivity.imageUrl ? `<img src="${previewImage}" alt="${escapeHtml(publicActivity.title)}" />` : ""}
         <p>${previewDescription}</p>
         <p>${publicActivity.joinApprovalRequired ? "Open Met to request to join. The host still approves every request." : "Open Met to respond to the invitation."}</p>
       </section>`
       : privatePlan
         ? `<section class="event">
-        ${privatePlan.imageUrl ? `<img src="${previewImage}" alt="${escapeHtml(privatePlan.title)}" />` : ""}
         <p class="eyebrow">PRIVATE PLAN INVITATION</p>
         <h1>${previewTitle}</h1>
+        ${privatePlan.imageUrl ? `<img src="${previewImage}" alt="${escapeHtml(privatePlan.title)}" />` : ""}
         <p>Open Met to see the plan details and respond to the invitation.</p>
       </section>`
         : `<section class="event">
@@ -736,11 +767,12 @@ router.get(
       <div class="content">${visibleEventDetails}</div>
       <div class="actions">
         <a href="${appUrl}">Open invitation in Met</a>
-        <a class="secondary" href="${appStoreUrl}">Get Met on the App Store</a>
-        <a class="secondary" href="${playStoreUrl}">Get Met on Google Play</a>
+        <a class="secondary" href="${EVENT_INVITE_APP_STORE_URL}">Get Met on the App Store</a>
+        <a class="secondary" href="${EVENT_INVITE_PLAY_STORE_URL}">Get Met on Google Play</a>
       </div>
       <p class="muted">If you install Met, return here and tap “Open invitation in Met”. Passcode-protected invitations will still ask for their passcode in the app.</p>
     </main>
+    ${handoffScript}
   </body>
 </html>`);
   },

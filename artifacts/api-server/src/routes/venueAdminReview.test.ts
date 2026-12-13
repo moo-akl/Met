@@ -167,6 +167,15 @@ const dbMocks = vi.hoisted(() => {
     reviewedAt: "reviewedAt",
     approvedAt: "approvedAt",
   };
+  const pushProfileTable = {
+    uid: "profileUid",
+    pushToken: "profilePushToken",
+  };
+  const pushProfileChain: Record<string, ReturnType<typeof vi.fn>> = {} as never;
+  pushProfileChain["where"] = vi.fn(() => pushProfileChain);
+  pushProfileChain["limit"] = vi.fn(async () => [
+    { pushToken: "ExponentPushToken[venue-owner-applicant]" },
+  ]);
   const historyTable = {
     id: "id",
     venueOwnerProfileId: "venueOwnerProfileId",
@@ -225,6 +234,8 @@ const dbMocks = vi.hoisted(() => {
     credState,
     credTable,
     profileTable,
+    pushProfileTable,
+    pushProfileChain,
     historyTable,
     bizChain,
     bizTable,
@@ -298,7 +309,7 @@ vi.mock("@workspace/db", () => ({
   venueRewardsTable: dbMocks.contentTables.rewards,
   venueAnnouncementsTable: dbMocks.contentTables.announcements,
   hubCheckinsTable: {},
-  profilesTable: {},
+  profilesTable: dbMocks.pushProfileTable,
 }));
 
 vi.mock("../middlewares/requireUid", () => ({
@@ -313,8 +324,11 @@ vi.mock("../middlewares/rateLimit", () => ({
   createIpRateLimiter: () => (_req: unknown, _res: unknown, next: () => void) => next(),
 }));
 
-const pushMock = vi.fn().mockResolvedValue(undefined);
-vi.mock("../lib/push", () => ({ sendPush: (...args: unknown[]) => pushMock(...args) }));
+const pushMock = vi.fn().mockResolvedValue({ sent: true });
+vi.mock("../lib/push", () => ({
+  sendPush: vi.fn().mockResolvedValue(undefined),
+  sendPushWithStatus: (...args: unknown[]) => pushMock(...args),
+}));
 
 const imageStorage = vi.hoisted(() => {
   const file = { delete: vi.fn().mockResolvedValue(undefined) };
@@ -533,7 +547,9 @@ beforeEach(() => {
       ? dbMocks.credChain
       : table === dbMocks.bizTable
         ? dbMocks.bizChain
-        : dbMocks.chain,
+        : table === dbMocks.pushProfileTable
+          ? dbMocks.pushProfileChain
+          : dbMocks.chain,
   );
   dbMocks.chain.insert.mockImplementation((table: unknown) =>
     table === dbMocks.credTable
@@ -2378,10 +2394,11 @@ describe("decisions are single-shot", () => {
       }),
     );
     expect(pushMock).toHaveBeenCalledWith(
-      "venue-owner-uid",
+      "ExponentPushToken[venue-owner-applicant]",
       expect.objectContaining({
         data: { type: "venue_owner_rejected", placeId: "google-place-1" },
       }),
+      { persistInInbox: false },
     );
   });
 
@@ -2407,10 +2424,11 @@ describe("decisions are single-shot", () => {
       }),
     );
     expect(pushMock).toHaveBeenCalledWith(
-      "venue-owner-uid",
+      "ExponentPushToken[venue-owner-applicant]",
       expect.objectContaining({
         data: { type: "venue_owner_changes_requested", placeId: "google-place-1" },
       }),
+      { persistInInbox: false },
     );
   });
 
@@ -2438,10 +2456,11 @@ describe("decisions are single-shot", () => {
     expect(res.status).toBe(200);
     expect(res.body.profile.status).toBe("withdrawn");
     expect(pushMock).toHaveBeenCalledWith(
-      "venue-owner-uid",
+      "ExponentPushToken[venue-owner-applicant]",
       expect.objectContaining({
         data: { type: "venue_owner_withdrawn", placeId: "google-place-1" },
       }),
+      { persistInInbox: false },
     );
   });
 

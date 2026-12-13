@@ -126,9 +126,30 @@ export async function notifyCommunityEventInvitation(input: {
         },
       };
       try {
-        await recordNotificationForUser(recipient.uid, payload);
         if (recipient.pushToken) {
-          await sendPushWithStatus(recipient.pushToken, payload);
+          const [, delivery] = await Promise.all([
+            recordNotificationForUser(recipient.uid, payload).catch((error) => {
+              logger.warn(
+                { error, eventId: input.eventId, recipientUid: recipient.uid },
+                "Could not save community event invitation to the inbox",
+              );
+            }),
+            sendPushWithStatus(recipient.pushToken, payload, {
+              persistInInbox: false,
+            }),
+          ]);
+          if (!delivery.sent) {
+            logger.warn(
+              {
+                eventId: input.eventId,
+                recipientUid: recipient.uid,
+                reason: delivery.reason,
+              },
+              "Community event invitation push was not delivered",
+            );
+          }
+        } else {
+          await recordNotificationForUser(recipient.uid, payload);
         }
       } catch (error) {
         logger.warn(
@@ -290,9 +311,6 @@ async function notifyCommunityEventJoinRecipient(input: {
         ...(input.requestStatus ? { requestStatus: input.requestStatus } : {}),
       },
     };
-    const alwaysPersistInbox =
-      input.type === "hangout_join_request" ||
-      input.type === "hangout_join_decision";
     const persistInbox = async () => {
       try {
         await recordNotificationForUser(input.recipientUid, payload);
@@ -303,17 +321,16 @@ async function notifyCommunityEventJoinRecipient(input: {
         );
       }
     };
-    if (alwaysPersistInbox || !recipient.pushToken) {
-      await persistInbox();
-    }
+    // Persist once by UID so notifications remain available without a device
+    // token and a failed provider send cannot suppress the in-app inbox item.
+    await persistInbox();
     if (!recipient.pushToken) {
       return;
     }
 
-    const delivery = await sendPushWithStatus(recipient.pushToken, payload);
-    if (!delivery.sent && !alwaysPersistInbox) {
-      await persistInbox();
-    }
+    const delivery = await sendPushWithStatus(recipient.pushToken, payload, {
+      persistInInbox: false,
+    });
     logger.info(
       {
         eventId: input.eventId,

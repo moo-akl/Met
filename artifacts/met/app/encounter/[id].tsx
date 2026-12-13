@@ -26,6 +26,7 @@ import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { getStarColor } from "@/lib/rating";
 import { StarDisplay } from "@/components/ReputationRadar";
 import { useApp } from "@/contexts/AppContext";
+import { NotificationEncounterGate } from "@/components/NotificationEncounterGate";
 import { useColors } from "@/hooks/useColors";
 import { findBlockedTerm } from "@/lib/contentFilter";
 import { useT } from "@/lib/i18n";
@@ -33,6 +34,7 @@ import { api, ApiError } from "@/lib/api/client";
 import { isStoreDemoEnabled, isStoreDemoShot } from "@/lib/storeDemo";
 import { type ReportReason, submitReport } from "@/lib/reports";
 import { useSubscription } from "@/lib/revenuecat";
+import { loadNotificationEncounter } from "@/lib/notificationEncounter";
 import {
   FREE_REVEALS_PER_DAY,
   getRevealsRemaining,
@@ -56,10 +58,18 @@ function EncounterDetail() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { t, lang } = useT();
-  const params = useLocalSearchParams<{ id: string | string[] }>();
+  const params = useLocalSearchParams<{
+    id: string | string[];
+    fromNotification?: string | string[];
+  }>();
   const id = Array.isArray(params.id) ? params.id[0] : params.id;
+  const fromNotification =
+    (Array.isArray(params.fromNotification)
+      ? params.fromNotification[0]
+      : params.fromNotification) === "1";
   const {
     allEncounters,
+    ready,
     updateEncounterStatus,
     removeEncounter,
     setBlocked,
@@ -92,6 +102,37 @@ function EncounterDetail() {
     averageRating?: number;
     communityStanding?: number;
   } | null>(null);
+  const [notificationEncounterState, setNotificationEncounterState] = useState<
+    | { status: "idle" | "loading" | "unavailable" | "error" }
+    | { status: "available"; encounter: import("@/lib/types").Encounter }
+  >({ status: "idle" });
+  const [notificationRetry, setNotificationRetry] = useState(0);
+
+  useEffect(() => {
+    if (!fromNotification) {
+      setNotificationEncounterState({ status: "idle" });
+      return;
+    }
+    if (!ready || !authedUid || !id) {
+      setNotificationEncounterState({ status: "loading" });
+      return;
+    }
+    let cancelled = false;
+    setNotificationEncounterState({ status: "loading" });
+    void loadNotificationEncounter(authedUid, id)
+      .then((result) => {
+        if (cancelled) return;
+        setNotificationEncounterState(result);
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        console.warn("[notifications] encounter tap could not be verified", error);
+        setNotificationEncounterState({ status: "error" });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fromNotification, ready, authedUid, id, notificationRetry]);
 
   useEffect(() => {
     if (storeDemo) {
@@ -108,10 +149,26 @@ function EncounterDetail() {
     };
   }, [storeDemo]);
 
-  const encounter = useMemo(
+  const localEncounter = useMemo(
     () => allEncounters.find((e) => e.id === id),
     [allEncounters, id],
   );
+  const encounter = useMemo(() => {
+    if (!fromNotification) return localEncounter;
+    if (notificationEncounterState.status !== "available") return undefined;
+    const refreshed = notificationEncounterState.encounter;
+    return localEncounter
+      ? {
+          ...localEncounter,
+          ...refreshed,
+          note: localEncounter.note,
+          tags: localEncounter.tags,
+          openingMessage: localEncounter.openingMessage,
+          revealMessage: localEncounter.revealMessage,
+          blocked: localEncounter.blocked,
+        }
+      : refreshed;
+  }, [fromNotification, localEncounter, notificationEncounterState]);
 
   // Record a profile view for the "vibe-checked" push notification and the
   // free-tier daily-view gate. Fire-and-forget — a 402 response means the
@@ -190,13 +247,53 @@ function EncounterDetail() {
   // with that bug; do not move this back down.
   const [cancelling, setCancelling] = useState(false);
 
-  if (!encounter) {
+  if (fromNotification && (
+    notificationEncounterState.status === "idle" ||
+    notificationEncounterState.status === "loading"
+  )) {
     return (
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <Text style={{ color: colors.foreground, padding: 24 }}>
-          {t("encounter.gone")}
-        </Text>
-      </View>
+      <>
+        <Stack.Screen options={{ headerShown: false }} />
+        <NotificationEncounterGate
+          state="loading"
+          message=""
+          onBack={() =>
+            router.canGoBack() ? router.back() : router.replace("/(tabs)")
+          }
+        />
+      </>
+    );
+  }
+  if (fromNotification && notificationEncounterState.status === "error") {
+    return (
+      <>
+        <Stack.Screen options={{ headerShown: false }} />
+        <NotificationEncounterGate
+          state="error"
+          message={t("encounter.verifyFailed")}
+          onRetry={() => setNotificationRetry((value) => value + 1)}
+          onBack={() =>
+            router.canGoBack() ? router.back() : router.replace("/(tabs)")
+          }
+        />
+      </>
+    );
+  }
+  if (
+    (fromNotification && notificationEncounterState.status === "unavailable") ||
+    !encounter
+  ) {
+    return (
+      <>
+        <Stack.Screen options={{ headerShown: false }} />
+        <NotificationEncounterGate
+          state="unavailable"
+          message={t("encounter.gone")}
+          onBack={() =>
+            router.canGoBack() ? router.back() : router.replace("/(tabs)")
+          }
+        />
+      </>
     );
   }
 

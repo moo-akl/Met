@@ -90,7 +90,8 @@ import {
 } from "@workspace/db";
 import { requireUid } from "../middlewares/requireUid";
 import { createIpRateLimiter, createUserRateLimiter } from "../middlewares/rateLimit";
-import { sendPush } from "../lib/push";
+import { sendPush, sendPushWithStatus } from "../lib/push";
+import { recordNotificationForUser } from "../lib/notificationInbox";
 import { logger } from "../lib/logger";
 import {
   notifyCommunityEventInvitation,
@@ -4580,14 +4581,48 @@ async function notifyApplicant(
   payload: { title: string; body: string; type: string },
 ): Promise<void> {
   try {
-    await sendPush(profile.applicationApplicantUid ?? profile.ownerUid, {
+    const recipientUid = profile.applicationApplicantUid ?? profile.ownerUid;
+    const [recipient] = await db
+      .select({ pushToken: profilesTable.pushToken })
+      .from(profilesTable)
+      .where(eq(profilesTable.uid, recipientUid))
+      .limit(1);
+    const notificationPayload = {
       title: payload.title,
       body: payload.body,
       data: { type: payload.type, placeId: profile.placeId },
+    };
+    await recordNotificationForUser(recipientUid, notificationPayload).catch((error) => {
+      req.log?.warn(
+        { error, profileId: profile.id, recipientUid, type: payload.type },
+        "Venue review notification could not be saved to the inbox",
+      );
     });
+    if (!recipient?.pushToken) {
+      req.log?.info(
+        { profileId: profile.id, recipientUid, type: payload.type },
+        "Venue review notification skipped because no device token is registered",
+      );
+      return;
+    }
+    const delivery = await sendPushWithStatus(
+      recipient.pushToken,
+      notificationPayload,
+      { persistInInbox: false },
+    );
+    if (!delivery.sent) {
+      req.log?.warn(
+        { profileId: profile.id, recipientUid, type: payload.type, reason: delivery.reason },
+        "Venue review notification was not delivered",
+      );
+    }
   } catch {
     req.log?.warn(
-      { profileId: profile.id, type: payload.type },
+      {
+        profileId: profile.id,
+        recipientUid: profile.applicationApplicantUid ?? profile.ownerUid,
+        type: payload.type,
+      },
       "Venue review notification could not be delivered",
     );
   }

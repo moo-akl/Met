@@ -942,6 +942,7 @@ export const ru: LocaleTree = {
     notePlaceholder: "Заметки, которые видите только вы",
     addTags: "Добавить теги",
     gone: "Эта встреча исчезла.",
+    verifyFailed: "Не удалось проверить эту встречу. Проверьте подключение и попробуйте снова.",
     metTimes_one: "Виделись 1 раз",
     metTimes_other: "Виделись {{count}} раз",
     firstMetOn: "Первая встреча {{date}}",

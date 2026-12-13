@@ -44,6 +44,80 @@ function toEpochMs(v: MaybeTimestamp): number {
   return Date.now();
 }
 
+function parseMetPerson(
+  raw: Record<string, unknown>,
+  fallbackUid: string,
+): MetPersonDoc {
+  const otherUid =
+    typeof raw["otherUid"] === "string" ? raw["otherUid"] : fallbackUid;
+  const lastMet = toEpochMs(raw["lastMet"] as MaybeTimestamp);
+  const metCount = typeof raw["metCount"] === "number" ? raw["metCount"] : 1;
+  let location: { lat: number; lng: number } | null = null;
+  const locationRaw = raw["location"] as
+    | { latitude?: number; longitude?: number }
+    | undefined;
+  if (
+    locationRaw &&
+    typeof locationRaw.latitude === "number" &&
+    typeof locationRaw.longitude === "number"
+  ) {
+    location = { lat: locationRaw.latitude, lng: locationRaw.longitude };
+  }
+  const rawTier = raw["tier"];
+  const tier =
+    rawTier === "plus" || rawTier === "pro" || rawTier === "free"
+      ? rawTier
+      : undefined;
+  return { otherUid, lastMet, metCount, location, tier };
+}
+
+/** Reads the signed-in user's current, server-owned encounter record. */
+export async function getMetPerson(
+  uid: string,
+  otherUid: string,
+): Promise<MetPersonDoc | null> {
+  const fs = await getFirestoreModule();
+  if (!fs || !uid || !otherUid || otherUid.includes("/")) return null;
+  const sdk = await getFirestoreSdk();
+  const docRef = sdk.doc(
+    sdk.collection(sdk.doc(sdk.collection(fs, "users"), uid), "met_people"),
+    otherUid,
+  );
+  const snapshot = await sdk.getDoc(docRef);
+  if (!snapshot.exists()) return null;
+  return parseMetPerson(snapshot.data() as Record<string, unknown>, otherUid);
+}
+
+export type PeerRequestState = {
+  direction: "inbound" | "outbound";
+  status: "pending" | "accepted" | "declined";
+};
+
+/** Reads the current signed-in user's request state for a peer, if present. */
+export async function getPeerRequestState(
+  uid: string,
+  otherUid: string,
+): Promise<PeerRequestState | null> {
+  const fs = await getFirestoreModule();
+  if (!fs || !uid || !otherUid || otherUid.includes("/")) return null;
+  const sdk = await getFirestoreSdk();
+  const docRef = sdk.doc(
+    sdk.collection(sdk.doc(sdk.collection(fs, "users"), uid), "requests"),
+    otherUid,
+  );
+  const snapshot = await sdk.getDoc(docRef);
+  if (!snapshot.exists()) return null;
+  const raw = snapshot.data() as Record<string, unknown>;
+  const status = raw["status"];
+  if (status !== "pending" && status !== "accepted" && status !== "declined") {
+    return null;
+  }
+  return {
+    direction: raw["direction"] === "outbound" ? "outbound" : "inbound",
+    status,
+  };
+}
+
 /**
  * Subscribe to the current user's met_people subcollection. Listener is
  * invoked once with the initial snapshot and then on every server-side
@@ -73,31 +147,9 @@ export async function subscribeToMetPeople(
       (snap) => {
         const out: MetPersonDoc[] = [];
         snap.forEach((doc) => {
-          const d = doc.data() as Record<string, unknown>;
-          const otherUid =
-            typeof d["otherUid"] === "string"
-              ? (d["otherUid"] as string)
-              : doc.id;
-          const lastMet = toEpochMs(d["lastMet"] as MaybeTimestamp);
-          const metCount =
-            typeof d["metCount"] === "number" ? (d["metCount"] as number) : 1;
-          let location: { lat: number; lng: number } | null = null;
-          const locRaw = d["location"] as
-            | { latitude?: number; longitude?: number }
-            | undefined;
-          if (
-            locRaw &&
-            typeof locRaw.latitude === "number" &&
-            typeof locRaw.longitude === "number"
-          ) {
-            location = { lat: locRaw.latitude, lng: locRaw.longitude };
-          }
-          const rawTier = d["tier"];
-          const tier =
-            rawTier === "plus" || rawTier === "pro" || rawTier === "free"
-              ? (rawTier as "free" | "plus" | "pro")
-              : undefined;
-          out.push({ otherUid, lastMet, metCount, location, tier });
+          out.push(
+            parseMetPerson(doc.data() as Record<string, unknown>, doc.id),
+          );
         });
         listener(out);
       },

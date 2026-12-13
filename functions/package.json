@@ -12,7 +12,8 @@
     "build:watch": "tsc --watch",
     "deploy": "firebase deploy --only functions",
     "logs": "firebase functions:log",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "pnpm run build && node --test tests/blePushRetryPolicy.test.cjs"
   },
   "dependencies": {
     "firebase-admin": "^13.0.0",

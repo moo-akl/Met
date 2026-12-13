@@ -942,6 +942,7 @@ export const vi: LocaleTree = {
     notePlaceholder: "Ghi chú chỉ bạn thấy",
     addTags: "Thêm thẻ",
     gone: "Cuộc gặp này đã biến mất.",
+    verifyFailed: "Không thể xác minh cuộc gặp này. Hãy kiểm tra kết nối rồi thử lại.",
     metTimes_one: "Gặp 1 lần",
     metTimes_other: "Gặp {{count}} lần",
     firstMetOn: "Gặp lần đầu vào {{date}}",

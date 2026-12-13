@@ -50,6 +50,7 @@ import {
   formatDateOnly,
   localDateFromDateOnly,
 } from "@/lib/recurrenceEndDate";
+import { buildEventInviteShareContent } from "@/lib/eventInviteShare";
 import {
   getGetEventDetailsQueryKey,
   getGetEventsFeedQueryKey,
@@ -558,16 +559,15 @@ export default function CommunityEventForm({
                 title: event.title,
               })
             : t("tabs.events.planShareMessage", { title: event.title });
-        await Share.share({
-          message:
-            Platform.OS === "ios"
-              ? invitationMessage
-              : `${invitationMessage}\n${link.url}`,
-          url: link.url,
-          title: link.passcodeRequired
-            ? t("tabs.events.eventInvitation")
-            : event.title,
-        });
+        await Share.share(
+          buildEventInviteShareContent(
+            invitationMessage,
+            link.url,
+            link.passcodeRequired
+              ? t("tabs.events.eventInvitation")
+              : event.title,
+          ),
+        );
         const passcode = invitePasscode.trim();
         if (requireInvitePasscode && passcode) {
           Alert.alert(

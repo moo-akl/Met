@@ -50,6 +50,7 @@ import {
   getActiveVenueBusinessHeaders,
   getActiveVenueBusinessId,
 } from "@/lib/api/client";
+import { buildEventInviteShareContent } from "@/lib/eventInviteShare";
 import {
   getGetEventDetailsQueryKey,
   getGetEventDetailsQueryOptions,
@@ -682,14 +683,9 @@ export default function EventDetailsScreen() {
               title: event.title,
             })
           : t("tabs.events.planShareMessage", { title: event.title });
-      await Share.share({
-        message:
-          Platform.OS === "ios"
-            ? invitationMessage
-            : `${invitationMessage}\n${shareUrl}`,
-        url: shareUrl,
-        title: shareTitle,
-      });
+      await Share.share(
+        buildEventInviteShareContent(invitationMessage, shareUrl, shareTitle),
+      );
       if (link.passcodeRequired) {
         Alert.alert(
           t("tabs.events.passcodeProtected"),

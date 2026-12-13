@@ -940,6 +940,7 @@ export const pt: LocaleTree = {
     notePlaceholder: "Notas que só você pode ver",
     addTags: "Adicionar tags",
     gone: "Esse encontro não está mais aqui.",
+    verifyFailed: "Não foi possível confirmar este encontro. Verifique a conexão e tente novamente.",
     metTimes_one: "Visto 1 vez",
     metTimes_other: "Visto {{count}} vezes",
     firstMetOn: "Primeiro encontro em {{date}}",

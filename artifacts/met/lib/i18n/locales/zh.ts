@@ -913,6 +913,7 @@ export const zh: LocaleTree = {
     notePlaceholder: "仅你可见的备注",
     addTags: "添加标签",
     gone: "这次相遇已消失。",
+    verifyFailed: "无法确认这次相遇。请检查网络连接后重试。",
     metTimes_one: "见过 1 次",
     metTimes_other: "见过 {{count}} 次",
     firstMetOn: "首次相遇于 {{date}}",

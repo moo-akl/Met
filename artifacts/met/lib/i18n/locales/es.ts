@@ -937,6 +937,7 @@ export const es: LocaleTree = {
     notePlaceholder: "Notas que solo tú puedes ver",
     addTags: "Añadir etiquetas",
     gone: "Este encuentro ya no está.",
+    verifyFailed: "No pudimos comprobar este encuentro. Revisa tu conexión e inténtalo de nuevo.",
     metTimes_one: "Visto 1 vez",
     metTimes_other: "Visto {{count}} veces",
     firstMetOn: "Primer encuentro el {{date}}",
