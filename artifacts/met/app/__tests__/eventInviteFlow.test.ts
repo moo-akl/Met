@@ -29,13 +29,13 @@ describe("event invitation sign-in and passcode flow", () => {
       layoutSource.indexOf("function VenueOwnerLifecycleGate()"),
     );
     expect(profileGate).toMatch(
-      /if \(authedUid\) \{[\s\S]*?await getPendingEventInviteRoute\(\)[\s\S]*?if \(cancelled\) return;[\s\S]*?claimPendingEventInviteRoute\(pendingInviteRoute\)[\s\S]*?router\.replace\(pendingInviteRoute as never\)/,
+      /if \(authedUid && !pathname\.startsWith\("\/onboarding"\)\) \{[\s\S]*?await getPendingEventInviteRoute\(\)[\s\S]*?if \(cancelled\) return;[\s\S]*?claimPendingEventInviteRoute\(pendingInviteRoute\)[\s\S]*?router\.replace\(pendingInviteRoute as never\)/,
     );
   });
 
   it("restores the invite for returning users and guards delayed onboarding redirects", () => {
     expect(layoutSource).toMatch(
-      /if \(authedUid\) \{\s*const pendingInviteRoute/,
+      /if \(authedUid && !pathname\.startsWith\("\/onboarding"\)\) \{\s*const pendingInviteRoute/,
     );
     const restoreProfile = onboardingSource.slice(
       onboardingSource.indexOf("const tryRestoreExistingProfile"),
@@ -90,13 +90,26 @@ describe("event invitation sign-in and passcode flow", () => {
     expect(communityEventSource).toContain("link.url");
   });
 
-  it("offers a clear accept-or-decline choice before opening the event", () => {
-    expect(inviteSource).toContain('t("tabs.events.acceptPlanInvitation")');
-    expect(inviteSource).toContain('t("tabs.events.notGoing")');
-    expect(inviteSource).toMatch(/"event-invite-accept"/);
-    expect(inviteSource).toMatch(/"event-invite-decline"/);
+  it("automatically accepts authenticated invitations and opens the plan", () => {
+    expect(inviteSource).toContain("const automaticResponseKey = useRef<string | null>(null)");
+    expect(inviteSource).toMatch(
+      /if \(event\.joinApprovalRequired\) \{\s*void requestToJoin\(\);\s*\} else \{\s*void submitRsvp\("going"\);\s*\}/,
+    );
     expect(inviteSource).toContain(
-      "router.replace(`/event-details/${event.eventType}/${event.id}` as never)",
+      "getGetEventDetailsQueryKey(target.eventType, target.id)",
+    );
+    expect(inviteSource).toContain(
+      "router.replace(`/event-details/${target.eventType}/${target.id}` as never)",
+    );
+  });
+
+  it("keeps passcode checks before automatic RSVP and preserves host approval", () => {
+    expect(inviteSource).toMatch(/if \(!authedUid \|\| !event \|\| loading \|\| requiresPasscode\) return;/);
+    expect(inviteSource).toMatch(
+      /if \(event\.joinApprovalRequired\) \{\s*void requestToJoin\(\);/,
+    );
+    expect(inviteSource).toContain(
+      "passcode: passcode.trim()",
     );
   });
 
@@ -115,10 +128,10 @@ describe("event invitation sign-in and passcode flow", () => {
 
   it("opens the correct event screen after RSVP or a Hangout join request", () => {
     expect(inviteSource).toContain(
-      "router.replace(`/event-details/${event.eventType}/${event.id}` as never)",
+      "await openEventDetails(event)",
     );
     expect(inviteSource).toContain(
-      "router.replace(`/event-details/member/${event.id}` as never)",
+      "getGetEventDetailsQueryKey(target.eventType, target.id)",
     );
   });
 });

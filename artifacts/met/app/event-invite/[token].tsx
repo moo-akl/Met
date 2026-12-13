@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -20,6 +20,7 @@ import { useT } from "@/lib/i18n";
 import { setPendingEventInvite } from "@/lib/pendingEventInvite";
 import { classifyEventInviteResolveError } from "../../lib/eventInviteErrors";
 import {
+  getGetEventDetailsQueryKey,
   getGetEventsFeedQueryKey,
   useResolveEventInvite,
   useRequestToJoinCommunityEvent,
@@ -47,6 +48,7 @@ export default function EventInviteScreen() {
   const [passcode, setPasscode] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const automaticResponseKey = useRef<string | null>(null);
 
   const resolve = useCallback(
     async (enteredPasscode?: string) => {
@@ -87,7 +89,19 @@ export default function EventInviteScreen() {
     void resolve();
   }, [resolve]);
 
-  const submitRsvp = async (status: "going" | "maybe" | "not_going") => {
+  const openEventDetails = useCallback(async (target: EventInviteSummary) => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: getGetEventsFeedQueryKey() }),
+      queryClient.invalidateQueries({
+        queryKey: getGetEventDetailsQueryKey(target.eventType, target.id),
+      }),
+    ]);
+    router.replace(`/event-details/${target.eventType}/${target.id}` as never);
+  }, [queryClient, router]);
+
+  const submitRsvp = useCallback(async (
+    status: "going" | "maybe" | "not_going",
+  ) => {
     if (!event || !authedUid) return;
     setError("");
     try {
@@ -98,8 +112,7 @@ export default function EventInviteScreen() {
           ...(requiresPasscode ? { passcode: passcode.trim() } : {}),
         },
       });
-      await queryClient.invalidateQueries({ queryKey: getGetEventsFeedQueryKey() });
-      router.replace(`/event-details/${event.eventType}/${event.id}` as never);
+      await openEventDetails(event);
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -107,9 +120,18 @@ export default function EventInviteScreen() {
           : t("tabs.events.rsvpCouldNotSave"),
       );
     }
-  };
+  }, [
+    authedUid,
+    event,
+    openEventDetails,
+    passcode,
+    requiresPasscode,
+    rsvpMutation.mutateAsync,
+    t,
+    token,
+  ]);
 
-  const requestToJoin = async () => {
+  const requestToJoin = useCallback(async () => {
     if (!event || event.eventType !== "member") return;
     if (!authedUid) {
       await setPendingEventInvite(token);
@@ -119,8 +141,7 @@ export default function EventInviteScreen() {
     setError("");
     try {
       await joinRequestMutation.mutateAsync({ eventId: event.id });
-      await queryClient.invalidateQueries({ queryKey: getGetEventsFeedQueryKey() });
-      router.replace(`/event-details/member/${event.id}` as never);
+      await openEventDetails(event);
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -128,7 +149,39 @@ export default function EventInviteScreen() {
           : t("tabs.events.eventActionError"),
       );
     }
-  };
+  }, [
+    authedUid,
+    event,
+    joinRequestMutation.mutateAsync,
+    openEventDetails,
+    router,
+    t,
+    token,
+  ]);
+
+  useEffect(() => {
+    if (!authedUid || !event || loading || requiresPasscode) return;
+    const responseKey = `${authedUid}:${token}:${event.eventType}:${event.id}`;
+    if (automaticResponseKey.current === responseKey) return;
+    automaticResponseKey.current = responseKey;
+
+    // A valid invitation followed by sign-in is the guest's acceptance.
+    // Hangouts that require host approval still submit a join request instead
+    // of bypassing the host's decision.
+    if (event.joinApprovalRequired) {
+      void requestToJoin();
+    } else {
+      void submitRsvp("going");
+    }
+  }, [
+    authedUid,
+    event,
+    loading,
+    requestToJoin,
+    requiresPasscode,
+    submitRsvp,
+    token,
+  ]);
 
   const startSignIn = async () => {
     await setPendingEventInvite(token);

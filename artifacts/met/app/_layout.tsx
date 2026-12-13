@@ -449,7 +449,11 @@ function ProfileGate() {
       if (!authedUid && pathname.startsWith("/event-details/")) {
         await setPendingEventDetailsRoute(pathname);
       }
-      if (authedUid) {
+      // The onboarding screen owns pending-invite restoration while sign-in is
+      // in progress. Letting both this gate and onboarding claim the same route
+      // can make one replace the other's invite navigation with the profile
+      // gate's stale destination.
+      if (authedUid && !pathname.startsWith("/onboarding")) {
         const pendingInviteRoute = await getPendingEventInviteRoute();
         if (cancelled) return;
         if (

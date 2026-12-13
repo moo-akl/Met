@@ -22,6 +22,10 @@ const appConfigPath = resolve(__dirname, "../../app.json");
 const appConfig = JSON.parse(
   readFileSync(appConfigPath, "utf8"),
 ) as ExpoAppConfig;
+const apiArtifactConfigPath = resolve(
+  __dirname,
+  "../../../api-server/.replit-artifact/artifact.toml",
+);
 
 describe("event invitation app links", () => {
   it("registers the Met scheme and both iOS Universal Link domains", () => {
@@ -59,6 +63,12 @@ describe("event invitation app links", () => {
       expect.arrayContaining(["met-app.org", "metapp.replit.app"]),
     );
     expect(existsSync(resolve(__dirname, "../../app/i/[token].tsx"))).toBe(true);
+  });
+
+  it("routes compact invitation links to the API server instead of the landing page", () => {
+    const apiArtifactConfig = readFileSync(apiArtifactConfigPath, "utf8");
+
+    expect(apiArtifactConfig).toMatch(/paths\s*=\s*\[[^\]]*"\/i"/);
   });
 
   it("registers the event-details path for both Android App Link hosts", () => {
