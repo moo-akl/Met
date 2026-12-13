@@ -17,6 +17,12 @@ export function shouldDeferLanguagePicker(
   return isLanguagePhase && isCheckingSession;
 }
 
+export function isOnboardingRouteActive(
+  pathname: string | null | undefined,
+): boolean {
+  return pathname?.split("?")[0] === "/onboarding";
+}
+
 export function isValidAuthEmail(email: string): boolean {
   return /^\S+@\S+\.\S+$/.test(email.trim());
 }

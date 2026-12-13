@@ -7,7 +7,7 @@ import {
 } from "expo-apple-authentication";
 import * as ImagePicker from "expo-image-picker";
 import * as Linking from "expo-linking";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, usePathname, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
@@ -53,6 +53,7 @@ import { runAppleSignIn } from "@/lib/onboardingAppleAuth";
 import { runGoogleSignIn } from "@/lib/onboardingGoogleAuth";
 import {
   getOnboardingAuthBackTarget,
+  isOnboardingRouteActive,
   isValidAuthEmail,
   shouldDeferLanguagePicker,
   type OnboardingAuthOrigin,
@@ -166,6 +167,14 @@ export default function OnboardingScreen() {
   const colors = useColors();
   const slides = getSlides(colors.primary, colors.border);
   const router = useRouter();
+  const pathname = usePathname();
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
+  const replaceFromOnboarding = (href: string): boolean => {
+    if (!isOnboardingRouteActive(pathnameRef.current)) return false;
+    router.replace(href as never);
+    return true;
+  };
   const {
     setProfile,
     setPermissionsCompleted,
@@ -476,21 +485,29 @@ export default function OnboardingScreen() {
       await ensureMyCode();
       const pendingQr = await resolvePendingQr();
       if (pendingQr) {
-        router.replace(qrIntentHref(pendingQr) as never);
-      } else if (venueOwnerIntent) {
-        void clearVenueOwnerIntent();
-        try {
-          await api.getMyVenueOwnerProfile({ uid });
-          router.replace("/venue-owner/dashboard");
-        } catch (err) {
-          if ((err as ApiError).status === 404) {
-            router.replace("/venue-owner/setup");
-          } else {
-            router.replace("/(tabs)");
-          }
-        }
+        replaceFromOnboarding(qrIntentHref(pendingQr));
       } else {
-        router.replace("/(tabs)");
+        const pendingInviteRoute = await getPendingEventInviteRoute();
+        if (
+          pendingInviteRoute &&
+          claimPendingEventInviteRoute(pendingInviteRoute)
+        ) {
+          replaceFromOnboarding(pendingInviteRoute);
+        } else if (venueOwnerIntent) {
+          void clearVenueOwnerIntent();
+          try {
+            await api.getMyVenueOwnerProfile({ uid });
+            replaceFromOnboarding("/venue-owner/dashboard");
+          } catch (err) {
+            if ((err as ApiError).status === 404) {
+              replaceFromOnboarding("/venue-owner/setup");
+            } else {
+              replaceFromOnboarding("/(tabs)");
+            }
+          }
+        } else {
+          replaceFromOnboarding("/(tabs)");
+        }
       }
       return true;
     } catch {
@@ -527,10 +544,10 @@ export default function OnboardingScreen() {
         } catch {
           // The /v screen retries provisioning and shows a retry state.
         }
-        router.replace(qrIntentHref(pendingQr) as never);
+        replaceFromOnboarding(qrIntentHref(pendingQr));
       } else if (venueOwnerIntent) {
         void clearVenueOwnerIntent();
-        router.replace("/venue-owner/setup");
+        replaceFromOnboarding("/venue-owner/setup");
       } else {
         const pendingInviteRoute = await getPendingEventInviteRoute();
         const inviteUid = pendingInviteRoute ? await getCurrentUserId() : null;
@@ -546,7 +563,7 @@ export default function OnboardingScreen() {
             }
             claimPendingEventInviteRoute(pendingInviteRoute);
             await setProfile(minimal);
-            router.replace(pendingInviteRoute as never);
+            replaceFromOnboarding(pendingInviteRoute);
           } catch {
             // If a minimal profile cannot be provisioned, keep the invitation
             // pending and let the standard profile setup continue.
@@ -947,13 +964,15 @@ export default function OnboardingScreen() {
       // ProfileGate to redirect — avoids the race where ProfileGate and
       // handleFinish both call router.replace in the same render cycle.
       if (venueOwnerIntent) {
-        router.replace(
+        replaceFromOnboarding(
           permissionsCompleted
             ? "/venue-owner/setup"
             : "/permissions?venueOwner=1",
         );
       } else {
-        router.replace(permissionsCompleted ? "/(tabs)" : "/permissions");
+        replaceFromOnboarding(
+          permissionsCompleted ? "/(tabs)" : "/permissions",
+        );
       }
     } catch (err) {
       Alert.alert(t("common.error"), t("common.tryAgain"));

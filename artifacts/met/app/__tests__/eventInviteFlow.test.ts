@@ -29,20 +29,20 @@ describe("event invitation sign-in and passcode flow", () => {
       layoutSource.indexOf("function VenueOwnerLifecycleGate()"),
     );
     expect(profileGate).toMatch(
-      /if \(authedUid && segments\[0\] !== "onboarding"\)[\s\S]*?await getPendingEventInviteRoute\(\)[\s\S]*?if \(cancelled\) return;[\s\S]*?claimPendingEventInviteRoute\(pendingInviteRoute\)[\s\S]*?router\.replace\(pendingInviteRoute as never\)/,
+      /if \(authedUid\) \{[\s\S]*?await getPendingEventInviteRoute\(\)[\s\S]*?if \(cancelled\) return;[\s\S]*?claimPendingEventInviteRoute\(pendingInviteRoute\)[\s\S]*?router\.replace\(pendingInviteRoute as never\)/,
     );
   });
 
-  it("leaves invitation restoration to onboarding while sign-in is active", () => {
+  it("restores the invite for returning users and guards delayed onboarding redirects", () => {
     expect(layoutSource).toMatch(
-      /if \(authedUid && segments\[0\] !== "onboarding"\) \{\s*const pendingInviteRoute/,
+      /if \(authedUid\) \{\s*const pendingInviteRoute/,
     );
     const restoreProfile = onboardingSource.slice(
       onboardingSource.indexOf("const tryRestoreExistingProfile"),
       onboardingSource.indexOf("const goToProfileSetup"),
     );
     expect(restoreProfile).toMatch(
-      /const pendingInviteRoute = await getPendingEventInviteRoute\(\)[\s\S]*?claimPendingEventInviteRoute\(pendingInviteRoute\)[\s\S]*?router\.replace\(pendingInviteRoute as never\)[\s\S]*?router\.replace\("\/\(tabs\)"\)/,
+      /const pendingInviteRoute = await getPendingEventInviteRoute\(\)[\s\S]*?claimPendingEventInviteRoute\(pendingInviteRoute\)[\s\S]*?replaceFromOnboarding\(pendingInviteRoute\)[\s\S]*?replaceFromOnboarding\("\/\(tabs\)"\)/,
     );
   });
 
@@ -57,7 +57,17 @@ describe("event invitation sign-in and passcode flow", () => {
 
   it("shows a pending invite after first sign-in without requiring profile setup first", () => {
     expect(onboardingSource).toMatch(
-      /const pendingInviteRoute = await getPendingEventInviteRoute\(\)[\s\S]*?ensureMinimalProfile\(inviteUid, null\)[\s\S]*?claimPendingEventInviteRoute\(pendingInviteRoute\)[\s\S]*?router\.replace\(pendingInviteRoute as never\)/,
+      /const pendingInviteRoute = await getPendingEventInviteRoute\(\)[\s\S]*?ensureMinimalProfile\(inviteUid, null\)[\s\S]*?claimPendingEventInviteRoute\(pendingInviteRoute\)[\s\S]*?replaceFromOnboarding\(pendingInviteRoute\)/,
+    );
+  });
+
+  it("does not let a stale onboarding callback replace an already-open invite", () => {
+    expect(onboardingSource).toContain("const pathnameRef = useRef(pathname)");
+    expect(onboardingSource).toMatch(
+      /const replaceFromOnboarding = \(href: string\): boolean => \{\s*if \(!isOnboardingRouteActive\(pathnameRef\.current\)\) return false;[\s\S]*?router\.replace\(href as never\)/,
+    );
+    expect(onboardingSource).toMatch(
+      /replaceFromOnboarding\(\s*permissionsCompleted \? "\/\(tabs\)" : "\/permissions",?\s*\)/,
     );
   });
 
@@ -66,7 +76,7 @@ describe("event invitation sign-in and passcode flow", () => {
       /!authedUid && pathname\.startsWith\("\/event-details\/"\)[\s\S]*?setPendingEventDetailsRoute\(pathname\)/,
     );
     expect(onboardingSource).toMatch(
-      /getPendingEventInviteRoute\(\)[\s\S]*?claimPendingEventInviteRoute\(pendingInviteRoute\)[\s\S]*?router\.replace\(pendingInviteRoute as never\)/,
+      /getPendingEventInviteRoute\(\)[\s\S]*?claimPendingEventInviteRoute\(pendingInviteRoute\)[\s\S]*?replaceFromOnboarding\(pendingInviteRoute\)/,
     );
   });
 
