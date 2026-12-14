@@ -525,6 +525,17 @@ export const ar: LocaleTree = {
     invisibleHeadline: "أنت غير مرئي للآخرين",
     canopyHeadline: "قرّب عالمك أكثر",
     canopyPrivacy: "يمكن لمستخدمي Met القريبين العثور عليك عند تفعيل الظهور. أوقفه لإخفاء وجودك المباشر.",
+    permissionWarning: {
+      bothTitle: "الموقع والبلوتوث غير مفعّلين",
+      locationTitle: "الموقع غير مفعّل",
+      bluetoothTitle: "البلوتوث غير مفعّل",
+      bothBody:
+        "يحتاج Met إلى الموقع والبلوتوث للعثور على أشخاص بالقرب منك. اضغط لفتح الإعدادات.",
+      locationBody:
+        "يحتاج Met إلى الموقع للعثور على أشخاص بالقرب منك. اضغط لفتح الإعدادات.",
+      bluetoothBody:
+        "يحتاج Met إلى البلوتوث للعثور على أشخاص بالقرب منك. اضغط لفتح الإعدادات.",
+    },
     canopyCurrentPlace: "مكانك الحالي",
     canopyPlaces: "مكان للبداية",
     nearbyVenuesShown_one: "يُعرض {{count}} مكان",

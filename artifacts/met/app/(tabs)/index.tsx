@@ -311,6 +311,18 @@ export default function HomeScreen() {
 
   const { locationOk, bluetoothOk, checked } = usePermissionStatus();
   const permsMissing = checked && (!locationOk || !bluetoothOk);
+  const permissionWarningTitle =
+    !locationOk && !bluetoothOk
+      ? t("home.permissionWarning.bothTitle")
+      : !locationOk
+        ? t("home.permissionWarning.locationTitle")
+        : t("home.permissionWarning.bluetoothTitle");
+  const permissionWarningBody =
+    !locationOk && !bluetoothOk
+      ? t("home.permissionWarning.bothBody")
+      : !locationOk
+        ? t("home.permissionWarning.locationBody")
+        : t("home.permissionWarning.bluetoothBody");
   const {
     reminder,
     dismiss: dismissReminder,
@@ -406,7 +418,7 @@ export default function HomeScreen() {
           <Pressable
             onPress={() => router.push("/permissions")}
             accessibilityRole="button"
-            accessibilityLabel="Bluetooth and Location permissions needed. Tap to open Settings."
+            accessibilityLabel={`${permissionWarningTitle}. ${permissionWarningBody}`}
             style={({ pressed }) => [
               styles.banner,
               { backgroundColor: "rgba(249,115,22,0.1)", borderColor: "rgba(249,115,22,0.4)", opacity: pressed ? 0.85 : 1 },
@@ -417,12 +429,10 @@ export default function HomeScreen() {
             </View>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={[styles.bannerTitle, { color: text }]}>
-                {!locationOk && !bluetoothOk ? "Location & Bluetooth off" : !locationOk ? "Location off" : "Bluetooth off"}
+                {permissionWarningTitle}
               </Text>
               <Text style={[styles.bannerSub, { color: muted }]}>
-                Met can't detect nearby people without{" "}
-                {!locationOk && !bluetoothOk ? "Location & Bluetooth" : !locationOk ? "Location" : "Bluetooth"}
-                . Tap to open Settings.
+                {permissionWarningBody}
               </Text>
             </View>
             <Feather name="chevron-right" size={20} color="#F97316" />

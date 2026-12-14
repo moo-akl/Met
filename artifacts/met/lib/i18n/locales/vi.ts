@@ -525,6 +525,17 @@ export const vi: LocaleTree = {
     invisibleHeadline: "Bạn đang vô hình với người khác",
     canopyHeadline: "Đưa thế giới của bạn đến gần hơn",
     canopyPrivacy: "Người dùng Met ở gần có thể tìm thấy bạn khi bật hiển thị. Tắt để ẩn trạng thái hiện diện trực tiếp.",
+    permissionWarning: {
+      bothTitle: "Vị trí và Bluetooth đang tắt",
+      locationTitle: "Vị trí đang tắt",
+      bluetoothTitle: "Bluetooth đang tắt",
+      bothBody:
+        "Met cần vị trí và Bluetooth để tìm người ở gần. Nhấn để mở Cài đặt.",
+      locationBody:
+        "Met cần vị trí để tìm người ở gần. Nhấn để mở Cài đặt.",
+      bluetoothBody:
+        "Met cần Bluetooth để tìm người ở gần. Nhấn để mở Cài đặt.",
+    },
     canopyCurrentPlace: "ĐỊA ĐIỂM HIỆN TẠI CỦA BẠN",
     canopyPlaces: "Một nơi để bắt đầu",
     nearbyVenuesShown_one: "Đang hiển thị {{count}} địa điểm",

@@ -525,6 +525,17 @@ export const nl: LocaleTree = {
     invisibleHeadline: "Je bent onzichtbaar voor anderen",
     canopyHeadline: "Breng je wereld dichterbij",
     canopyPrivacy: "Met-gebruikers in de buurt kunnen je vinden als zichtbaarheid aanstaat. Zet die uit om je live aanwezigheid te verbergen.",
+    permissionWarning: {
+      bothTitle: "Locatie en Bluetooth staan uit",
+      locationTitle: "Locatie staat uit",
+      bluetoothTitle: "Bluetooth staat uit",
+      bothBody:
+        "Met heeft locatie en Bluetooth nodig om mensen in de buurt te vinden. Tik om Instellingen te openen.",
+      locationBody:
+        "Met heeft locatie nodig om mensen in de buurt te vinden. Tik om Instellingen te openen.",
+      bluetoothBody:
+        "Met heeft Bluetooth nodig om mensen in de buurt te vinden. Tik om Instellingen te openen.",
+    },
     canopyCurrentPlace: "JE HUIDIGE PLEK",
     canopyPlaces: "Een plek om te beginnen",
     nearbyVenuesShown_one: "{{count}} locatie weergegeven",

@@ -525,6 +525,17 @@ export const ru: LocaleTree = {
     invisibleHeadline: "Вы невидимы для других",
     canopyHeadline: "Станьте ближе к своему миру",
     canopyPrivacy: "Пользователи Met поблизости могут найти вас, пока видимость включена. Выключите её, чтобы скрыть своё присутствие.",
+    permissionWarning: {
+      bothTitle: "Геолокация и Bluetooth выключены",
+      locationTitle: "Геолокация выключена",
+      bluetoothTitle: "Bluetooth выключен",
+      bothBody:
+        "Met нужны геолокация и Bluetooth, чтобы находить людей поблизости. Нажмите, чтобы открыть настройки.",
+      locationBody:
+        "Met нужна геолокация, чтобы находить людей поблизости. Нажмите, чтобы открыть настройки.",
+      bluetoothBody:
+        "Met нужен Bluetooth, чтобы находить людей поблизости. Нажмите, чтобы открыть настройки.",
+    },
     canopyCurrentPlace: "ВАШЕ ТЕКУЩЕЕ МЕСТО",
     canopyPlaces: "Место, с которого можно начать",
     nearbyVenuesShown_one: "Показано: {{count}} место",

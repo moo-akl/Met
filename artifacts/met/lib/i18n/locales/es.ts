@@ -523,6 +523,17 @@ export const es: LocaleTree = {
     invisibleHeadline: "Eres invisible para los demás",
     canopyHeadline: "Acerca más tu mundo",
     canopyPrivacy: "Las personas cercanas en Met pueden encontrarte con la visibilidad activada. Desactívala para ocultar tu presencia en vivo.",
+    permissionWarning: {
+      bothTitle: "La ubicación y Bluetooth están desactivados",
+      locationTitle: "La ubicación está desactivada",
+      bluetoothTitle: "Bluetooth está desactivado",
+      bothBody:
+        "Met necesita la ubicación y Bluetooth para encontrar personas cercanas. Toca para abrir Ajustes.",
+      locationBody:
+        "Met necesita la ubicación para encontrar personas cercanas. Toca para abrir Ajustes.",
+      bluetoothBody:
+        "Met necesita Bluetooth para encontrar personas cercanas. Toca para abrir Ajustes.",
+    },
     canopyCurrentPlace: "TU LUGAR ACTUAL",
     canopyPlaces: "Un lugar para empezar",
     nearbyVenuesShown_one: "{{count}} local mostrado",

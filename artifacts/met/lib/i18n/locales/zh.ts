@@ -520,6 +520,14 @@ export const zh: LocaleTree = {
     invisibleHeadline: "你对他人不可见",
     canopyHeadline: "让你的世界更亲近",
     canopyPrivacy: "开启可见后，附近的 Met 用户能找到你。关闭后，你的实时状态会隐藏。",
+    "permissionWarning": {
+      "bothTitle": "定位和蓝牙已关闭",
+      "locationTitle": "定位已关闭",
+      "bluetoothTitle": "蓝牙已关闭",
+      "bothBody": "Met 需要定位和蓝牙来查找附近的人。点击以打开设置。",
+      "locationBody": "Met 需要定位来查找附近的人。点击以打开设置。",
+      "bluetoothBody": "Met 需要蓝牙来查找附近的人。点击以打开设置。"
+    },
     canopyCurrentPlace: "你当前的地点",
     canopyPlaces: "从一个地方开始",
     nearbyVenuesShown_one: "显示 {{count}} 个场所",

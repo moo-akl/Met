@@ -533,6 +533,17 @@ export const en = {
     invisibleHeadline: "You're invisible to others",
     canopyHeadline: "Bring your world closer",
     canopyPrivacy: "Nearby Met users can find you while visibility is on. Turn it off to hide your live presence.",
+    permissionWarning: {
+      bothTitle: "Location and Bluetooth are off",
+      locationTitle: "Location is off",
+      bluetoothTitle: "Bluetooth is off",
+      bothBody:
+        "Met needs Location and Bluetooth to find people nearby. Tap to open Settings.",
+      locationBody:
+        "Met needs Location to find people nearby. Tap to open Settings.",
+      bluetoothBody:
+        "Met needs Bluetooth to find people nearby. Tap to open Settings.",
+    },
     canopyCurrentPlace: "YOUR CURRENT PLACE",
     canopyPlaces: "A place to begin",
     nearbyVenuesShown_one: "{{count}} venue shown",
