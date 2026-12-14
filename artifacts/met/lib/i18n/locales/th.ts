@@ -108,6 +108,7 @@ export const th = {
     "calendar": "เพิ่มลงปฏิทิน",
     "calendarAdding": "กำลังเพิ่มลงปฏิทิน...",
     "calendarAdded": "เพิ่มลงปฏิทินแล้ว",
+    "calendarEditorOpen": "เปิดปฏิทินแล้ว บันทึกกิจกรรมในปฏิทินเพื่อเพิ่ม",
     "calendarPermissionRequired": "ไปที่การตั้งค่าและอนุญาตให้เข้าถึงปฏิทิน เพื่อเพิ่มกิจกรรมนี้",
     "calendarError": "เพิ่มอีเวนต์นี้ลงปฏิทินไม่ได้",
     "reminder": "เตือนความจำแผน",

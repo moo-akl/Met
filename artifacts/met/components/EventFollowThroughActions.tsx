@@ -1,6 +1,5 @@
 import { Feather } from "@expo/vector-icons";
-import * as FileSystem from "expo-file-system/legacy";
-import * as Sharing from "expo-sharing";
+import * as Calendar from "expo-calendar";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -20,7 +19,7 @@ import type { EventFeedItem } from "@workspace/api-client-react";
 import { MetText as Text } from "@/components/MetText";
 import { useColors } from "@/hooks/useColors";
 import { useT } from "@/lib/i18n";
-import { buildEventCalendarIcs } from "@/lib/calendarExport";
+import { buildNativeCalendarEvent } from "@/lib/calendarExport";
 import {
   cancelEventReminder,
   DEFAULT_EVENT_REMINDER_SETTINGS,
@@ -113,25 +112,40 @@ export default function EventFollowThroughActions({ event, uid }: Props) {
     setError("");
     setMessage("");
     try {
-      if (!(await Sharing.isAvailableAsync())) {
-        throw new Error("Sharing is unavailable.");
+      if (Platform.OS === "ios" && Number(Platform.Version) < 17) {
+        const existingPermission = await Calendar.getCalendarPermissionsAsync();
+        const permission = existingPermission.granted
+          ? existingPermission
+          : await Calendar.requestCalendarPermissionsAsync();
+        if (!permission.granted) {
+          setError(t("eventFollowThrough.calendarPermissionRequired"));
+          Alert.alert(
+            t("eventFollowThrough.calendar"),
+            t("eventFollowThrough.calendarPermissionRequired"),
+            [
+              { text: t("common.cancel"), style: "cancel" },
+              {
+                text: t("common.open"),
+                onPress: () => void Linking.openSettings().catch(() => {}),
+              },
+            ],
+          );
+          return;
+        }
       }
-      const directory = FileSystem.cacheDirectory ?? FileSystem.documentDirectory;
-      if (!directory) throw new Error("Calendar export storage is unavailable.");
 
-      const uri = `${directory}met-event-${event.eventType}-${event.id}-${Date.now()}.ics`;
-      await FileSystem.writeAsStringAsync(
-        uri,
-        buildEventCalendarIcs({
+      const result = await Calendar.createEventInCalendarAsync(
+        buildNativeCalendarEvent({
           ...event,
           location: event.location ?? event.venueName,
         }),
       );
-      await Sharing.shareAsync(uri, {
-        mimeType: "text/calendar",
-        dialogTitle: t("eventFollowThrough.calendar"),
-        UTI: "com.apple.ical.ics",
-      });
+
+      if (Platform.OS === "ios" && result.action === "saved") {
+        setMessage(t("eventFollowThrough.calendarAdded"));
+      } else if (Platform.OS === "android" && result.action === "done") {
+        setMessage(t("eventFollowThrough.calendarEditorOpen"));
+      }
     } catch {
       setError(t("eventFollowThrough.calendarError"));
     } finally {

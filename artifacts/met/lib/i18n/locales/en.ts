@@ -113,6 +113,7 @@ export const en = {
     calendar: "Add to calendar",
     calendarAdding: "Adding to calendar…",
     calendarAdded: "Added to your calendar.",
+    calendarEditorOpen: "Calendar opened. Save the event there to add it.",
     calendarPermissionRequired: "Allow calendar access in Settings to add this event.",
     calendarError: "Couldn't add this event to your calendar.",
     reminder: "Plan reminder",

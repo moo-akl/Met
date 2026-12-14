@@ -1,4 +1,7 @@
-import { buildEventCalendarIcs } from "../calendarExport";
+import {
+  buildEventCalendarIcs,
+  buildNativeCalendarEvent,
+} from "../calendarExport";
 
 describe("buildEventCalendarIcs", () => {
   it("creates an importable calendar event with escaped title and venue details", () => {
@@ -48,5 +51,36 @@ describe("buildEventCalendarIcs", () => {
         startsAt: "not-a-date",
       }),
     ).toThrow("Invalid event start time.");
+  });
+
+  it("builds native calendar details with event time and optional location", () => {
+    const details = buildNativeCalendarEvent({
+      eventType: "venue",
+      id: 12,
+      title: "Garden dinner",
+      startsAt: "2040-06-12T18:00:00-04:00",
+      endsAt: "2040-06-12T20:00:00-04:00",
+      location: "  Garden Café  ",
+    });
+
+    expect(details).toEqual({
+      title: "Garden dinner",
+      startDate: new Date("2040-06-12T22:00:00.000Z"),
+      endDate: new Date("2040-06-13T00:00:00.000Z"),
+      location: "Garden Café",
+    });
+  });
+
+  it("uses a one-hour duration when the supplied end time is invalid", () => {
+    const details = buildNativeCalendarEvent({
+      eventType: "member",
+      id: 13,
+      title: "Coffee",
+      startsAt: "2040-06-12T12:00:00.000Z",
+      endsAt: "invalid",
+    });
+
+    expect(details.endDate).toEqual(new Date("2040-06-12T13:00:00.000Z"));
+    expect(details).not.toHaveProperty("location");
   });
 });

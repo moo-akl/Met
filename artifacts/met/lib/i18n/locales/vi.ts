@@ -106,6 +106,7 @@ export const vi: LocaleTree = {
     calendar: "Thêm vào lịch",
     calendarAdding: "Đang thêm vào lịch…",
     calendarAdded: "Đã thêm vào lịch của bạn.",
+    calendarEditorOpen: "Lịch đã mở. Hãy lưu sự kiện trong lịch để thêm sự kiện.",
     calendarPermissionRequired: "Hãy cho phép truy cập lịch trong Cài đặt để thêm sự kiện này.",
     calendarError: "Không thể thêm sự kiện này vào lịch.",
     reminder: "Nhắc lịch hẹn",

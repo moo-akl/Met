@@ -106,6 +106,7 @@ export const fr: LocaleTree = {
     calendar: "Ajouter au calendrier",
     calendarAdding: "Ajout au calendrier…",
     calendarAdded: "Ajouté à votre calendrier.",
+    calendarEditorOpen: "Le calendrier est ouvert. Enregistrez l’événement pour l’ajouter.",
     calendarPermissionRequired: "Autorisez l’accès au calendrier dans les réglages pour ajouter cet événement.",
     calendarError: "Impossible d’ajouter cet événement à votre calendrier.",
     reminder: "Rappel du plan",

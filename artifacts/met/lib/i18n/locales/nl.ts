@@ -106,6 +106,7 @@ export const nl: LocaleTree = {
     calendar: "Toevoegen aan agenda",
     calendarAdding: "Toevoegen aan agenda…",
     calendarAdded: "Toegevoegd aan je agenda.",
+    calendarEditorOpen: "De agenda is geopend. Sla het evenement daar op om het toe te voegen.",
     calendarPermissionRequired: "Geef in Instellingen toegang tot je agenda om dit evenement toe te voegen.",
     calendarError: "Dit evenement kon niet aan je agenda worden toegevoegd.",
     reminder: "Planherinnering",

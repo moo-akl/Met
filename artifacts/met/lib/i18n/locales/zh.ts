@@ -106,6 +106,7 @@ export const zh: LocaleTree = {
     calendar: "添加到日历",
     calendarAdding: "正在添加到日历…",
     calendarAdded: "已添加到你的日历。",
+    calendarEditorOpen: "日历已打开。请在日历中保存活动以添加。",
     calendarPermissionRequired: "请在设置中允许访问日历，以添加此活动。",
     calendarError: "无法将此活动添加到日历。",
     reminder: "计划提醒",

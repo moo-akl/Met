@@ -106,6 +106,7 @@ export const ru: LocaleTree = {
     calendar: "Добавить в календарь",
     calendarAdding: "Добавление в календарь…",
     calendarAdded: "Добавлено в календарь.",
+    calendarEditorOpen: "Календарь открыт. Сохраните событие там, чтобы добавить его.",
     calendarPermissionRequired: "Разрешите доступ к календарю в настройках, чтобы добавить событие.",
     calendarError: "Не удалось добавить событие в календарь.",
     reminder: "Напоминание о плане",

@@ -106,6 +106,7 @@ export const ar: LocaleTree = {
     calendar: "إضافة إلى التقويم",
     calendarAdding: "جارٍ الإضافة إلى التقويم…",
     calendarAdded: "أُضيف إلى تقويمك.",
+    calendarEditorOpen: "فُتح التقويم. احفظ الحدث هناك لإضافته.",
     calendarPermissionRequired: "اسمح بالوصول إلى التقويم من الإعدادات لإضافة هذا الحدث.",
     calendarError: "تعذّرت إضافة هذا الحدث إلى التقويم.",
     reminder: "تذكير بالخطة",

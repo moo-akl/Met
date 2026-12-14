@@ -32,6 +32,10 @@
     "android": {
       "package": "app.met.founders",
       "versionCode": 398,
+      "blockedPermissions": [
+        "android.permission.READ_CALENDAR",
+        "android.permission.WRITE_CALENDAR"
+      ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/icon.png",
         "backgroundColor": "#92C977"
@@ -205,6 +209,12 @@
         "expo-image-picker",
         {
           "photosPermission": "Met needs access to your photos so you can choose a profile picture or scan a saved Met QR code."
+        }
+      ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Met uses calendar access to add events you choose."
         }
       ],
       [
