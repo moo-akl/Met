@@ -99,7 +99,10 @@ describe("event invitation sign-in and passcode flow", () => {
       "getGetEventDetailsQueryKey(target.eventType, target.id)",
     );
     expect(inviteSource).toContain(
-      "router.replace(`/event-details/${target.eventType}/${target.id}` as never)",
+      "router.replace(\n      `/event-details/${target.eventType}/${target.id}?returnToHome=1` as never",
+    );
+    expect(eventDetailsSource).toMatch(
+      /returnToHome\?: string \| string\[\];[\s\S]*?if \(returnToHome\) \{\s*router\.replace\("\/\(tabs\)" as never\)/,
     );
   });
 

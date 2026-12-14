@@ -96,7 +96,9 @@ export default function EventInviteScreen() {
         queryKey: getGetEventDetailsQueryKey(target.eventType, target.id),
       }),
     ]);
-    router.replace(`/event-details/${target.eventType}/${target.id}` as never);
+    router.replace(
+      `/event-details/${target.eventType}/${target.id}?returnToHome=1` as never,
+    );
   }, [queryClient, router]);
 
   const submitRsvp = useCallback(async (

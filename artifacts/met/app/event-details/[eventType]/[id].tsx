@@ -89,9 +89,14 @@ export default function EventDetailsScreen() {
     eventType?: string | string[];
     id?: string | string[];
     approxDistance?: string | string[];
+    returnToHome?: string | string[];
   }>();
   const rawType = Array.isArray(params.eventType) ? params.eventType[0] : params.eventType;
   const rawId = Array.isArray(params.id) ? params.id[0] : params.id;
+  const rawReturnToHome = Array.isArray(params.returnToHome)
+    ? params.returnToHome[0]
+    : params.returnToHome;
+  const returnToHome = rawReturnToHome === "1";
   const eventType: "venue" | "member" = rawType === "venue" ? "venue" : "member";
   const eventId = Number(rawId);
   const isValidRoute =
@@ -107,6 +112,13 @@ export default function EventDetailsScreen() {
   const queryClient = useQueryClient();
   const { t, lang } = useT();
   const { authedUid, encounters, profile } = useApp();
+  const handleBack = () => {
+    if (returnToHome) {
+      router.replace("/(tabs)" as never);
+      return;
+    }
+    router.back();
+  };
   const [actionError, setActionError] = useState("");
   const [reportPending, setReportPending] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -889,7 +901,7 @@ export default function EventDetailsScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t("common.back")}
-          onPress={() => router.back()}
+          onPress={handleBack}
           style={styles.headerButton}
         >
           <Feather name="arrow-left" size={22} color={colors.text} />
