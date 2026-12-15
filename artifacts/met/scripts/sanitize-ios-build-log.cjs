@@ -85,6 +85,37 @@ const COCOAPODS_DIAGNOSTICS = [
   ],
 ];
 
+const GRADLE_DIAGNOSTICS = [
+  [
+    /could not resolve all files for configuration|could not resolve .+ required by/i,
+    "Gradle dependency resolution failed.",
+  ],
+  [
+    /could not find .+ required by|no cached version of .+ available for offline mode/i,
+    "Gradle dependency could not be resolved.",
+  ],
+  [
+    /no matching variant of .+ was found|variant .+ was not found/i,
+    "Gradle dependency variant mismatch.",
+  ],
+  [
+    /namespace not specified|namespace is missing/i,
+    "Android namespace configuration is missing.",
+  ],
+  [
+    /android gradle plugin supports only|minimum supported gradle version|minimum supported android gradle plugin version/i,
+    "Android build-tool version mismatch.",
+  ],
+  [
+    /a problem occurred configuring project/i,
+    "Gradle project configuration failed.",
+  ],
+  [
+    /a problem occurred evaluating project/i,
+    "Gradle project evaluation failed.",
+  ],
+];
+
 function isSensitiveFormat(line) {
   const trimmed = line.trim();
   return (
@@ -219,6 +250,10 @@ function summarizeCocoaPodsError(line) {
   );
 }
 
+function summarizeGradleError(line) {
+  return GRADLE_DIAGNOSTICS.find(([pattern]) => pattern.test(line))?.[1] ?? null;
+}
+
 function sanitizeLine(line) {
   if (typeof line !== "string" || line.length > MAX_LINE_LENGTH) {
     return null;
@@ -240,6 +275,9 @@ function sanitizeLine(line) {
 
   const cocoaPodsError = summarizeCocoaPodsError(line);
   if (cocoaPodsError) return cocoaPodsError;
+
+  const gradleError = summarizeGradleError(line);
+  if (gradleError) return gradleError;
 
   const gradleTask = line.match(/Execution failed for task ['"]([^'"]+)['"]/i);
   if (gradleTask && /^[A-Za-z0-9:_-]{1,100}$/.test(gradleTask[1])) {
@@ -298,6 +336,7 @@ if (require.main === module) {
 module.exports = {
   sanitizeExpoProviderMarker,
   sanitizeLine,
+  summarizeGradleError,
   sanitizeTurboModulePatchMarker,
   runSanitizer,
 };
