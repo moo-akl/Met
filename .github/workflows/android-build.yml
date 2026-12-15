@@ -39,6 +39,11 @@ on:
         required: false
         default: false
         type: boolean
+      verbose_diagnostics:
+        description: "Enable safe, filtered EAS build diagnostics"
+        required: false
+        default: false
+        type: boolean
   push:
     tags:
       - "android-build-*"
@@ -137,6 +142,8 @@ jobs:
             --local \
             --output "$(pwd)/met-android.${{ steps.profile.outputs.ext }}" \
             --non-interactive 2>&1 | node scripts/sanitize-ios-build-log.cjs
+        env:
+          EAS_LOCAL_BUILD_LOGGER_LEVEL: ${{ github.event.inputs.verbose_diagnostics == 'true' && 'debug' || 'info' }}
 
       - name: Verify output
         run: |
