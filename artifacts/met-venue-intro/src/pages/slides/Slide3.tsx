@@ -15,7 +15,7 @@ export default function Slide3() {
             {copy('Reach the customers who visit your venue.', 'Llega a los clientes que visitan tu local.')}
           </h2>
           <p className="mt-[4vh] max-w-[49vw] text-[2.1vw] leading-[1.42]">
-            {copy('Post timely announcements, promote upcoming events, and offer rewards to customers who visit your venue.', 'Publica novedades, promociona próximos eventos y ofrece recompensas a quienes visitan tu local.')}
+            {copy('Share venue Events, announcements, and rewards with visitors. Guests can also use Met to make private Plans and join Hangouts with friends.', 'Comparte eventos, novedades y recompensas del local con tus visitantes. Además, pueden usar Met para crear planes privados y quedar con sus amistades.')}
           </p>
           {activeVenueIntroProfile?.activationMode ? (
             <p className="mt-[2.5vh] inline-flex max-w-[49vw] rounded-full bg-forest px-[1.5vw] py-[0.8vh] text-[1.5vw] font-semibold text-paper">

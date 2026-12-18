@@ -10,7 +10,7 @@ export default function Slide12() {
           {copy('FAQ for venue owners', 'Preguntas frecuentes para propietarios de locales')}
         </p>
         <h2 className="mt-[2vh] max-w-[75vw] font-display text-[4.2vw] font-bold leading-[1.05] tracking-[-0.04em] text-forest">
-          {copy('From QR check-in to a reason to return.', 'Del registro con QR a un motivo para volver.')}
+          {copy('Choose how guests check in.', 'Elige cómo se registran las visitas.')}
         </h2>
         <div className="mt-[8vh] grid flex-1 grid-cols-2 gap-[4vw]">
           <section className="border-t-[0.35vw] border-primary pt-[2.5vh]">
@@ -18,7 +18,7 @@ export default function Slide12() {
               {copy('How do guests join your visitor list?', '¿Cómo se unen los visitantes a tu lista?')}
             </h3>
             <p className="mt-[2.5vh] max-w-[35vw] text-[2.1vw] leading-[1.45]">
-              {copy('Guests scan your venue’s QR code, open or download Met, check in on-site, earn points, and join your list.', 'Escanean el código QR de tu local, abren o descargan Met, registran su visita al llegar, ganan puntos y se unen a tu lista.')}
+              {copy('With Open check-in enabled, guests check in through Met at your venue without scanning a QR code. Choose QR-only if you prefer scans.', 'Con el registro abierto, las visitas se registran con Met desde tu local sin escanear un código QR. Elige el modo solo con QR si prefieres los escaneos.')}
             </p>
           </section>
           <section className="border-t-[0.35vw] border-forest/50 pt-[2.5vh]">

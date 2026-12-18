@@ -392,6 +392,19 @@ export interface VenuePdfAttachment {
   contentBase64: string;
 }
 
+export interface VenueVideoAttachment {
+  /**
+     * @minLength 5
+     * @maxLength 180
+     */
+  fileName: string;
+  /**
+     * @minLength 8
+     * @maxLength 8000000
+     */
+  contentBase64: string;
+}
+
 export interface VenueManualEmailInput {
   /**
      * @minLength 1
@@ -422,6 +435,9 @@ export interface VenueManualEmailInput {
      */
   retryOfLogId?: number;
   pdfAttachment?: VenuePdfAttachment;
+  videoAttachment?: VenueVideoAttachment;
+  /** Explicit final confirmation required when sending a reviewed Met update campaign. */
+  confirmReviewedSend?: boolean;
 }
 
 export type VenueOutreachInputTemplate = typeof VenueOutreachInputTemplate[keyof typeof VenueOutreachInputTemplate];

@@ -12,7 +12,7 @@ export default function Slide2() {
       <div className="relative z-10 flex h-full items-center gap-[3vw] px-[7vw] py-[8vh]">
         <div className="w-[37vw]">
           {(activeVenueIntroProfile?.venueCategory || activeVenueIntroProfile?.venueLocation) && (
-            <p className="mb-[2.5vh] max-w-[36vw] text-[1.2vw] font-semibold uppercase tracking-[0.08em] text-primary">
+            <p className="mb-[2.5vh] max-w-[36vw] text-[1.6vw] font-semibold uppercase tracking-[0.08em] text-primary">
               {[activeVenueIntroProfile.venueCategory, activeVenueIntroProfile.venueLocation]
                 .filter(Boolean)
                 .join(" · ")}

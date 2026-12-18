@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { VenuePdfAttachment } from './venuePdfAttachment';
+import type { VenueVideoAttachment } from './venueVideoAttachment';
 
 export interface VenueManualEmailInput {
   /**
@@ -37,4 +38,7 @@ export interface VenueManualEmailInput {
      */
   retryOfLogId?: number;
   pdfAttachment?: VenuePdfAttachment;
+  videoAttachment?: VenueVideoAttachment;
+  /** Explicit final confirmation required when sending a reviewed Met update campaign. */
+  confirmReviewedSend?: boolean;
 }

@@ -9,10 +9,10 @@ export default function Slide10() {
       <div className="relative z-10 flex h-full items-center justify-between gap-[3vw] px-[5vw] py-[8vh]">
         <div className="w-[35vw] shrink-0">
           <h2 className="font-display text-[4.3vw] font-bold leading-[1.05] tracking-[-0.04em]">
-            {copy('Print your poster. Welcome guests. Grow your community.', 'Imprime tu cartel. Recibe visitantes. Haz crecer tu comunidad.')}
+            {copy('Set up check-in for your venue.', 'Configura el registro para tu local.')}
           </h2>
           <p className="mt-[5vh] max-w-[35vw] text-[2.2vw] leading-[1.42]">
-            {copy('Design your poster in Venue Manager, complete your venue page, then print and display it. Check-ins can count toward rewards, and guests can leave notes and photos in the Guest Book.', 'Diseña tu cartel en Venue Manager, completa la página de tu local y luego imprímelo y colócalo. Las visitas registradas pueden contar para obtener recompensas; además, los visitantes pueden dejar notas y fotos en el Libro de visitas.')}
+            {copy('Choose Open check-in for guests to check in in the app at your venue, or keep QR-only check-in and display a custom poster. Both modes can support rewards and Guest Book notes.', 'Elige el registro abierto para que las visitas se registren desde la app en tu local, o mantén el registro solo con QR y muestra un cartel personalizado. Ambos modos pueden incluir recompensas y notas en el Libro de visitas.')}
           </p>
         </div>
         <div className="relative flex h-[62vh] w-[52vw] shrink-0 items-center justify-center">
