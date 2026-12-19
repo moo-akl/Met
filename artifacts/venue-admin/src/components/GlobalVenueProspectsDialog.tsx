@@ -1384,7 +1384,7 @@ export default function GlobalVenueProspectsDialog({
             {isUpdateCampaign ? (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950">
                 <div>
-                  <p className="font-semibold">Review ready · {selectedDrafts.length} individual emails · nothing sent yet</p>
+                  <p className="font-semibold">Ready to send · {selectedDrafts.length} individual emails</p>
                   <p className="mt-1">Each email includes App Store, Google Play, and Venue Manager links, its matching personalized PDF, and the compressed showcase video. Sending starts only after you review the recipients and confirm.</p>
                 </div>
                 <a
@@ -1753,7 +1753,7 @@ export function VenueUpdateCampaignLauncher({
         onClick={() => void openCampaign()}
         disabled={disabled || loading}
       >
-        {loading ? "Refreshing invitation history…" : "Prepare Met update drafts"}
+        {loading ? "Refreshing invitation history…" : "Send emails"}
       </Button>
       {openError && <p role="alert" className="basis-full text-xs text-red-800">{openError}</p>}
       <GlobalVenueProspectsDialog
