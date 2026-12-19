@@ -7901,6 +7901,12 @@ export const sendManualVenueEmailBodyPdfAttachmentFileNameMax = 180;
 export const sendManualVenueEmailBodyPdfAttachmentContentBase64Min = 8;
 export const sendManualVenueEmailBodyPdfAttachmentContentBase64Max = 8000000;
 
+export const sendManualVenueEmailBodyVideoAttachmentFileNameMin = 5;
+export const sendManualVenueEmailBodyVideoAttachmentFileNameMax = 180;
+
+export const sendManualVenueEmailBodyVideoAttachmentContentBase64Min = 8;
+export const sendManualVenueEmailBodyVideoAttachmentContentBase64Max = 8000000;
+
 
 
 export const SendManualVenueEmailBody = zod.object({
@@ -7915,7 +7921,12 @@ export const SendManualVenueEmailBody = zod.object({
   "pdfAttachment": zod.object({
   "fileName": zod.string().min(sendManualVenueEmailBodyPdfAttachmentFileNameMin).max(sendManualVenueEmailBodyPdfAttachmentFileNameMax),
   "contentBase64": zod.string().min(sendManualVenueEmailBodyPdfAttachmentContentBase64Min).max(sendManualVenueEmailBodyPdfAttachmentContentBase64Max)
-}).optional()
+}).optional(),
+  "videoAttachment": zod.object({
+  "fileName": zod.string().min(sendManualVenueEmailBodyVideoAttachmentFileNameMin).max(sendManualVenueEmailBodyVideoAttachmentFileNameMax),
+  "contentBase64": zod.string().min(sendManualVenueEmailBodyVideoAttachmentContentBase64Min).max(sendManualVenueEmailBodyVideoAttachmentContentBase64Max)
+}).optional(),
+  "confirmReviewedSend": zod.boolean().optional().describe('Explicit final confirmation required when sending a reviewed Met update campaign.')
 })
 
 export const SendManualVenueEmailResponse = zod.object({

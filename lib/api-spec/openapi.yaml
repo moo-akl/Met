@@ -6545,6 +6545,12 @@ components:
       properties:
         fileName: { type: string, minLength: 5, maxLength: 180 }
         contentBase64: { type: string, minLength: 8, maxLength: 8000000 }
+    VenueVideoAttachment:
+      type: object
+      required: [fileName, contentBase64]
+      properties:
+        fileName: { type: string, minLength: 5, maxLength: 180 }
+        contentBase64: { type: string, minLength: 8, maxLength: 8000000 }
     VenueManualEmailInput:
       type: object
       required: [templateId, businessName, recipientEmail]
@@ -6559,6 +6565,11 @@ components:
         retryOfLogId: { type: integer, minimum: 1, description: ID of the exact bounced outreach record being retried. }
         pdfAttachment:
           $ref: "#/components/schemas/VenuePdfAttachment"
+        videoAttachment:
+          $ref: "#/components/schemas/VenueVideoAttachment"
+        confirmReviewedSend:
+          type: boolean
+          description: Explicit final confirmation required when sending a reviewed Met update campaign.
 
     VenueOutreachInput:
       type: object

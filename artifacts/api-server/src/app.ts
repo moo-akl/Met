@@ -50,8 +50,12 @@ app.use(cors());
 app.use(cookieParser(process.env["SESSION_SECRET"]));
 // Raised limit to comfortably fit base64-encoded profile photos sent
 // to POST /api/profiles/me/photo. Default ~100KB rejects most real
-// images with 413 before they ever reach route validation.
-app.use(express.json({ limit: "10mb" }));
+// images with 413 before they ever reach route validation. The manual-send
+// endpoint parses its larger attachment body after admin authentication.
+app.use(express.json({
+  limit: "10mb",
+  type: (req) => !req.url?.split("?")[0]?.endsWith("/admin/venue-owner/outreach/manual-send"),
+}));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
 app.use("/api", router);

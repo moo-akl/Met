@@ -55,6 +55,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   VenueNoReplyCampaignLauncher,
   VenueProspectCampaignLauncher,
+  VenueUpdateCampaignLauncher,
 } from "@/components/GlobalVenueProspectsDialog";
 import { DEFAULT_WORKLIST_FILTERS, dedupeRecipientEmails, dedupeVenueHistory, filterVenueGroups, getVenueSendErrorMessage, hasConfirmedReply, hasManualReplyConfirmation, hasPersonalizedApproach, hasApplicationOrRegistrationInProgress, isConfirmedVenueSendFailure, isFollowUpDue, lastSuccessfulEmail, latestGmailReply, latestManualReplyEvent, manualReplyHistory, sendVenueBatch, shouldContinueVenueBatchAfterFailure, sortVenueGroups, venueApplication, type VenueGroup, type WorklistSort } from "@/components/venue-outreach-worklist";
 import VenueOutreachFilters, { emailTemplateLabel } from "@/components/VenueOutreachFilters";
@@ -1266,6 +1267,22 @@ export default function VenueOutreachHistoryPanel({ onClose, initialSearch = "" 
                   ]);
                   if (templateResult.isError || historyResult.isError) {
                     throw new Error("Could not refresh templates or outreach history. Retry before preparing the campaign.");
+                  }
+                }}
+                templates={emailTemplates}
+                history={entries}
+                suppressedEmails={suppressedEmails}
+                onSent={() => queryClient.invalidateQueries({ queryKey: getGetVenueOutreachHistoryQueryKey() })}
+              />
+              <VenueUpdateCampaignLauncher
+                disabled={bulkSending || templatesQuery.isLoading || templatesQuery.isError || historyQuery.isLoading || historyQuery.isError}
+                onOpen={async () => {
+                  const [templateResult, historyResult] = await Promise.all([
+                    templatesQuery.refetch(),
+                    historyQuery.refetch(),
+                  ]);
+                  if (templateResult.isError || historyResult.isError) {
+                    throw new Error("Could not refresh templates or invitation history. Retry before preparing drafts.");
                   }
                 }}
                 templates={emailTemplates}

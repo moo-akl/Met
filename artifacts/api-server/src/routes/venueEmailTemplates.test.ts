@@ -17,15 +17,20 @@ vi.mock("../lib/email.js", () => ({
 import { createVenueEmailTemplatesRouter, isSupportedManualEmailAddress } from "./venueEmailTemplates.js";
 import { GmailSendError } from "../lib/gmailDeliveryStatus.js";
 import {
+  GLOBAL_VENUE_UPDATE_TEMPLATE_IDS,
   defaultManualEmailTemplates,
   mergeBuiltinOutreachTemplateAdditions,
   renderManualVenueEmail,
   unknownEmailVariables,
 } from "../lib/manualVenueEmail.js";
+import { MET_APP_STORE_URL, MET_GOOGLE_PLAY_URL } from "../lib/venueOutreachEmail.js";
 
 const base = "/admin/venue-owner/email-templates";
 const app = express();
-app.use(express.json());
+app.use(express.json({
+  limit: "10mb",
+  type: (req) => !req.url?.split("?")[0]?.endsWith("/admin/venue-owner/outreach/manual-send"),
+}));
 app.use(createVenueEmailTemplatesRouter((req, res, next) => {
   if (req.headers["x-test-admin"] !== "yes") { res.status(401).json({ message: "Sign in" }); return; }
   next();
@@ -42,6 +47,13 @@ describe("manual venue email address validation", () => {
   it("accepts RFC-valid ampersands in an unquoted email local part", () => {
     expect(isSupportedManualEmailAddress("F&Breservations.doha@sheraton.com")).toBe(true);
     expect(isSupportedManualEmailAddress("first..last@example.com")).toBe(false);
+  });
+});
+
+describe("venue update email draft safety", () => {
+  it("marks both localized reviewed-send templates", () => {
+    expect(GLOBAL_VENUE_UPDATE_TEMPLATE_IDS.has("global_venue_update")).toBe(true);
+    expect(GLOBAL_VENUE_UPDATE_TEMPLATE_IDS.has("global_venue_update_es")).toBe(true);
   });
 });
 
@@ -79,6 +91,78 @@ describe.skipIf(!process.env.DATABASE_URL)("manual venue email templates", () =>
     await request(app).delete(`${base}/${templateId}`).expect(401);
     await request(app).post("/admin/venue-owner/outreach/manual-send").send({}).expect(401);
     expect(send).not.toHaveBeenCalled();
+  });
+  it("requires final review confirmation and both attachments for Met update sends", async () => {
+    const recipientEmail = `${prefix}@example.test`;
+    const sendUpdate = (input: Record<string, unknown>) => request(app)
+      .post("/admin/venue-owner/outreach/manual-send")
+      .set("x-test-admin", "yes")
+      .send({
+        templateId: "global_venue_update",
+        businessName: prefix,
+        recipientEmail,
+        ...input,
+      });
+
+    await sendUpdate({}).expect(400, {
+      message: "Review the recipient and confirm the Met update send before continuing.",
+    });
+    await sendUpdate({ confirmReviewedSend: true }).expect(400, {
+      message: "Attach the matching venue PDF before sending this Met update.",
+    });
+    expect(send).not.toHaveBeenCalled();
+
+    const pdf = Buffer.from("%PDF-1.4\nvenue-specific fixture").toString("base64");
+    const video = Buffer.from([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]).toString("base64");
+    await sendUpdate({
+      confirmReviewedSend: true,
+      pdfAttachment: { fileName: `Met - ${prefix}.pdf`, contentBase64: pdf },
+      videoAttachment: { fileName: "venue-showcase-email.mp4", contentBase64: video },
+    }).expect(201, { emailSent: true, recipientEmail });
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({
+      to: recipientEmail,
+      attachments: expect.arrayContaining([
+        expect.objectContaining({ filename: `Met - ${prefix}.pdf`, contentType: "application/pdf" }),
+        expect.objectContaining({ filename: "venue-showcase-email.mp4", contentType: "video/mp4" }),
+      ]),
+    }));
+
+    await sendUpdate({
+      confirmReviewedSend: true,
+      pdfAttachment: { fileName: `Met - ${prefix}.pdf`, contentBase64: pdf },
+      videoAttachment: { fileName: "venue-showcase-email.mp4", contentBase64: video },
+    }).expect(409, {
+      message: "A Met update has already been sent or needs delivery review for this address.",
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+  it("accepts a full-size compressed video and personalized PDF after admin authentication", async () => {
+    const pdfBytes = Buffer.alloc(5_300_000, 0x61);
+    pdfBytes.write("%PDF-1.4\n", 0, "ascii");
+    const videoBytes = Buffer.alloc(5_300_000, 0x61);
+    videoBytes.writeUInt32BE(24, 0);
+    videoBytes.write("ftyp", 4, "ascii");
+    videoBytes.write("isom", 8, "ascii");
+    const recipientEmail = `${prefix}-large@example.test`;
+
+    await request(app).post("/admin/venue-owner/outreach/manual-send")
+      .set("x-test-admin", "yes")
+      .send({
+        templateId: "global_venue_update",
+        businessName: prefix,
+        recipientEmail,
+        confirmReviewedSend: true,
+        pdfAttachment: {
+          fileName: `Met - ${prefix} full.pdf`,
+          contentBase64: pdfBytes.toString("base64"),
+        },
+        videoAttachment: {
+          fileName: "venue-showcase-email.mp4",
+          contentBase64: videoBytes.toString("base64"),
+        },
+      })
+      .expect(201, { emailSent: true, recipientEmail });
+    expect(send).toHaveBeenCalledTimes(1);
   });
   it("persists creation and edits, and uses the edited content for sending", async () => {
     await request(app).put(`${base}/${templateId}`).set("x-test-admin", "yes").send({
@@ -450,7 +534,7 @@ describe("manual email rendering", () => {
     const templates = defaultManualEmailTemplates("https://example.test", {
       videoUrl: "https://example.test/intro.mp4", posterUrl: "https://example.test/intro.jpg",
     });
-    expect(templates).toHaveLength(19);
+    expect(templates).toHaveLength(21);
     const screenshotTour = templates.find((template) => template.id === "a_look_into_met");
     expect(screenshotTour?.name).toBe("A look into Met");
     expect(screenshotTour?.subject).toBe("A look into Met");
@@ -532,6 +616,59 @@ describe("manual email rendering", () => {
     expect(firstContactEmail.text).not.toContain("I’m following up");
     expect(firstContactEmail.text).toContain("https://example.test/venue-manager/apply#invite=preview-only");
     expect(unknownEmailVariables(`${firstContact?.subject} ${firstContact?.body}`)).toEqual([]);
+    const update = templates.find((template) => template.id === "global_venue_update");
+    const updateSpanish = templates.find((template) => template.id === "global_venue_update_es");
+    expect(update?.subject).toBe("A fresh Met update for {{businessName}}");
+    expect(update?.body).toContain("private Plans and join Hangouts with friends");
+    expect(update?.body).toContain("If your venue enables Open check-in");
+    expect(update?.body).toContain("QR-only check-in remains available");
+    expect(update?.body).toContain("venue-specific PDF");
+    expect(update?.body).toContain("venue-showcase-tiktok.mp4");
+    expect(update?.body).toContain(MET_APP_STORE_URL);
+    expect(update?.body).toContain(MET_GOOGLE_PLAY_URL);
+    expect(update?.body).toContain("https://met-app.org/venue-manager");
+    expect(updateSpanish?.body).toContain("registro abierto");
+    expect(updateSpanish?.body).toContain("modo solo con QR");
+    expect(updateSpanish?.body).toContain("venue-showcase-tiktok.mp4");
+    expect(updateSpanish?.body).toContain(MET_APP_STORE_URL);
+    expect(updateSpanish?.body).toContain(MET_GOOGLE_PLAY_URL);
+    expect(unknownEmailVariables(`${update?.subject} ${update?.body} ${updateSpanish?.body}`)).toEqual([]);
+    const renderedUpdate = renderManualVenueEmail(update!, {
+      businessName: "Roseleaf Cafe",
+      recipientEmail: "manager@example.test",
+      venueManagerUrl: "https://met-app.org/venue-manager",
+      applicationUrl: "https://met-app.org/venue-manager/apply",
+    });
+    expect(renderedUpdate.subject).toBe("A fresh Met update for Roseleaf Cafe");
+    expect(renderedUpdate.html).toContain(`href="${MET_APP_STORE_URL}"`);
+    expect(renderedUpdate.html).toContain(`href="${MET_GOOGLE_PLAY_URL}"`);
+    expect(renderedUpdate.text).toContain(`${MET_APP_STORE_URL}`);
+    expect(renderedUpdate.text).toContain(`${MET_GOOGLE_PLAY_URL}`);
+    expect(renderedUpdate.text).toContain("venue-showcase-tiktok.mp4");
+    expect(renderedUpdate.text).not.toContain("{{businessName}}");
+  });
+
+  it("adds the current app links and attachment guidance to saved update drafts", () => {
+    const defaults = defaultManualEmailTemplates("https://example.test", {
+      videoUrl: "https://example.test/intro.mp4",
+      posterUrl: "https://example.test/intro.jpg",
+    });
+    const latestDefault = defaults.find((template) => template.id === "global_venue_update")!;
+    const saved = {
+      ...latestDefault,
+      name: "Admin-named venue update",
+      subject: "A saved subject for {{businessName}}",
+      body: `<html><body><div><p>Hello {{businessName}} team,</p><p>Keep this admin-authored copy.</p><p>Best,<br>The Met venues team</p></div></body></html>`,
+    };
+
+    const merged = mergeBuiltinOutreachTemplateAdditions(saved, latestDefault);
+    expect(merged.name).toBe(saved.name);
+    expect(merged.subject).toBe(saved.subject);
+    expect(merged.body).toContain("Keep this admin-authored copy.");
+    expect(merged.body).toContain(MET_APP_STORE_URL);
+    expect(merged.body).toContain(MET_GOOGLE_PLAY_URL);
+    expect(merged.body).toContain("venue-showcase-tiktok.mp4");
+    expect(mergeBuiltinOutreachTemplateAdditions(merged, latestDefault).body).toBe(merged.body);
   });
 
   it("refreshes added no-reply copy in saved built-ins without replacing admin wording", () => {

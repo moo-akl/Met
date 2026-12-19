@@ -475,5 +475,6 @@ export * from './venueRegistrationLinkInput';
 export * from './venueRegistrationLinkInputTemplate';
 export * from './venueRegistrationLinkResult';
 export * from './venueRegistrationLinkResultEmailError';
+export * from './venueVideoAttachment';
 export * from './verifiedExplorerStatus';
 export * from './verifiedExplorerStatusRequirements';

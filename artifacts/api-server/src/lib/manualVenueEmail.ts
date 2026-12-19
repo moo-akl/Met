@@ -34,6 +34,10 @@ export const GLOBAL_VENUE_PROSPECT_TEMPLATE_IDS = new Set([
   "global_venue_prospect_es",
   "global_venue_prospect_first_contact",
 ]);
+export const GLOBAL_VENUE_UPDATE_TEMPLATE_IDS = new Set([
+  "global_venue_update",
+  "global_venue_update_es",
+]);
 export type ManualEmailValues = {
   businessName: string;
   recipientEmail: string;
@@ -73,6 +77,8 @@ const PREVIOUS_NO_REPLY_FOLLOWUP_IMPACT_SENTENCE =
   "We believe Met, when used well, could help bring more guests through your doors, strengthen your relationship with them, and give them reasons to return. Met is free for venues to use.";
 const CURRENT_NO_REPLY_FOLLOWUP_IMPACT_SENTENCE =
   "We believe Met, when used well, could have a huge impact on your business traffic, strengthen your relationship with your customers, and encourage them to return again and again. Met is free to use!";
+const UPDATE_ASSETS_SECTION_START = "<!-- MET_VENUE_UPDATE_ASSETS_START -->";
+const UPDATE_ASSETS_SECTION_END = "<!-- MET_VENUE_UPDATE_ASSETS_END -->";
 const LEGACY_NO_REPLY_INTRO =
   "I’m following up with a complete introduction to Met for {{businessName}}. I’ve attached a venue-specific PDF showing how guests can discover a venue, check in on site, save visit memories, and find reasons to return.";
 const CURRENT_NO_REPLY_INTRO =
@@ -203,6 +209,48 @@ function refreshManagedNoReplyFollowup(
   return body === saved.body ? saved : { ...saved, body };
 }
 
+function refreshManagedVenueUpdate(
+  saved: ManualEmailTemplate,
+  latestDefault: ManualEmailTemplate,
+): ManualEmailTemplate {
+  if (!saved.builtin || !latestDefault.builtin || saved.format !== "html" || latestDefault.format !== "html") {
+    return saved;
+  }
+  const latestStart = latestDefault.body.indexOf(UPDATE_ASSETS_SECTION_START);
+  const latestEnd = latestDefault.body.indexOf(
+    UPDATE_ASSETS_SECTION_END,
+    latestStart + UPDATE_ASSETS_SECTION_START.length,
+  );
+  if (latestStart < 0 || latestEnd < 0) return saved;
+  const latestSection = latestDefault.body.slice(
+    latestStart,
+    latestEnd + UPDATE_ASSETS_SECTION_END.length,
+  );
+  const savedStart = saved.body.indexOf(UPDATE_ASSETS_SECTION_START);
+  const savedEnd = saved.body.indexOf(
+    UPDATE_ASSETS_SECTION_END,
+    savedStart + UPDATE_ASSETS_SECTION_START.length,
+  );
+  if (savedStart >= 0 && savedEnd >= 0) {
+    const body = `${saved.body.slice(0, savedStart)}${latestSection}${saved.body.slice(savedEnd + UPDATE_ASSETS_SECTION_END.length)}`;
+    return body === saved.body ? saved : { ...saved, body };
+  }
+  if (
+    saved.body.includes(MET_APP_STORE_URL) &&
+    saved.body.includes(MET_GOOGLE_PLAY_URL) &&
+    saved.body.includes("venue-showcase-tiktok.mp4")
+  ) {
+    return saved;
+  }
+
+  const signoffIndex = saved.body.search(/<p>(?:Best,|Un saludo,)/i);
+  const bodyCloseIndex = saved.body.search(/<\/body\s*>/i);
+  const insertionIndex = signoffIndex >= 0 ? signoffIndex : bodyCloseIndex;
+  if (insertionIndex < 0) return saved;
+  const body = `${saved.body.slice(0, insertionIndex)}${latestSection}\n${saved.body.slice(insertionIndex)}`;
+  return { ...saved, body };
+}
+
 export function defaultManualEmailTemplates(managerUrl: string, video: { videoUrl: string; posterUrl: string }): ManualEmailTemplate[] {
   const defaults: ManualEmailTemplate[] = OUTREACH_TEMPLATES.map((template) => {
     const email = buildVenueOutreachEmail({
@@ -311,6 +359,52 @@ export function defaultManualEmailTemplates(managerUrl: string, video: { videoUr
       </div>
     </body></html>`,
   });
+  defaults.push({
+    id: "global_venue_update",
+    name: "Met product update · previously invited venues",
+    subject: "A fresh Met update for {{businessName}}",
+    format: "html",
+    builtin: true,
+    body: `<html><body style="margin:0;padding:24px 12px;background:#f5f5ef;">
+      <div style="max-width:600px;margin:0 auto;padding:28px 32px;background:#fffefa;color:#25324a;font-family:Arial,sans-serif;font-size:15px;line-height:1.65;">
+        <p>Hello {{businessName}} team,</p>
+        <p>Thank you for taking the time to learn about Met. If your team has already created a venue page, thank you for setting it up and being part of the Met community.</p>
+        <p>Met has added more ways for people to connect. Venue teams can create and share Events, post announcements, and offer rewards. Guests can make private Plans and join Hangouts with friends, then invite them to join.</p>
+        <p>Guests can discover venues on the Home map, visit a venue page, check in, explore its visitors and rankings, and leave a memory in the Guestbook. If your venue enables Open check-in, guests can check in through Met while they’re there—no QR scan required. QR-only check-in remains available for venues that prefer it.</p>
+        <p>We’ve prepared an updated presentation tailored to {{businessName}} and a short showcase video. Please attach the matching venue-specific PDF and <strong>venue-showcase-tiktok.mp4</strong> before sending this draft.</p>
+        ${UPDATE_ASSETS_SECTION_START}
+        <p>Download Met: <a href="${MET_APP_STORE_URL}" style="color:#11765e;font-weight:bold;">App Store</a> · <a href="${MET_GOOGLE_PLAY_URL}" style="color:#11765e;font-weight:bold;">Google Play</a></p>
+        <p>Explore Met and Venue Manager: <a href="https://met-app.org" style="color:#11765e;">met-app.org</a> · <a href="https://met-app.org/venue-manager" style="color:#11765e;">Venue Manager</a></p>
+        <p>Attachments: the matching personalized venue PDF and <strong>venue-showcase-tiktok.mp4</strong>.</p>
+        ${UPDATE_ASSETS_SECTION_END}
+        <p>We appreciate your time and would love to hear what you think of the updates. If you need help with your venue page, reply to this email and we’ll be happy to help.</p>
+        <p>Best,<br>The Met venues team<br><a href="mailto:metapp.contact@gmail.com" style="color:#11765e;">metapp.contact@gmail.com</a></p>
+      </div>
+    </body></html>`,
+  });
+  defaults.push({
+    id: "global_venue_update_es",
+    name: "Actualización de Met · locales contactados",
+    subject: "Novedades de Met para {{businessName}}",
+    format: "html",
+    builtin: true,
+    body: `<html><body style="margin:0;padding:24px 12px;background:#f5f5ef;">
+      <div style="max-width:600px;margin:0 auto;padding:28px 32px;background:#fffefa;color:#25324a;font-family:Arial,sans-serif;font-size:15px;line-height:1.65;">
+        <p>Hola, equipo de {{businessName}}:</p>
+        <p>Gracias por dedicar tiempo a conocer Met. Si ya crearon la página de su local, gracias por configurarla y formar parte de la comunidad de Met.</p>
+        <p>Met ahora ofrece más formas de conectar. Los equipos pueden crear y compartir eventos, publicar novedades y ofrecer recompensas. Los visitantes pueden organizar planes privados y quedar con sus amistades, e invitarlas a participar.</p>
+        <p>Los visitantes pueden descubrir locales en el mapa, consultar su página, registrarse, ver visitantes y clasificaciones, y guardar recuerdos en el Libro de Visitas. Si el local activa el registro abierto, los visitantes pueden registrarse desde Met al estar allí, sin escanear un código QR. El modo solo con QR sigue disponible para los locales que lo prefieran.</p>
+        <p>Preparamos una presentación personalizada para {{businessName}} y un video breve. Antes de enviar este borrador, adjunta el PDF específico del local y <strong>venue-showcase-tiktok.mp4</strong>.</p>
+        ${UPDATE_ASSETS_SECTION_START}
+        <p>Descarga Met: <a href="${MET_APP_STORE_URL}" style="color:#11765e;font-weight:bold;">App Store</a> · <a href="${MET_GOOGLE_PLAY_URL}" style="color:#11765e;font-weight:bold;">Google Play</a></p>
+        <p>Conoce Met y Venue Manager: <a href="https://met-app.org" style="color:#11765e;">met-app.org</a> · <a href="https://met-app.org/venue-manager" style="color:#11765e;">Venue Manager</a></p>
+        <p>Adjuntos: el PDF personalizado del local y <strong>venue-showcase-tiktok.mp4</strong>.</p>
+        ${UPDATE_ASSETS_SECTION_END}
+        <p>Agradecemos su tiempo y nos encantaría saber qué opinan de estas novedades. Si necesitan ayuda con la página de su local, respondan a este correo y estaremos encantados de ayudarles.</p>
+        <p>Un saludo,<br>Equipo de locales de Met<br><a href="mailto:metapp.contact@gmail.com" style="color:#11765e;">metapp.contact@gmail.com</a></p>
+      </div>
+    </body></html>`,
+  });
   // Manual account invitations work for every recipient. Privileged, one-time
   // registration links remain in the application's dedicated access workflow.
   for (const id of ["registration", "registration_with_video"]) {
@@ -345,6 +439,9 @@ export function mergeBuiltinOutreachTemplateAdditions(
 ): ManualEmailTemplate {
   if (saved.id === "venue_no_reply_follow_up") {
     return refreshManagedNoReplyFollowup(saved, latestDefault);
+  }
+  if (GLOBAL_VENUE_UPDATE_TEMPLATE_IDS.has(saved.id)) {
+    return refreshManagedVenueUpdate(saved, latestDefault);
   }
   if (GLOBAL_VENUE_PROSPECT_TEMPLATE_IDS.has(saved.id) && saved.builtin && latestDefault.builtin) {
     const start = latestDefault.body.indexOf(VENUE_FEATURED_SCREENSHOT_GALLERY_START_MARKER);
@@ -472,6 +569,7 @@ export function renderManualVenueEmail(template: ManualEmailTemplate, values: Ma
     : `<html><body style="font-family:Arial,sans-serif;line-height:1.6;color:#25324a;"><div style="max-width:600px;margin:auto;white-space:pre-wrap;">${escapeEmailHtml(body).replace(/https?:\/\/[^\s<>]+/g, (url) => `<a href="${url}">${url}</a>`)}</div></body></html>`;
   const textSource = template.id === "a_look_into_met" ||
     GLOBAL_VENUE_PROSPECT_TEMPLATE_IDS.has(template.id) ||
+    GLOBAL_VENUE_UPDATE_TEMPLATE_IDS.has(template.id) ||
     template.id === "venue_no_reply_follow_up"
     ? body
       .replace(/<img\b[^>]*>/gi, (imageTag) => imageTag.match(/\bsrc=["']([^"']+)["']/i)?.[1] ?? "")

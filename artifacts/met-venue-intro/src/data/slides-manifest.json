@@ -36,7 +36,7 @@
     "position": 5,
     "filepath": "src/pages/slides/Slide3.tsx",
     "title": "Share events, rewards, and announcements with your actual customers.",
-    "description": "Promote venue updates and offers to customers who visit your venue.",
+    "description": "Share Events, announcements, and rewards; guests can also make private Plans and join Hangouts.",
     "speakerNotes": ""
   },
   {
@@ -75,8 +75,8 @@
     "id": "b1a1b8f1-581a-4f9b-8d1a-100000000010",
     "position": 10,
     "filepath": "src/pages/slides/Slide10.tsx",
-    "title": "Print your poster. Welcome guests. Grow your community.",
-    "description": "Design a custom QR poster in Venue Manager, then print and display it for guests.",
+    "title": "Set up check-in for your venue.",
+    "description": "Choose Open check-in or keep QR-only check-in with a custom poster.",
     "speakerNotes": ""
   },
   {
@@ -91,8 +91,8 @@
     "id": "ac01a850-63cf-45df-a04e-dda182feccbe",
     "position": 12,
     "filepath": "src/pages/slides/Slide12.tsx",
-    "title": "From QR check-in to a reason to return.",
-    "description": "Guests check in, earn points, join your visitor list, and find reasons to visit again.",
+    "title": "Choose how guests check in.",
+    "description": "Explain Open check-in without QR scans, or select QR-only mode; both can support rewards and Guest Book notes.",
     "speakerNotes": ""
   },
   {
@@ -101,6 +101,14 @@
     "filepath": "src/pages/slides/Slide11.tsx",
     "title": "Free registration.",
     "description": "Venues that join Met now can register for free forever.",
+    "speakerNotes": ""
+  },
+  {
+    "id": "9f4e3051-51a1-4867-9a34-608fb0363014",
+    "position": 14,
+    "filepath": "src/pages/slides/Slide15.tsx",
+    "title": "See the guest experience in action.",
+    "description": "The accompanying venue showcase video follows discovery, check-in, visitors, and Events.",
     "speakerNotes": ""
   }
 ]

@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
-import { Router, type Request, type RequestHandler } from "express";
-import { eq } from "drizzle-orm";
+import express, { Router, type Request, type RequestHandler } from "express";
+import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db, venueEmailTemplatesTable, venueOutreachEmailLogsTable, venueApplicationInviteTokensTable, venueOwnerProfilesTable, venueOutreachEmailSuppressionsTable } from "@workspace/db";
 import { CreateVenueEmailTemplateBody, UpdateVenueEmailTemplateBody, SendManualVenueEmailBody } from "@workspace/api-zod";
@@ -10,6 +10,7 @@ import { GmailSendError, gmailFailureStatus } from "../lib/gmailDeliveryStatus.j
 import {
   defaultManualEmailTemplates,
   GLOBAL_VENUE_PROSPECT_TEMPLATE_IDS,
+  GLOBAL_VENUE_UPDATE_TEMPLATE_IDS,
   mergeBuiltinOutreachTemplateAdditions,
   renderManualVenueEmail,
   unknownEmailVariables,
@@ -97,18 +98,33 @@ export function createVenueEmailTemplatesRouter(
       .onConflictDoUpdate({ target: venueEmailTemplatesTable.id, set: { deletedAt: new Date(), updatedAt: new Date() } });
     res.status(204).end();
   });
-  router.post("/admin/venue-owner/outreach/manual-send", requireAdmin, async (req, res) => {
+  router.post(
+    "/admin/venue-owner/outreach/manual-send",
+    requireAdmin,
+    express.json({ limit: "20mb" }),
+    async (req, res) => {
     const parsed = ManualVenueEmailBody.safeParse(req.body);
     if (!parsed.success) { res.status(400).json({ message: "Enter a venue, email address and template." }); return; }
     const input = parsed.data;
     const template = (await availableTemplates()).find((item) => item.id === input.templateId);
     if (!template) { res.status(400).json({ message: "This template was removed. Refresh the template list." }); return; }
+    const isMetUpdate = GLOBAL_VENUE_UPDATE_TEMPLATE_IDS.has(template.id);
+    if (isMetUpdate && input.confirmReviewedSend !== true) {
+      res.status(400).json({ message: "Review the recipient and confirm the Met update send before continuing." });
+      return;
+    }
+    if (!isMetUpdate && (input.videoAttachment || input.confirmReviewedSend)) {
+      res.status(400).json({ message: "Showcase video attachments are only supported for reviewed Met update emails." });
+      return;
+    }
     const recipientEmail = input.recipientEmail.trim().toLowerCase();
     const businessName = input.businessName.trim();
     if (!businessName || !recipientEmail) { res.status(400).json({ message: "Enter a venue and recipient." }); return; }
-    let pdfAttachment: { filename: string; content: Buffer; contentType: string } | undefined;
+    const attachments: NonNullable<Parameters<typeof sendGmailHtmlEmail>[0]["attachments"]> = [];
     if (input.pdfAttachment) {
-      if (!GLOBAL_VENUE_PROSPECT_TEMPLATE_IDS.has(template.id) && template.id !== "venue_no_reply_follow_up") {
+      if (!GLOBAL_VENUE_PROSPECT_TEMPLATE_IDS.has(template.id) &&
+        template.id !== "venue_no_reply_follow_up" &&
+        !isMetUpdate) {
         res.status(400).json({ message: "Personalized venue PDFs are only supported for venue introduction campaigns." });
         return;
       }
@@ -127,7 +143,37 @@ export function createVenueEmailTemplatesRouter(
         res.status(400).json({ message: "The personalized PDF is invalid or exceeds the 6 MB attachment limit." });
         return;
       }
-      pdfAttachment = { filename: fileName, content, contentType: "application/pdf" };
+      attachments.push({ filename: fileName, content, contentType: "application/pdf" });
+    }
+    if (isMetUpdate && !input.pdfAttachment) {
+      res.status(400).json({ message: "Attach the matching venue PDF before sending this Met update." });
+      return;
+    }
+    if (input.videoAttachment) {
+      if (!isMetUpdate) {
+        res.status(400).json({ message: "Showcase videos are only supported for Met update emails." });
+        return;
+      }
+      const { fileName, contentBase64 } = input.videoAttachment;
+      if (!/^[A-Za-z0-9][A-Za-z0-9 ._()-]*\.mp4$/i.test(fileName)) {
+        res.status(400).json({ message: "The showcase video filename is invalid." });
+        return;
+      }
+      const content = Buffer.from(contentBase64, "base64");
+      if (
+        content.length === 0 ||
+        content.length > 6_000_000 ||
+        content.subarray(4, 8).toString("ascii") !== "ftyp" ||
+        content.toString("base64") !== contentBase64
+      ) {
+        res.status(400).json({ message: "The showcase video is invalid or exceeds the 6 MB attachment limit." });
+        return;
+      }
+      attachments.push({ filename: fileName, content, contentType: "video/mp4" });
+    }
+    if (isMetUpdate && !input.videoAttachment) {
+      res.status(400).json({ message: "Attach the compressed Met showcase video before sending this update." });
+      return;
     }
     let retryRootLogId: number | null = null;
     if (input.retryOfLogId !== undefined) {
@@ -179,6 +225,20 @@ export function createVenueEmailTemplatesRouter(
     if (suppressed) {
       res.status(409).json({ message: "This email is blocked from future Venue Admin outreach." }); return;
     }
+    if (isMetUpdate) {
+      const [priorUpdate] = await db.select({ id: venueOutreachEmailLogsTable.id })
+        .from(venueOutreachEmailLogsTable)
+        .where(and(
+          eq(venueOutreachEmailLogsTable.recipientEmail, recipientEmail),
+          inArray(venueOutreachEmailLogsTable.template, [...GLOBAL_VENUE_UPDATE_TEMPLATE_IDS]),
+          inArray(venueOutreachEmailLogsTable.deliveryStatus, ["sent", "sending", "delivery_uncertain", "bounced"]),
+        ))
+        .limit(1);
+      if (priorUpdate) {
+        res.status(409).json({ message: "A Met update has already been sent or needs delivery review for this address." });
+        return;
+      }
+    }
     let profileId: number | null = null;
     if (input.venueOwnerProfileId) {
       const [profile] = await db.select({ id: venueOwnerProfilesTable.id }).from(venueOwnerProfilesTable)
@@ -217,7 +277,7 @@ export function createVenueEmailTemplatesRouter(
       const sendResult = await sendGmailHtmlEmail({
         to: recipientEmail,
         ...email,
-        ...(pdfAttachment ? { attachments: [pdfAttachment] } : {}),
+        ...(attachments.length > 0 ? { attachments } : {}),
       });
       gmailRfcMessageId = sendResult.rfcMessageId;
       gmailThreadId = sendResult.gmailThreadId;
@@ -257,7 +317,8 @@ export function createVenueEmailTemplatesRouter(
       })
       .where(eq(venueOutreachEmailLogsTable.id, log.id));
     res.status(201).json({ emailSent: true, recipientEmail });
-  });
+    },
+  );
   return router;
 }
 

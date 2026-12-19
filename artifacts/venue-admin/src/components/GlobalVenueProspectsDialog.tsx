@@ -53,8 +53,13 @@ import {
   makeNoReplyDrafts,
   NO_REPLY_TEMPLATE_ID,
 } from "./venue-no-reply-campaign";
+import {
+  makeVenueUpdateDrafts,
+  UPDATE_TEMPLATE_ES_ID,
+  UPDATE_TEMPLATE_ID,
+} from "./venue-update-campaign";
 
-type CampaignMode = "prospects" | "no_reply";
+type CampaignMode = "prospects" | "no_reply" | "update";
 type Draft = GlobalVenueProspect & {
   selected: boolean;
   pdfCopy: VenueIntroProfileCopy;
@@ -92,6 +97,7 @@ const NOVEMBER_2026_HOSPITALITY_IDS = new Set(NOVEMBER_2026_HOSPITALITY_PROSPECT
 const MAX_BATCH_SIZE = MAX_VENUE_OUTREACH_BATCH;
 const DRAFTS_PER_PAGE = 20;
 const MAX_PDF_BYTES = 6_000_000;
+const MAX_VIDEO_BYTES = 6_000_000;
 const PDF_PAGE_WIDTH = 960;
 const PDF_PAGE_HEIGHT = 540;
 const SOURCE_WIDTH = 1920;
@@ -261,7 +267,7 @@ function makeIntroProfile(draft: Draft): VenueIntroProfile {
 
 function validateDraftPdfCopy(draft: Draft, mode: CampaignMode) {
   const errors = validateVenueIntroCopy(draft.pdfCopy);
-  if (mode === "no_reply") {
+  if (mode !== "prospects") {
     if (!draft.pdfCopy.venueCategory.trim()) delete errors.venueCategory;
     if (!draft.pdfCopy.venueLocation.trim()) delete errors.venueLocation;
   }
@@ -271,6 +277,16 @@ function validateDraftPdfCopy(draft: Draft, mode: CampaignMode) {
 function filenamePart(value: string) {
   return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "") || "Venue";
+}
+
+function escapeEmailText(value: string) {
+  return value.replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[char]!);
 }
 
 function waitForPaint() {
@@ -294,11 +310,11 @@ async function waitForImages(container: ParentNode) {
 function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error("The prepared PDF could not be read."));
+    reader.onerror = () => reject(new Error("The prepared attachment could not be read."));
     reader.onload = () => {
       const result = reader.result;
       if (typeof result !== "string") {
-        reject(new Error("The prepared PDF could not be encoded."));
+        reject(new Error("The prepared attachment could not be encoded."));
         return;
       }
       resolve(result.slice(result.indexOf(",") + 1));
@@ -317,8 +333,10 @@ export default function GlobalVenueProspectsDialog({
   mode = "prospects",
 }: Props) {
   const isNoReplyCampaign = mode === "no_reply";
+  const isUpdateCampaign = mode === "update";
+  const isHistoricalCampaign = isNoReplyCampaign || isUpdateCampaign;
   const [drafts, setDrafts] = useState<Draft[]>([]);
-  const [step, setStep] = useState<"drafts" | "review" | "result">("drafts");
+  const [step, setStep] = useState<"drafts" | "review" | "confirm" | "result">("drafts");
   const [expandedDraftPreviewIds, setExpandedDraftPreviewIds] = useState<Set<string>>(() => new Set());
   const [expandedReviewIds, setExpandedReviewIds] = useState<Set<string>>(() => new Set());
   const [tierFilter, setTierFilter] = useState<VenueFitTier | "all" | "new" | "newTop" | "newestTop" | "batch2" | "spanish" | "english" | "nov2026">("all");
@@ -329,6 +347,8 @@ export default function GlobalVenueProspectsDialog({
   const [pdfError, setPdfError] = useState("");
   const [preparingPdfs, setPreparingPdfs] = useState(false);
   const [preparedPdfs, setPreparedPdfs] = useState<Record<string, PreparedPdf>>({});
+  const [preparedVideoAttachment, setPreparedVideoAttachment] = useState<VenueManualEmailInput["videoAttachment"] | null>(null);
+  const [sendConfirmationChecked, setSendConfirmationChecked] = useState(false);
   const [result, setResult] = useState<{ sent: number; rejected: number; uncertain: number; remaining: number; detail: string } | null>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const objectUrlsRef = useRef<string[]>([]);
@@ -342,7 +362,9 @@ export default function GlobalVenueProspectsDialog({
     if (!open) return;
     setDrafts(isNoReplyCampaign
       ? makeNoReplyDrafts(historyRef.current, suppressionRef.current)
-      : makeDrafts(suppressionRef.current, historyRef.current));
+      : isUpdateCampaign
+        ? makeVenueUpdateDrafts(historyRef.current, suppressionRef.current)
+        : makeDrafts(suppressionRef.current, historyRef.current));
     setTierFilter("all");
     setDraftPage(0);
     setStep("drafts");
@@ -351,7 +373,9 @@ export default function GlobalVenueProspectsDialog({
     setResult(null);
     setPdfError("");
     setPdfProgress("");
-  }, [open, isNoReplyCampaign]);
+    setPreparedVideoAttachment(null);
+    setSendConfirmationChecked(false);
+  }, [open, mode, isNoReplyCampaign, isUpdateCampaign]);
 
   useEffect(() => {
     if (open) return;
@@ -368,7 +392,7 @@ export default function GlobalVenueProspectsDialog({
   }, []);
 
   useEffect(() => {
-    if (isNoReplyCampaign || !drafts.length) return;
+    if (isHistoricalCampaign || !drafts.length) return;
     try {
       localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(
         Object.fromEntries(drafts.map((draft) => [draft.id, {
@@ -380,16 +404,18 @@ export default function GlobalVenueProspectsDialog({
     } catch {
       // Sending remains available if browser storage is unavailable.
     }
-  }, [drafts, isNoReplyCampaign]);
+  }, [drafts, isHistoricalCampaign]);
 
   const getTemplateForDraft = (draft: Draft) => {
-    const templateId = isNoReplyCampaign
-      ? NO_REPLY_TEMPLATE_ID
-      : draft.outreachLanguage === "es"
-        ? SPANISH_TEMPLATE_ID
-        : NOVEMBER_2026_HOSPITALITY_IDS.has(draft.id)
-          ? FIRST_CONTACT_TEMPLATE_ID
-          : TEMPLATE_ID;
+    const templateId = isUpdateCampaign
+      ? draft.outreachLanguage === "es" ? UPDATE_TEMPLATE_ES_ID : UPDATE_TEMPLATE_ID
+      : isNoReplyCampaign
+        ? NO_REPLY_TEMPLATE_ID
+        : draft.outreachLanguage === "es"
+          ? SPANISH_TEMPLATE_ID
+          : NOVEMBER_2026_HOSPITALITY_IDS.has(draft.id)
+            ? FIRST_CONTACT_TEMPLATE_ID
+            : TEMPLATE_ID;
     return templates.find((item) => item.id === templateId);
   };
   const suppressedSet = useMemo(
@@ -402,11 +428,11 @@ export default function GlobalVenueProspectsDialog({
   );
   const missingTemplateCount = drafts.filter((draft) =>
     isEmailOutreachEligible(draft) &&
-    (isNoReplyCampaign || !sentHistoryEmails.has(draft.email.trim().toLowerCase())) &&
+    (isHistoricalCampaign || !sentHistoryEmails.has(draft.email.trim().toLowerCase())) &&
     !getTemplateForDraft(draft),
   ).length;
   useEffect(() => {
-    if (isNoReplyCampaign || sentHistoryEmails.size === 0) return;
+    if (isHistoricalCampaign || sentHistoryEmails.size === 0) return;
     setDrafts((current) => {
       let changed = false;
       const next = current.map((draft) => {
@@ -416,18 +442,18 @@ export default function GlobalVenueProspectsDialog({
       });
       return changed ? next : current;
     });
-  }, [isNoReplyCampaign, sentHistoryEmails]);
+  }, [isHistoricalCampaign, sentHistoryEmails]);
   const selectedDrafts = useMemo(
     () => drafts.filter((draft) =>
       draft.selected &&
       isEmailOutreachEligible(draft) &&
-      (isNoReplyCampaign || isManualProspectSelectionAllowed(draft, sentHistoryEmails, suppressedSet)) &&
+      (isHistoricalCampaign || isManualProspectSelectionAllowed(draft, sentHistoryEmails, suppressedSet)) &&
       !suppressedSet.has(draft.email.trim().toLowerCase()),
     ).slice(0, MAX_BATCH_SIZE),
-    [drafts, isNoReplyCampaign, sentHistoryEmails, suppressedSet],
+    [drafts, isHistoricalCampaign, sentHistoryEmails, suppressedSet],
   );
   const selectedTemplatesAvailable = selectedDrafts.every((draft) => Boolean(getTemplateForDraft(draft)));
-  const invalidReasonCount = isNoReplyCampaign
+  const invalidReasonCount = isHistoricalCampaign
     ? 0
     : selectedDrafts.filter((draft) => !draft.fitReason.trim()).length;
   const invalidPdfCopyCount = selectedDrafts.filter((draft) =>
@@ -452,7 +478,7 @@ export default function GlobalVenueProspectsDialog({
     !suppressedSet.has(draft.email.trim().toLowerCase()) &&
     !previousAttempts.has(draft.email.trim().toLowerCase()),
   ).length;
-  const nextBatchCount = isNoReplyCampaign
+  const nextBatchCount = isHistoricalCampaign
     ? drafts.filter((draft) =>
       !draft.selected &&
       !draft.attemptedInSession &&
@@ -492,11 +518,11 @@ export default function GlobalVenueProspectsDialog({
   const pageRangeStart = pageDrafts.length ? pageStart + 1 : 0;
   const pageRangeEnd = pageStart + pageDrafts.length;
   const pageSelectableCount = pageDrafts.filter((draft) =>
-    (isNoReplyCampaign
+    (isHistoricalCampaign
       ? isEmailOutreachEligible(draft)
       : isManualProspectSelectionAllowed(draft, sentHistoryEmails, suppressedSet)) &&
     !suppressedSet.has(draft.email.trim().toLowerCase()) &&
-    (!isNoReplyCampaign || !draft.attemptedInSession),
+    (!isHistoricalCampaign || !draft.attemptedInSession),
   ).length;
   const pageUncontactedCount = pageDrafts.filter((draft) => {
     const email = draft.email.trim().toLowerCase();
@@ -504,7 +530,7 @@ export default function GlobalVenueProspectsDialog({
   }).length;
   const pageHasSelected = pageDrafts.some((draft) =>
     draft.selected &&
-    (isNoReplyCampaign
+    (isHistoricalCampaign
       ? isEmailOutreachEligible(draft)
       : isManualProspectSelectionAllowed(draft, sentHistoryEmails, suppressedSet)) &&
     !suppressedSet.has(draft.email.trim().toLowerCase()),
@@ -514,7 +540,7 @@ export default function GlobalVenueProspectsDialog({
     setDrafts((current) => {
       const target = current.find((draft) => draft.id === id);
       if (!target) return current;
-      if (update.selected && (isNoReplyCampaign
+      if (update.selected && (isHistoricalCampaign
         ? !isEmailOutreachEligible(target)
         : !isManualProspectSelectionAllowed(target, sentHistoryEmails, suppressedSet))) return current;
       if (update.selected && target.attemptedInSession) return current;
@@ -529,8 +555,39 @@ export default function GlobalVenueProspectsDialog({
       : draft));
   };
 
+  const downloadEmailDraft = (draft: Draft) => {
+    const template = getTemplateForDraft(draft);
+    if (!template) return;
+    const subject = template.subject
+      .replace(/\{\{\s*businessName\s*\}\}/g, draft.name)
+      .replace(/[\r\n]+/g, " ");
+    const emailDocument = new DOMParser().parseFromString(
+      templatePreview(template.body, template.format, {
+        businessName: draft.name,
+        recipientEmail: draft.email,
+        venueFitReason: draft.fitReason,
+      }),
+      "text/html",
+    );
+    const header = emailDocument.createElement("header");
+    header.setAttribute("style", "max-width:600px;margin:16px auto;padding:16px 24px;background:#f5f5ef;color:#25324a;font:14px/1.5 Arial,sans-serif;border:1px solid #dbe4d8;border-radius:10px");
+    header.innerHTML = `<p><strong>To:</strong> ${escapeEmailText(draft.email)}</p><p><strong>Subject:</strong> ${escapeEmailText(subject)}</p>`;
+    emailDocument.body.prepend(header);
+    const blob = new Blob([`<!doctype html>\n${emailDocument.documentElement.outerHTML}`], {
+      type: "text/html;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `Met update - ${filenamePart(draft.name)} - email draft.html`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   const selectNextBatch = () => {
-    if (isNoReplyCampaign) {
+    if (isHistoricalCampaign) {
       const nextIds = new Set(drafts
         .filter((draft) =>
           isEmailOutreachEligible(draft) &&
@@ -580,11 +637,11 @@ export default function GlobalVenueProspectsDialog({
     let selectedVisibleCount = 0;
     setDrafts((current) => current.map((draft) => {
       if (!pageIds.has(draft.id)) return draft;
-      const eligible = (isNoReplyCampaign
+      const eligible = (isHistoricalCampaign
         ? isEmailOutreachEligible(draft)
         : isManualProspectSelectionAllowed(draft, sentHistoryEmails, suppressedSet)) &&
         !suppressedSet.has(draft.email.trim().toLowerCase()) &&
-        (!isNoReplyCampaign || !draft.attemptedInSession);
+        (!isHistoricalCampaign || !draft.attemptedInSession);
       const select = shouldSelect && eligible && selectedVisibleCount < capacity;
       if (select) selectedVisibleCount += 1;
       return {
@@ -604,12 +661,35 @@ export default function GlobalVenueProspectsDialog({
     objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
     objectUrlsRef.current = [];
     setPreparedPdfs({});
+    setPreparedVideoAttachment(null);
     const output: Record<string, PreparedPdf> = {};
     try {
       const [imageModule, pdfModule] = await Promise.all([
         import("html-to-image"),
         import("jspdf"),
       ]);
+      let videoAttachment: VenueManualEmailInput["videoAttachment"] | undefined;
+      if (isUpdateCampaign) {
+        setPdfProgress("Preparing the compressed showcase video…");
+        const videoUrl = new URL(
+          "/met-promo-video/videos/venue-showcase-email.mp4",
+          window.location.origin,
+        );
+        const response = await fetch(videoUrl, { cache: "force-cache" });
+        if (!response.ok) throw new Error("The compressed showcase video could not be loaded.");
+        const videoBlob = await response.blob();
+        if (!videoBlob.size || videoBlob.size > MAX_VIDEO_BYTES) {
+          throw new Error("The compressed showcase video is invalid or larger than 6 MB.");
+        }
+        const signature = new Uint8Array(await videoBlob.slice(4, 8).arrayBuffer());
+        if (String.fromCharCode(...signature) !== "ftyp") {
+          throw new Error("The compressed showcase video is not a valid MP4 file.");
+        }
+        videoAttachment = {
+          fileName: "venue-showcase-email.mp4",
+          contentBase64: await blobToBase64(videoBlob),
+        };
+      }
       const toCanvas = imageModule.toCanvas;
       const jsPDF = pdfModule.jsPDF;
       for (const [index, draft] of batch.entries()) {
@@ -714,10 +794,13 @@ export default function GlobalVenueProspectsDialog({
       }
       if (preparationCancelledRef.current) throw new Error("PDF preparation was cancelled because the dialog closed.");
       setPreparedPdfs(output);
+      setPreparedVideoAttachment(videoAttachment ?? null);
       setExpandedDraftPreviewIds(new Set());
       setExpandedReviewIds(new Set());
       setStep("review");
-      setPdfProgress(`Ready · ${batch.length} personalized PDF${batch.length === 1 ? "" : "s"}`);
+      setPdfProgress(isUpdateCampaign
+        ? `Ready · ${batch.length} personalized PDFs and the compressed showcase video`
+        : `Ready · ${batch.length} personalized PDF${batch.length === 1 ? "" : "s"}`);
     } catch (cause) {
       objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
       objectUrlsRef.current = [];
@@ -730,7 +813,8 @@ export default function GlobalVenueProspectsDialog({
   };
 
   const send = async () => {
-    const blockedSelectedDrafts = !isNoReplyCampaign
+    if (isUpdateCampaign && (step !== "confirm" || !sendConfirmationChecked)) return;
+    const blockedSelectedDrafts = !isNoReplyCampaign && !isUpdateCampaign
       ? drafts.filter((draft) =>
         draft.selected && sentHistoryEmails.has(draft.email.trim().toLowerCase()),
       )
@@ -752,8 +836,13 @@ export default function GlobalVenueProspectsDialog({
       setPdfError("A required personalized PDF is missing or invalid. Return to drafts and prepare the whole batch again.");
       return;
     }
+    if (isUpdateCampaign && !preparedVideoAttachment) {
+      setPdfError("The compressed showcase video is missing. Return to drafts and prepare the batch again.");
+      return;
+    }
     setSending(true);
     let currentEmail = "";
+    let lastUpdateSendStartedAt: number | null = null;
     try {
       const outcome = await sendVenueBatch(selectedDrafts, async (draft) => {
         currentEmail = draft.email;
@@ -771,7 +860,18 @@ export default function GlobalVenueProspectsDialog({
           ...(draft.placeId ? { placeId: draft.placeId } : {}),
           ...(draft.venueOwnerProfileId ? { venueOwnerProfileId: draft.venueOwnerProfileId } : {}),
           pdfAttachment: { fileName: pdf.fileName, contentBase64: pdf.contentBase64 },
+          ...(isUpdateCampaign
+            ? {
+                videoAttachment: preparedVideoAttachment ?? undefined,
+                confirmReviewedSend: true,
+              }
+            : {}),
         };
+        if (isUpdateCampaign && lastUpdateSendStartedAt !== null) {
+          const waitMs = Math.max(0, 1_200 - (Date.now() - lastUpdateSendStartedAt));
+          if (waitMs > 0) await new Promise<void>((resolve) => window.setTimeout(resolve, waitMs));
+        }
+        if (isUpdateCampaign) lastUpdateSendStartedAt = Date.now();
         const response = await sendManualVenueEmail(input);
         if (!response.emailSent || response.recipientEmail.trim().toLowerCase() !== draft.email.trim().toLowerCase()) {
           throw new Error(`Delivery was not confirmed for ${draft.email}.`);
@@ -820,7 +920,15 @@ export default function GlobalVenueProspectsDialog({
   };
 
   const close = (next: boolean) => {
-    if (!sending && !preparingPdfs) onOpenChange(next);
+    if (sending || preparingPdfs) return;
+    if (!next) {
+      objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+      objectUrlsRef.current = [];
+      setPreparedPdfs({});
+      setPreparedVideoAttachment(null);
+      setSendConfirmationChecked(false);
+    }
+    onOpenChange(next);
   };
 
   return (
@@ -829,23 +937,52 @@ export default function GlobalVenueProspectsDialog({
         <DialogHeader>
           <DialogTitle className="font-serif text-2xl text-[#25324a]">
             {step === "drafts"
-              ? isNoReplyCampaign ? "No-reply follow-up drafts" : "Venue invitation drafts"
-              : step === "review" ? "Review every email" : "Campaign send results"}
+              ? isNoReplyCampaign
+                ? "No-reply follow-up drafts"
+                : isUpdateCampaign
+                  ? "Met update drafts · previously invited venues"
+                  : "Venue invitation drafts"
+              : step === "review"
+                ? isUpdateCampaign ? "Review update drafts" : "Review every email"
+                : step === "confirm"
+                  ? "Confirm update email batch"
+                  : "Campaign send results"}
           </DialogTitle>
           <DialogDescription>
             {step === "drafts"
               ? isNoReplyCampaign
                 ? "Review venues with a successful earlier email and no Gmail reply recorded. Sync Gmail replies first for the freshest list. Each selected venue gets its own full introduction PDF; nothing sends until you review and confirm."
-                : "Filter by fit tier or cohort, review and edit each venue-specific reason, then prepare a batch. All top-fit cohorts, including Batch 2, follow the prospect list order."
+                : isUpdateCampaign
+                  ? "Prepare fresh Met update drafts for previously invited Top Fit venues. Replied venues are included; suppressed addresses and newer uncertain or bounced deliveries are excluded. Preparing drafts sends nothing."
+                  : "Filter by fit tier or cohort, review and edit each venue-specific reason, then prepare a batch. All top-fit cohorts, including Batch 2, follow the prospect list order."
               : step === "review"
-                ? "Each address receives its own personalized email from the connected Met Gmail account. If one address fails or delivery is uncertain, the batch continues; check Gmail Sent before retrying an uncertain address. Session, permission, and removed-template errors still stop the batch. Nothing is sent until you choose the final send button."
-                : "Each attempted message is recorded in Venue Admin outreach history."}
+                ? isUpdateCampaign
+                    ? "Review each personalized email and PDF first. After the recipient check and final confirmation, each email is sent separately through connected Gmail with its matching PDF and compressed showcase video attached."
+                  : "Each address receives its own personalized email from the connected Met Gmail account. If one address fails or delivery is uncertain, the batch continues; check Gmail Sent before retrying an uncertain address. Session, permission, and removed-template errors still stop the batch. Nothing is sent until you choose the final send button."
+                : step === "confirm"
+                  ? "Confirming sends each email separately. No addresses are copied into a shared group message."
+                  : "Each attempted message is recorded in Venue Admin outreach history."}
           </DialogDescription>
         </DialogHeader>
 
         {step === "drafts" && (
           <div className="space-y-4">
-            {isNoReplyCampaign ? (
+            {isUpdateCampaign ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950">
+                <p>
+                  {drafts.length} previously invited Top Fit venues qualify. Replied venues are included; suppressed contacts and newer uncertain or bounced deliveries are omitted. Nothing will be sent from this flow.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  data-testid="button-select-next-update-batch"
+                  onClick={selectNextBatch}
+                  disabled={!nextBatchCount || sending || preparingPdfs}
+                >
+                  Select next batch ({Math.min(nextBatchCount, MAX_BATCH_SIZE)})
+                </Button>
+              </div>
+            ) : isNoReplyCampaign ? (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950">
                 <p>
                   {drafts.length} venues have no recorded Gmail reply and have not received this follow-up. Newer unconfirmed or bounced sends are omitted for safety. Up to {MAX_BATCH_SIZE} can be reviewed and sent in one batch.
@@ -876,8 +1013,10 @@ export default function GlobalVenueProspectsDialog({
               </div>
             )}
             <div className="flex flex-wrap items-end justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3">
-              {isNoReplyCampaign ? (
-                <p className="text-xs text-slate-600">No-reply venues · {drafts.length} eligible</p>
+              {isHistoricalCampaign ? (
+                <p className="text-xs text-slate-600">
+                  {isUpdateCampaign ? "Previously invited Top Fit venues" : "No-reply venues"} · {drafts.length} eligible
+                </p>
               ) : (
                 <label className="grid gap-1 text-xs font-medium text-slate-700">
                   Venue list
@@ -904,7 +1043,7 @@ export default function GlobalVenueProspectsDialog({
                 </label>
               )}
               <div className="flex flex-wrap gap-2">
-                {!isNoReplyCampaign && (
+                {!isHistoricalCampaign && (
                   <Button
                     type="button"
                     variant="outline"
@@ -954,7 +1093,9 @@ export default function GlobalVenueProspectsDialog({
             )}
             {missingTemplateCount > 0 && (
               <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">
-                {isNoReplyCampaign
+                {isUpdateCampaign
+                  ? "The Met update email draft is unavailable. Refresh the template list before continuing."
+                  : isNoReplyCampaign
                   ? "The no-reply follow-up template is unavailable. Refresh the template list before sending."
                   : "A personalized invitation template is unavailable. Refresh the template list before sending."}
               </p>
@@ -962,12 +1103,14 @@ export default function GlobalVenueProspectsDialog({
             <div className="max-h-[55dvh] space-y-3 overflow-y-auto pr-1">
               {!drafts.length && (
                 <p role="status" className="rounded-md border border-slate-200 bg-white px-4 py-6 text-sm text-slate-600">
-                  No venues currently qualify. Check that Gmail replies are synced, and confirm there are no prior no-reply follow-ups or unresolved delivery records.
+                  {isUpdateCampaign
+                    ? "No previous Top Fit invitations qualify for a new update draft. Suppressed addresses, prior update attempts, and unresolved newer deliveries are excluded."
+                    : "No venues currently qualify. Check that Gmail replies are synced, and confirm there are no prior no-reply follow-ups or unresolved delivery records."}
                 </p>
               )}
               {pageDrafts.map((draft) => {
                 const emailEligible = isEmailOutreachEligible(draft);
-                const manuallySelectable = isNoReplyCampaign
+                const manuallySelectable = isHistoricalCampaign
                   ? emailEligible
                   : isManualProspectSelectionAllowed(draft, sentHistoryEmails, suppressedSet);
                 const template = getTemplateForDraft(draft);
@@ -976,7 +1119,7 @@ export default function GlobalVenueProspectsDialog({
                 const priorSentAttempts = priorAttempts.filter((entry) =>
                   entry.deliveryStatus === "sent" || entry.sentAt != null,
                 );
-                const blockedBySentHistory = !isNoReplyCampaign && priorSentAttempts.length > 0;
+                const blockedBySentHistory = !isHistoricalCampaign && priorSentAttempts.length > 0;
                 const mayBeUnconfirmed = priorAttempts.some((entry) =>
                   entry.deliveryStatus === "sending" || entry.deliveryStatus === "delivery_uncertain");
                 const pdfCopyErrors = validateDraftPdfCopy(draft, mode);
@@ -987,7 +1130,7 @@ export default function GlobalVenueProspectsDialog({
                         type="checkbox"
                         aria-label={`Include ${draft.name}`}
                         checked={draft.selected && manuallySelectable && !suppressed}
-                        disabled={!manuallySelectable || suppressed || sending || preparingPdfs || (isNoReplyCampaign && !!draft.attemptedInSession)}
+                        disabled={!manuallySelectable || suppressed || sending || preparingPdfs || (isHistoricalCampaign && !!draft.attemptedInSession)}
                         onChange={(event) => updateDraft(draft.id, { selected: event.target.checked })}
                         className="mt-1 h-4 w-4 accent-[#25324a]"
                       />
@@ -996,7 +1139,11 @@ export default function GlobalVenueProspectsDialog({
                           <div>
                             <div className="flex flex-wrap items-center gap-2">
                               <h3 className="font-semibold text-[#25324a]">{draft.name}</h3>
-                              {isNoReplyCampaign ? (
+                              {isUpdateCampaign ? (
+                                <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-900">
+                                  Previously invited
+                                </span>
+                              ) : isNoReplyCampaign ? (
                                 <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
                                   No Gmail reply
                                 </span>
@@ -1011,7 +1158,7 @@ export default function GlobalVenueProspectsDialog({
                                   {draft.fitTier === "top" ? "Top fit" : "Strong fit"}
                                 </span>
                               )}
-              {!isNoReplyCampaign && BATCH2_TOP_FIT_IDS.has(draft.id) && (
+              {!isHistoricalCampaign && BATCH2_TOP_FIT_IDS.has(draft.id) && (
                                 <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-800">
                                   Batch 2 · #{draft.fitRank}
                                 </span>
@@ -1077,7 +1224,7 @@ export default function GlobalVenueProspectsDialog({
                               Open source used to verify this email
                             </a>
                           </details>
-                        ) : isNoReplyCampaign ? (
+                        ) : isHistoricalCampaign ? (
                           <p className="mt-2 text-xs leading-5 text-slate-600">
                             This is the address used for the earlier outreach. No official contact-source link is stored with this record.
                           </p>
@@ -1100,12 +1247,12 @@ export default function GlobalVenueProspectsDialog({
                             </a>
                           </details>
                         )}
-                        {isNoReplyCampaign && !draft.category && (
+                        {isHistoricalCampaign && !draft.category && (
                           <p className="mt-3 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600">
                             No verified venue category or location is available for this record. The PDF will use general Met copy and the venue name only.
                           </p>
                         )}
-                        {!isNoReplyCampaign && <label className="mt-3 block text-xs font-medium text-slate-700">
+                        {!isHistoricalCampaign && <label className="mt-3 block text-xs font-medium text-slate-700">
                           {emailEligible ? "Email-specific venue-fit reason" : "Personalized outreach note"}
                           <span className="mt-1 block font-normal text-slate-500">
                             {emailEligible
@@ -1125,14 +1272,16 @@ export default function GlobalVenueProspectsDialog({
                             Edit personalized PDF details and copy
                           </summary>
                           <p className="mt-2 text-xs leading-5 text-slate-600">
-                            {isNoReplyCampaign
+                            {isUpdateCampaign
+                              ? "These fields appear only in the venue presentation. The email recipient stays tied to the previous outreach record."
+                              : isNoReplyCampaign
                               ? "These fields appear in the attached Met introduction only. The recipient and venue name stay tied to the outreach record."
                               : "These fields appear in the attached Met introduction only. The email recipient and venue name stay tied to the prospect record."}
                           </p>
                           <div className="mt-3 grid gap-3 sm:grid-cols-2">
                             {PDF_COPY_FIELDS
                               .filter(({ field }) =>
-                                !isNoReplyCampaign ||
+                                !isHistoricalCampaign ||
                                 !["venueCategory", "venueLocation"].includes(field) ||
                                 Boolean(draft.pdfCopy[field].trim()),
                               )
@@ -1232,10 +1381,26 @@ export default function GlobalVenueProspectsDialog({
 
         {step === "review" && (
           <div className="space-y-4">
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-              <p className="font-semibold">You are about to send {selectedDrafts.length} individual emails.</p>
-              <p className="mt-1">Every email preview and venue-specific PDF is shown below. Nothing is sent until the final send button is clicked. Sending stops at the first failed or uncertain delivery.</p>
-            </div>
+            {isUpdateCampaign ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950">
+                <div>
+                  <p className="font-semibold">Ready to send · {selectedDrafts.length} individual emails</p>
+                  <p className="mt-1">Each email includes App Store, Google Play, and Venue Manager links, its matching personalized PDF, and the compressed showcase video. Sending starts only after you review the recipients and confirm.</p>
+                </div>
+                <a
+                  href={`${window.location.origin}/met-promo-video/videos/venue-showcase-tiktok.mp4`}
+                  download="venue-showcase-tiktok.mp4"
+                  className="inline-flex min-h-9 items-center rounded-md border border-emerald-800/20 bg-white px-3 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+                >
+                  Download venue video
+                </a>
+              </div>
+            ) : (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+                <p className="font-semibold">You are about to send {selectedDrafts.length} individual emails.</p>
+                <p className="mt-1">Every email preview and venue-specific PDF is shown below. Nothing is sent until the final send button is clicked. Sending stops at the first failed or uncertain delivery.</p>
+              </div>
+            )}
             <div className="max-h-[58dvh] space-y-3 overflow-y-auto pr-1">
               {selectedDrafts.map((draft) => {
                 const pdf = preparedPdfs[draft.id];
@@ -1255,6 +1420,11 @@ export default function GlobalVenueProspectsDialog({
                         </p>
                       </div>
                       <div className="flex flex-wrap gap-2">
+                        {isUpdateCampaign && template && (
+                          <Button type="button" variant="outline" onClick={() => downloadEmailDraft(draft)}>
+                            Download email draft
+                          </Button>
+                        )}
                         {pdf && (
                           <>
                             <a href={pdf.url} target="_blank" rel="noreferrer" className="rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-[#256b58] hover:bg-emerald-50">
@@ -1318,7 +1488,7 @@ export default function GlobalVenueProspectsDialog({
                         />
                       )}
                     </details>
-                    {!pdf && <p role="alert" className="mt-3 text-sm font-medium text-red-800">This venue’s PDF is missing. Sending is disabled.</p>}
+                    {!pdf && <p role="alert" className="mt-3 text-sm font-medium text-red-800">This venue’s PDF is missing. {isUpdateCampaign ? "The draft is not ready." : "Sending is disabled."}</p>}
                   </article>
                 );
               })}
@@ -1339,6 +1509,39 @@ export default function GlobalVenueProspectsDialog({
           </div>
         )}
 
+        {step === "confirm" && (
+          <div className="space-y-4">
+            <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+              <p className="font-semibold">Final check: send {selectedDrafts.length} separate emails?</p>
+              <p className="mt-1">
+                Each venue will receive one personalized email from connected Gmail, with its matching PDF and the compressed showcase video attached. This cannot be undone. Any uncertain delivery will be marked for checking before you retry.
+              </p>
+            </div>
+            <div className="max-h-[42dvh] overflow-y-auto rounded-lg border border-slate-200 bg-white p-3">
+              <ul className="space-y-2 text-sm">
+                {selectedDrafts.map((draft) => (
+                  <li key={draft.id} className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-b border-slate-100 pb-2 last:border-0">
+                    <span className="font-medium text-[#25324a]">{draft.name}</span>
+                    <span className="break-all text-slate-600">{draft.email}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-800">
+              <input
+                type="checkbox"
+                checked={sendConfirmationChecked}
+                onChange={(event) => setSendConfirmationChecked(event.target.checked)}
+                disabled={sending}
+                className="mt-0.5 h-4 w-4 accent-[#256b58]"
+              />
+              <span>I reviewed the recipient list and email previews, and I’m ready to send this batch.</span>
+            </label>
+            {progress && <p role="status" className="text-sm font-medium text-[#25324a]">{progress}</p>}
+            {pdfError && <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">{pdfError}</p>}
+          </div>
+        )}
+
         {step === "result" && result && (
           <div role="status" className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 text-sm">
             <p className="font-semibold text-[#25324a]">{result.sent} sent · {result.rejected} rejected before sending · {result.uncertain} needing a check · {result.remaining} not attempted</p>
@@ -1352,7 +1555,11 @@ export default function GlobalVenueProspectsDialog({
             <>
               <Button type="button" variant="outline" onClick={() => close(false)} disabled={sending || preparingPdfs}>Close</Button>
               <Button type="button" onClick={() => void prepareReview()} disabled={!selectedDrafts.length || !selectedTemplatesAvailable || invalidReasonCount > 0 || invalidPdfCopyCount > 0 || sending || preparingPdfs} className="bg-[#25324a] text-white hover:bg-[#1d283c]">
-                {preparingPdfs ? "Preparing PDFs…" : `Prepare ${selectedDrafts.length} email${selectedDrafts.length === 1 ? "" : "s"} and PDFs`}
+                {preparingPdfs
+                  ? "Preparing PDFs…"
+                  : isUpdateCampaign
+                    ? `Prepare ${selectedDrafts.length} update draft${selectedDrafts.length === 1 ? "" : "s"} and PDFs`
+                    : `Prepare ${selectedDrafts.length} email${selectedDrafts.length === 1 ? "" : "s"} and PDFs`}
               </Button>
             </>
           )}
@@ -1362,12 +1569,45 @@ export default function GlobalVenueProspectsDialog({
                 objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
                 objectUrlsRef.current = [];
                 setPreparedPdfs({});
+                setPreparedVideoAttachment(null);
                 setExpandedDraftPreviewIds(new Set());
                 setExpandedReviewIds(new Set());
                 setStep("drafts");
               }} disabled={sending}>Back to drafts</Button>
-              <Button type="button" onClick={() => void send()} disabled={!selectedTemplatesAvailable || sending || !selectedDrafts.length || invalidReasonCount > 0 || invalidPdfCopyCount > 0 || selectedDrafts.some((draft) => !preparedPdfs[draft.id])} className="bg-[#25324a] text-white hover:bg-[#1d283c]">
-                {sending ? "Sending…" : `Send ${selectedDrafts.length} personalized email${selectedDrafts.length === 1 ? "" : "s"}`}
+              {isUpdateCampaign ? (
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setPdfError("");
+                    setSendConfirmationChecked(false);
+                    setStep("confirm");
+                  }}
+                  disabled={!selectedDrafts.length || !preparedVideoAttachment || selectedDrafts.some((draft) => !preparedPdfs[draft.id])}
+                  className="bg-[#25324a] text-white hover:bg-[#1d283c]"
+                >
+                  Review recipients and send
+                </Button>
+              ) : (
+                <Button type="button" onClick={() => void send()} disabled={!selectedTemplatesAvailable || sending || !selectedDrafts.length || invalidReasonCount > 0 || invalidPdfCopyCount > 0 || selectedDrafts.some((draft) => !preparedPdfs[draft.id])} className="bg-[#25324a] text-white hover:bg-[#1d283c]">
+                  {sending ? "Sending…" : `Send ${selectedDrafts.length} personalized email${selectedDrafts.length === 1 ? "" : "s"}`}
+                </Button>
+              )}
+            </>
+          )}
+          {step === "confirm" && (
+            <>
+              <Button type="button" variant="outline" onClick={() => {
+                setPdfError("");
+                setSendConfirmationChecked(false);
+                setStep("review");
+              }} disabled={sending}>Back to review</Button>
+              <Button
+                type="button"
+                onClick={() => void send()}
+                disabled={!sendConfirmationChecked || sending || !selectedDrafts.length}
+                className="bg-[#25324a] text-white hover:bg-[#1d283c]"
+              >
+                {sending ? (progress || "Sending…") : `Confirm and send ${selectedDrafts.length} emails`}
               </Button>
             </>
           )}
@@ -1467,6 +1707,58 @@ export function VenueNoReplyCampaignLauncher({
       <GlobalVenueProspectsDialog
         {...dialogProps}
         mode="no_reply"
+        open={open}
+        onOpenChange={setOpen}
+      />
+    </>
+  );
+}
+
+type VenueUpdateCampaignLauncherProps = Omit<Props, "open" | "onOpenChange" | "mode"> & {
+  disabled: boolean;
+  onOpen?: () => Promise<unknown>;
+};
+
+export function VenueUpdateCampaignLauncher({
+  disabled,
+  onOpen,
+  ...dialogProps
+}: VenueUpdateCampaignLauncherProps) {
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [openError, setOpenError] = useState("");
+
+  const openCampaign = async () => {
+    if (disabled || loading) return;
+    setLoading(true);
+    setOpenError("");
+    try {
+      await onOpen?.();
+      setOpen(true);
+    } catch (cause) {
+      setOpenError(cause instanceof Error
+        ? cause.message
+        : "The prior invitation list could not be refreshed.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        data-testid="button-open-venue-update-campaign"
+        onClick={() => void openCampaign()}
+        disabled={disabled || loading}
+      >
+        {loading ? "Refreshing invitation history…" : "Send emails"}
+      </Button>
+      {openError && <p role="alert" className="basis-full text-xs text-red-800">{openError}</p>}
+      <GlobalVenueProspectsDialog
+        {...dialogProps}
+        mode="update"
         open={open}
         onOpenChange={setOpen}
       />
