@@ -13,6 +13,11 @@ const mocks = vi.hoisted(() => {
 
 vi.mock("@workspace/db", () => ({
   db: mocks.chain,
+  datingMatchesTable: {
+    uidA: "datingMatches.uidA",
+    uidB: "datingMatches.uidB",
+    status: "datingMatches.status",
+  },
   profilesTable: {
     uid: "profiles.uid",
     displayName: "profiles.displayName",
@@ -63,7 +68,8 @@ beforeEach(() => {
   mocks.chain.where.mockReturnThis();
   mocks.chain.limit
     .mockResolvedValueOnce([senderRow])
-    .mockResolvedValueOnce([enabledRecipientRow]);
+    .mockResolvedValueOnce([enabledRecipientRow])
+    .mockResolvedValue([]);
   mocks.sendPushWithStatus.mockResolvedValue({ sent: true });
 });
 
@@ -83,6 +89,34 @@ describe("POST /api/chats/notify", () => {
       "recipient-token",
       expect.objectContaining({
         data: { type: "chat_message", chatPeerUid: "sender-uid" },
+      }),
+    );
+  });
+
+  it("marks chat pushes for an active Dating match", async () => {
+    mocks.chain.limit
+      .mockReset()
+      .mockResolvedValueOnce([senderRow])
+      .mockResolvedValueOnce([enabledRecipientRow])
+      .mockResolvedValueOnce([{ uidA: "recipient-uid" }]);
+
+    const res = await request(app)
+      .post("/api/chats/notify")
+      .send({
+        recipientUid: "recipient-uid",
+        chatPeerUid: "sender-uid",
+        text: "Hello",
+      });
+
+    expect(res.status).toBe(200);
+    expect(mocks.sendPushWithStatus).toHaveBeenCalledWith(
+      "recipient-token",
+      expect.objectContaining({
+        data: {
+          type: "chat_message",
+          chatPeerUid: "sender-uid",
+          chatType: "dating",
+        },
       }),
     );
   });

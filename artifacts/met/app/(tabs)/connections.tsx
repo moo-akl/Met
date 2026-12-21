@@ -1,6 +1,6 @@
 import { withSocialGate } from "@/components/ProfileCompletionGate";
 import { Feather } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
@@ -28,6 +28,11 @@ import { TrustScoreBadge } from "@/components/TrustScoreBadge";
 import { UserNameHeader } from "@/components/UserNameHeader";
 import { WelcomeEmptyState } from "@/components/WelcomeEmptyState";
 import { useQuery } from "@tanstack/react-query";
+import {
+  getDatingMatches,
+  getGetDatingMatchesQueryKey,
+  type DatingMatchItem,
+} from "@workspace/api-client-react";
 import { useApp } from "@/contexts/AppContext";
 import { useColors } from "@/hooks/useColors";
 import { useVisibility } from "@/hooks/useVisibility";
@@ -102,6 +107,19 @@ function ConnectionsScreen() {
   const { t } = useT();
   const { encounters, preferences, profile, authedUid } = useApp();
   const { isVisible, toggle: toggleVisibility } = useVisibility();
+  const datingMatchesQuery = useQuery({
+    queryKey: getGetDatingMatchesQueryKey(),
+    queryFn: () => getDatingMatches(),
+    enabled: !!authedUid,
+    staleTime: 0,
+    refetchOnMount: "always",
+  });
+  useFocusEffect(
+    useCallback(() => {
+      if (authedUid) void datingMatchesQuery.refetch();
+      return undefined;
+    }, [authedUid, datingMatchesQuery.refetch]),
+  );
 
   const webBot = Platform.OS === "web" ? 34 : 0;
 
@@ -255,6 +273,13 @@ function ConnectionsScreen() {
   const connections = useMemo(
     () => encounters.filter((e) => e.status === "connected"),
     [encounters],
+  );
+  const datingMatches = useMemo(
+    () =>
+      (datingMatchesQuery.data ?? []).filter(
+        (match) => !connections.some((connection) => connection.id === match.uid),
+      ),
+    [connections, datingMatchesQuery.data],
   );
 
   // All distinct tags currently in use across connections, lowercased.
@@ -506,6 +531,31 @@ function ConnectionsScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
+        {datingMatches.length > 0 ? (
+          <View style={{ marginBottom: 18 }}>
+            <Text style={[styles.sectionTitle, { color: colors.foreground, marginBottom: 8 }]}>
+              {t("dating.matches")}
+            </Text>
+            <View style={styles.list}>
+              {datingMatches.map((match, idx) => (
+                <View key={match.uid}>
+                  <DatingMatchRow
+                    match={match}
+                    colors={colors}
+                    t={t}
+                    onPress={() =>
+                      router.push(`/dating-chat/${encodeURIComponent(match.uid)}` as never)
+                    }
+                  />
+                  {idx < datingMatches.length - 1 ? (
+                    <View style={[styles.separator, { backgroundColor: colors.border }]} />
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
         {recentEncounters.length > 0 ? (
           <View style={{ marginBottom: 20 }}>
             <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
@@ -623,6 +673,41 @@ function ConnectionsScreen() {
       <ScanFab onPress={handleScan} />
 
     </View>
+  );
+}
+
+function DatingMatchRow({
+  match,
+  colors,
+  t,
+  onPress,
+}: {
+  match: DatingMatchItem;
+  colors: ReturnType<typeof useColors>;
+  t: (k: string, opts?: Record<string, unknown>) => string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={t("dating.chat")}
+      style={({ pressed }) => [
+        styles.row,
+        { opacity: pressed ? 0.72 : 1, minHeight: 68 },
+      ]}
+    >
+      <Avatar uri={match.photoUrl} size={50} />
+      <View style={styles.body}>
+        <Text style={[styles.name, { color: colors.foreground }]} numberOfLines={1}>
+          {match.displayName}, {match.age}
+        </Text>
+        <Text style={[styles.mutedPreview, { color: colors.mutedForeground }]} numberOfLines={1}>
+          {t("dating.mutualMatch")}
+        </Text>
+      </View>
+      <Feather name="message-circle" size={19} color={colors.primary} />
+    </Pressable>
   );
 }
 
@@ -1056,6 +1141,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   name: { fontFamily: "Inter_700Bold", fontSize: 16, flexShrink: 1 },
+  mutedPreview: { fontFamily: "Inter_400Regular", fontSize: 13 },
   ratingPill: {
     flexDirection: "row",
     alignItems: "center",

@@ -34,6 +34,11 @@ const recursiveDeleteSpy = vi.hoisted(() => vi.fn().mockResolvedValue(undefined)
 const adminDbMock = vi.hoisted(() =>
   vi.fn(() => ({
     recursiveDelete: recursiveDeleteSpy,
+    collectionGroup: vi.fn(() => ({
+      where: vi.fn(() => ({
+        get: vi.fn().mockResolvedValue({ docs: [] }),
+      })),
+    })),
     collection: vi.fn(() => ({
       doc: vi.fn(() => ({
         // Used by deleteFirestoreUserData (user sub-collections).
@@ -114,6 +119,11 @@ vi.mock("@workspace/db", () => ({
     userUid: "userUid",
     actorUid: "actorUid",
   },
+  datingProfilesTable: { _name: "dating_profiles" },
+  datingPresenceTable: { _name: "dating_presence" },
+  datingSwipesTable: { _name: "dating_swipes" },
+  datingMatchesTable: { _name: "dating_matches" },
+  datingBlocksTable: { _name: "dating_blocks" },
 }));
 
 vi.mock("drizzle-orm", () => ({
@@ -210,6 +220,27 @@ describe("deleteUserData — Postgres cleanup", () => {
     await deleteUserData("uid-alice");
 
     expect(tables).toContain(profilesTable);
+  });
+
+  it("deletes Dating data and reciprocal Firestore match mirrors", async () => {
+    const { tables } = captureDeletedTables();
+    const {
+      datingProfilesTable,
+      datingPresenceTable,
+      datingSwipesTable,
+      datingMatchesTable,
+      datingBlocksTable,
+    } = await import("@workspace/db");
+
+    await deleteUserData("uid-dating");
+
+    expect(tables).toContain(datingProfilesTable);
+    expect(tables).toContain(datingPresenceTable);
+    expect(tables).toContain(datingSwipesTable);
+    expect(tables).toContain(datingMatchesTable);
+    expect(tables).toContain(datingBlocksTable);
+    const firestore = adminDbMock.mock.results[0]!.value;
+    expect(firestore.collectionGroup).toHaveBeenCalledWith("dating_matches");
   });
 
   it("deletes hub checkins", async () => {

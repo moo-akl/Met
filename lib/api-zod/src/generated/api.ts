@@ -525,6 +525,231 @@ export const UpdatePresenceResponse = zod.object({
 
 
 /**
+ * @summary Get the authenticated user's private dating profile
+ */
+export const getDatingProfileResponseAgeMin = 18;
+export const getDatingProfileResponseAgeMax = 100;
+
+export const getDatingProfileResponseMinAgeMin = 18;
+export const getDatingProfileResponseMinAgeMax = 99;
+
+export const getDatingProfileResponseMaxAgeMin = 18;
+export const getDatingProfileResponseMaxAgeMax = 100;
+
+export const getDatingProfileResponseMaxDistanceKmMax = 100;
+
+
+
+export const GetDatingProfileResponse = zod.object({
+  "hasProfile": zod.boolean(),
+  "isActive": zod.boolean(),
+  "birthDate": zod.coerce.date().nullable().describe('Private to the authenticated user; never returned in candidate or match lists.'),
+  "age": zod.number().int().min(getDatingProfileResponseAgeMin).max(getDatingProfileResponseAgeMax).nullable(),
+  "gender": zod.union([zod.enum(['woman', 'man', 'nonbinary', 'another']),zod.null()]),
+  "interestedIn": zod.array(zod.enum(['woman', 'man', 'nonbinary', 'another'])),
+  "minAge": zod.number().int().min(getDatingProfileResponseMinAgeMin).max(getDatingProfileResponseMinAgeMax),
+  "maxAge": zod.number().int().min(getDatingProfileResponseMaxAgeMin).max(getDatingProfileResponseMaxAgeMax),
+  "maxDistanceKm": zod.number().int().min(1).max(getDatingProfileResponseMaxDistanceKmMax)
+})
+
+
+/**
+ * @summary Create or update an opted-in dating profile
+ */
+
+export const saveDatingProfileBodyMinAgeMin = 18;
+export const saveDatingProfileBodyMinAgeMax = 99;
+
+export const saveDatingProfileBodyMaxAgeMin = 18;
+export const saveDatingProfileBodyMaxAgeMax = 100;
+
+export const saveDatingProfileBodyMaxDistanceKmMax = 100;
+
+
+
+export const SaveDatingProfileBody = zod.object({
+  "birthDate": zod.coerce.date().describe('Private date used only for age eligibility and filters.'),
+  "gender": zod.enum(['woman', 'man', 'nonbinary', 'another']),
+  "interestedIn": zod.array(zod.enum(['woman', 'man', 'nonbinary', 'another'])).min(1),
+  "minAge": zod.number().int().min(saveDatingProfileBodyMinAgeMin).max(saveDatingProfileBodyMinAgeMax),
+  "maxAge": zod.number().int().min(saveDatingProfileBodyMaxAgeMin).max(saveDatingProfileBodyMaxAgeMax),
+  "maxDistanceKm": zod.number().int().min(1).max(saveDatingProfileBodyMaxDistanceKmMax),
+  "confirmAdult": zod.boolean().describe('User confirms they are at least 18 years old.')
+})
+
+export const saveDatingProfileResponseAgeMin = 18;
+export const saveDatingProfileResponseAgeMax = 100;
+
+export const saveDatingProfileResponseMinAgeMin = 18;
+export const saveDatingProfileResponseMinAgeMax = 99;
+
+export const saveDatingProfileResponseMaxAgeMin = 18;
+export const saveDatingProfileResponseMaxAgeMax = 100;
+
+export const saveDatingProfileResponseMaxDistanceKmMax = 100;
+
+
+
+export const SaveDatingProfileResponse = zod.object({
+  "hasProfile": zod.boolean(),
+  "isActive": zod.boolean(),
+  "birthDate": zod.coerce.date().nullable().describe('Private to the authenticated user; never returned in candidate or match lists.'),
+  "age": zod.number().int().min(saveDatingProfileResponseAgeMin).max(saveDatingProfileResponseAgeMax).nullable(),
+  "gender": zod.union([zod.enum(['woman', 'man', 'nonbinary', 'another']),zod.null()]),
+  "interestedIn": zod.array(zod.enum(['woman', 'man', 'nonbinary', 'another'])),
+  "minAge": zod.number().int().min(saveDatingProfileResponseMinAgeMin).max(saveDatingProfileResponseMinAgeMax),
+  "maxAge": zod.number().int().min(saveDatingProfileResponseMaxAgeMin).max(saveDatingProfileResponseMaxAgeMax),
+  "maxDistanceKm": zod.number().int().min(1).max(saveDatingProfileResponseMaxDistanceKmMax)
+})
+
+
+/**
+ * @summary Pause or resume dating discovery
+ */
+export const UpdateDatingStatusBody = zod.object({
+  "isActive": zod.boolean()
+})
+
+export const updateDatingStatusResponseAgeMin = 18;
+export const updateDatingStatusResponseAgeMax = 100;
+
+export const updateDatingStatusResponseMinAgeMin = 18;
+export const updateDatingStatusResponseMinAgeMax = 99;
+
+export const updateDatingStatusResponseMaxAgeMin = 18;
+export const updateDatingStatusResponseMaxAgeMax = 100;
+
+export const updateDatingStatusResponseMaxDistanceKmMax = 100;
+
+
+
+export const UpdateDatingStatusResponse = zod.object({
+  "hasProfile": zod.boolean(),
+  "isActive": zod.boolean(),
+  "birthDate": zod.coerce.date().nullable().describe('Private to the authenticated user; never returned in candidate or match lists.'),
+  "age": zod.number().int().min(updateDatingStatusResponseAgeMin).max(updateDatingStatusResponseAgeMax).nullable(),
+  "gender": zod.union([zod.enum(['woman', 'man', 'nonbinary', 'another']),zod.null()]),
+  "interestedIn": zod.array(zod.enum(['woman', 'man', 'nonbinary', 'another'])),
+  "minAge": zod.number().int().min(updateDatingStatusResponseMinAgeMin).max(updateDatingStatusResponseMinAgeMax),
+  "maxAge": zod.number().int().min(updateDatingStatusResponseMaxAgeMin).max(updateDatingStatusResponseMaxAgeMax),
+  "maxDistanceKm": zod.number().int().min(1).max(updateDatingStatusResponseMaxDistanceKmMax)
+})
+
+
+/**
+ * @summary Leave Dating and remove its profile and matches
+ */
+export const DeleteDatingProfileResponse = zod.void()
+
+
+/**
+ * Requires an active Dating profile and foreground location. The server
+ * stores only a rounded, short-lived location and returns a coarse
+ * distance bucket, never coordinates or exact distances.
+ * @summary Find nearby, mutually compatible Dating profiles
+ */
+export const getDatingCandidatesQueryLatMin = -90;
+export const getDatingCandidatesQueryLatMax = 90;
+
+export const getDatingCandidatesQueryLngMin = -180;
+export const getDatingCandidatesQueryLngMax = 180;
+
+
+
+export const GetDatingCandidatesQueryParams = zod.object({
+  "lat": zod.coerce.number().min(getDatingCandidatesQueryLatMin).max(getDatingCandidatesQueryLatMax),
+  "lng": zod.coerce.number().min(getDatingCandidatesQueryLngMin).max(getDatingCandidatesQueryLngMax)
+})
+
+export const getDatingCandidatesResponseAgeMin = 18;
+export const getDatingCandidatesResponseAgeMax = 100;
+
+
+
+
+export const GetDatingCandidatesResponseItem = zod.object({
+  "uid": zod.string(),
+  "displayName": zod.string(),
+  "photoUrl": zod.string().nullable(),
+  "bio": zod.string().nullable(),
+  "age": zod.number().int().min(getDatingCandidatesResponseAgeMin).max(getDatingCandidatesResponseAgeMax),
+  "interests": zod.array(zod.string()),
+  "approximateDistanceKm": zod.number().int().min(1).describe('Coarse display bucket, not exact distance.')
+})
+export const GetDatingCandidatesResponse = zod.array(GetDatingCandidatesResponseItem)
+
+
+/**
+ * @summary Pass or like a Dating candidate
+ */
+export const swipeDatingCandidateBodyTargetUidMax = 128;
+
+
+
+export const SwipeDatingCandidateBody = zod.object({
+  "targetUid": zod.string().min(1).max(swipeDatingCandidateBodyTargetUidMax),
+  "direction": zod.enum(['like', 'pass'])
+})
+
+export const SwipeDatingCandidateResponse = zod.object({
+  "peerUid": zod.string(),
+  "matched": zod.boolean()
+})
+
+
+/**
+ * @summary List the authenticated user's mutual Dating matches
+ */
+export const getDatingMatchesResponseAgeMin = 18;
+export const getDatingMatchesResponseAgeMax = 100;
+
+
+
+export const GetDatingMatchesResponseItem = zod.object({
+  "uid": zod.string(),
+  "displayName": zod.string(),
+  "photoUrl": zod.string().nullable(),
+  "age": zod.number().int().min(getDatingMatchesResponseAgeMin).max(getDatingMatchesResponseAgeMax),
+  "matchedAt": zod.coerce.date()
+})
+export const GetDatingMatchesResponse = zod.array(GetDatingMatchesResponseItem)
+
+
+/**
+ * @summary Block a Dating user and end their match
+ */
+export const blockDatingUserBodyTargetUidMax = 128;
+
+
+
+export const BlockDatingUserBody = zod.object({
+  "targetUid": zod.string().min(1).max(blockDatingUserBodyTargetUidMax)
+})
+
+export const BlockDatingUserResponse = zod.void()
+
+
+/**
+ * @summary Report a Dating profile for review
+ */
+export const reportDatingUserBodyTargetUidMax = 128;
+
+export const reportDatingUserBodyDetailsMax = 2000;
+
+
+
+export const ReportDatingUserBody = zod.object({
+  "targetUid": zod.string().min(1).max(reportDatingUserBodyTargetUidMax),
+  "reason": zod.enum(['inappropriate', 'harassment', 'spam', 'underage', 'other']),
+  "details": zod.string().max(reportDatingUserBodyDetailsMax).optional()
+})
+
+export const ReportDatingUserResponse = zod.object({
+  "id": zod.string()
+})
+
+
+/**
  * Upserts a reveal request between the authenticated user (sender) and
  * the recipient. If a row already exists for this pair it is reset to
  * `pending` with a fresh `createdAt` and the new optional message.

@@ -1,6 +1,11 @@
 import { Router } from "express";
 import { and, eq, or, sql } from "drizzle-orm";
-import { db, profilesTable, revealRequestsTable } from "@workspace/db";
+import {
+  db,
+  datingMatchesTable,
+  profilesTable,
+  revealRequestsTable,
+} from "@workspace/db";
 import { requireUid } from "../middlewares/requireUid";
 import { createUserRateLimiter } from "../middlewares/rateLimit";
 import { sendPushWithStatus } from "../lib/push";
@@ -81,6 +86,20 @@ router.post("/chats/notify", requireUid, chatNotifyLimit, async (req, res) => {
       return;
     }
 
+    const uidA = callerUid < recipientUid ? callerUid : recipientUid;
+    const uidB = callerUid < recipientUid ? recipientUid : callerUid;
+    const [datingMatch] = await db
+      .select({ uidA: datingMatchesTable.uidA })
+      .from(datingMatchesTable)
+      .where(
+        and(
+          eq(datingMatchesTable.uidA, uidA),
+          eq(datingMatchesTable.uidB, uidB),
+          eq(datingMatchesTable.status, "active"),
+        ),
+      )
+      .limit(1);
+
     const senderName = callerRow[0]?.displayName ?? "Someone";
     const body = text.length > 0 ? text.slice(0, 200) : "📷 Photo";
 
@@ -90,6 +109,7 @@ router.post("/chats/notify", requireUid, chatNotifyLimit, async (req, res) => {
       data: {
         type: "chat_message",
         chatPeerUid,
+        ...(datingMatch ? { chatType: "dating" } : {}),
       },
     });
 

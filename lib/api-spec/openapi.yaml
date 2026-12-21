@@ -533,6 +533,218 @@ paths:
               schema:
                 $ref: "#/components/schemas/PresenceRecord"
 
+  /dating/profile:
+    get:
+      operationId: getDatingProfile
+      tags: [dating]
+      summary: Get the authenticated user's private dating profile
+      security:
+        - MetUid: []
+      responses:
+        "200":
+          description: Profile state, or an incomplete profile state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatingProfileState"
+    put:
+      operationId: saveDatingProfile
+      tags: [dating]
+      summary: Create or update an opted-in dating profile
+      security:
+        - MetUid: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DatingProfileInput"
+      responses:
+        "200":
+          description: Saved profile state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatingProfileState"
+        "400":
+          description: Profile preferences are invalid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: User is not eligible for Dating
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      operationId: updateDatingStatus
+      tags: [dating]
+      summary: Pause or resume dating discovery
+      security:
+        - MetUid: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DatingStatusInput"
+      responses:
+        "200":
+          description: Updated profile state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatingProfileState"
+        "404":
+          description: Dating profile not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteDatingProfile
+      tags: [dating]
+      summary: Leave Dating and remove its profile and matches
+      security:
+        - MetUid: []
+      responses:
+        "204":
+          description: Dating profile removed
+
+  /dating/candidates:
+    get:
+      operationId: getDatingCandidates
+      tags: [dating]
+      summary: Find nearby, mutually compatible Dating profiles
+      description: |
+        Requires an active Dating profile and foreground location. The server
+        stores only a rounded, short-lived location and returns a coarse
+        distance bucket, never coordinates or exact distances.
+      security:
+        - MetUid: []
+      parameters:
+        - name: lat
+          in: query
+          required: true
+          schema: { type: number, minimum: -90, maximum: 90 }
+        - name: lng
+          in: query
+          required: true
+          schema: { type: number, minimum: -180, maximum: 180 }
+      responses:
+        "200":
+          description: Compatible candidates ordered by distance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatingCandidatesResponse"
+        "403":
+          description: Dating profile is not active
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /dating/swipes:
+    post:
+      operationId: swipeDatingCandidate
+      tags: [dating]
+      summary: Pass or like a Dating candidate
+      security:
+        - MetUid: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DatingSwipeInput"
+      responses:
+        "200":
+          description: Swipe recorded; includes mutual match state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatingSwipeResult"
+        "404":
+          description: Candidate is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Swipe limit reached
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /dating/matches:
+    get:
+      operationId: getDatingMatches
+      tags: [dating]
+      summary: List the authenticated user's mutual Dating matches
+      security:
+        - MetUid: []
+      responses:
+        "200":
+          description: Active mutual matches
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatingMatchesResponse"
+
+  /dating/blocks:
+    post:
+      operationId: blockDatingUser
+      tags: [dating]
+      summary: Block a Dating user and end their match
+      security:
+        - MetUid: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DatingBlockInput"
+      responses:
+        "204":
+          description: User blocked
+        "400":
+          description: Invalid target
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /dating/reports:
+    post:
+      operationId: reportDatingUser
+      tags: [dating]
+      summary: Report a Dating profile for review
+      security:
+        - MetUid: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DatingReportInput"
+      responses:
+        "200":
+          description: Report was already submitted by this user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatingReportResult"
+        "201":
+          description: Report submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatingReportResult"
+
   /reveals:
     post:
       operationId: createRevealRequest
@@ -6341,6 +6553,129 @@ components:
           type: string
       required:
         - message
+    DatingGender:
+      type: string
+      enum: [woman, man, nonbinary, another]
+    DatingProfileInput:
+      type: object
+      additionalProperties: false
+      required: [birthDate, gender, interestedIn, minAge, maxAge, maxDistanceKm, confirmAdult]
+      properties:
+        birthDate:
+          type: string
+          format: date
+          description: Private date used only for age eligibility and filters.
+        gender:
+          $ref: "#/components/schemas/DatingGender"
+        interestedIn:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/DatingGender"
+        minAge: { type: integer, minimum: 18, maximum: 99 }
+        maxAge: { type: integer, minimum: 18, maximum: 100 }
+        maxDistanceKm: { type: integer, minimum: 1, maximum: 100 }
+        confirmAdult:
+          type: boolean
+          description: User confirms they are at least 18 years old.
+    DatingStatusInput:
+      type: object
+      additionalProperties: false
+      required: [isActive]
+      properties:
+        isActive: { type: boolean }
+    DatingProfileState:
+      type: object
+      required: [hasProfile, isActive, birthDate, age, gender, interestedIn, minAge, maxAge, maxDistanceKm]
+      properties:
+        hasProfile: { type: boolean }
+        isActive: { type: boolean }
+        birthDate:
+          type: ["string", "null"]
+          format: date
+          description: Private to the authenticated user; never returned in candidate or match lists.
+        age: { type: ["integer", "null"], minimum: 18, maximum: 100 }
+        gender:
+          oneOf:
+            - $ref: "#/components/schemas/DatingGender"
+            - type: "null"
+        interestedIn:
+          type: array
+          items:
+            $ref: "#/components/schemas/DatingGender"
+        minAge: { type: integer, minimum: 18, maximum: 99 }
+        maxAge: { type: integer, minimum: 18, maximum: 100 }
+        maxDistanceKm: { type: integer, minimum: 1, maximum: 100 }
+    DatingCandidate:
+      type: object
+      required: [uid, displayName, photoUrl, bio, age, interests, approximateDistanceKm]
+      properties:
+        uid: { type: string }
+        displayName: { type: string }
+        photoUrl: { type: ["string", "null"] }
+        bio: { type: ["string", "null"] }
+        age: { type: integer, minimum: 18, maximum: 100 }
+        interests:
+          type: array
+          items: { type: string }
+        approximateDistanceKm:
+          type: integer
+          minimum: 1
+          description: Coarse display bucket, not exact distance.
+    DatingCandidatesResponse:
+      type: array
+      items:
+        $ref: "#/components/schemas/DatingCandidate"
+    DatingSwipeInput:
+      type: object
+      additionalProperties: false
+      required: [targetUid, direction]
+      properties:
+        targetUid: { type: string, minLength: 1, maxLength: 128 }
+        direction:
+          type: string
+          enum: [like, pass]
+    DatingSwipeResult:
+      type: object
+      required: [peerUid, matched]
+      properties:
+        peerUid: { type: string }
+        matched: { type: boolean }
+    DatingMatchItem:
+      type: object
+      required: [uid, displayName, photoUrl, age, matchedAt]
+      properties:
+        uid: { type: string }
+        displayName: { type: string }
+        photoUrl: { type: ["string", "null"] }
+        age: { type: integer, minimum: 18, maximum: 100 }
+        matchedAt: { type: string, format: date-time }
+    DatingMatchesResponse:
+      type: array
+      items:
+        $ref: "#/components/schemas/DatingMatchItem"
+    DatingBlockInput:
+      type: object
+      additionalProperties: false
+      required: [targetUid]
+      properties:
+        targetUid: { type: string, minLength: 1, maxLength: 128 }
+    DatingReportInput:
+      type: object
+      additionalProperties: false
+      required: [targetUid, reason]
+      properties:
+        targetUid: { type: string, minLength: 1, maxLength: 128 }
+        reason:
+          type: string
+          enum: [inappropriate, harassment, spam, underage, other]
+        details: { type: string, maxLength: 2000 }
+    DatingReportResult:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
     VenueActivation:
       type: object
       required:

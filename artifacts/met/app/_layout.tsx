@@ -316,7 +316,10 @@ function ChatBannerController({
         if (data.type !== "chat_message" || !data.chatPeerUid) return;
 
         const currentPath = pathnameRef.current;
-        const chatPathPrefix = `/chat/${data.chatPeerUid}`;
+        const chatPathPrefix =
+          data.chatType === "dating"
+            ? `/dating-chat/${encodeURIComponent(data.chatPeerUid)}`
+            : `/chat/${encodeURIComponent(data.chatPeerUid)}`;
         if (
           currentPath === chatPathPrefix ||
           currentPath.startsWith(`${chatPathPrefix}/`)
@@ -333,6 +336,7 @@ function ChatBannerController({
 
         setChatBanner({
           chatPeerUid: data.chatPeerUid,
+          chatType: data.chatType,
           senderName: title,
           messagePreview: body,
           avatarUrl,
@@ -640,6 +644,7 @@ function RootLayoutNav() {
       <Stack.Screen name="permissions" />
       <Stack.Screen name="v/[placeId]" options={{ animation: "fade" }} />
       <Stack.Screen name="event-invite/[token]" options={{ animation: "fade" }} />
+      <Stack.Screen name="dating-chat/[id]" options={{ animation: "slide_from_right" }} />
       <Stack.Screen
         name="event-chat/[id]"
         options={{ presentation: "card", animation: "slide_from_right" }}
@@ -814,9 +819,13 @@ export default function RootLayout() {
   }, [pathname]);
 
   const handleBannerNavigate = useCallback(
-    (chatPeerUid: string) => {
+    (chatPeerUid: string, chatType?: "dating") => {
       try {
-        router.push(`/chat/${chatPeerUid}` as never);
+        router.push(
+          chatType === "dating"
+            ? (`/dating-chat/${encodeURIComponent(chatPeerUid)}` as never)
+            : (`/chat/${encodeURIComponent(chatPeerUid)}` as never),
+        );
       } catch (err) {
         console.warn("[notifications] banner nav failed", err);
       }

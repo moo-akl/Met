@@ -134,6 +134,171 @@ export interface Error {
   message: string;
 }
 
+export type DatingGender = typeof DatingGender[keyof typeof DatingGender];
+
+
+export const DatingGender = {
+  woman: 'woman',
+  man: 'man',
+  nonbinary: 'nonbinary',
+  another: 'another',
+} as const;
+
+export interface DatingProfileInput {
+  /** Private date used only for age eligibility and filters. */
+  birthDate: string;
+  gender: DatingGender;
+  /** @minItems 1 */
+  interestedIn: DatingGender[];
+  /**
+     * @minimum 18
+     * @maximum 99
+     */
+  minAge: number;
+  /**
+     * @minimum 18
+     * @maximum 100
+     */
+  maxAge: number;
+  /**
+     * @minimum 1
+     * @maximum 100
+     */
+  maxDistanceKm: number;
+  /** User confirms they are at least 18 years old. */
+  confirmAdult: boolean;
+}
+
+export interface DatingStatusInput {
+  isActive: boolean;
+}
+
+export interface DatingProfileState {
+  hasProfile: boolean;
+  isActive: boolean;
+  /**
+     * Private to the authenticated user; never returned in candidate or match lists.
+     * @nullable
+     */
+  birthDate: string | null;
+  /**
+     * @minimum 18
+     * @maximum 100
+     * @nullable
+     */
+  age: number | null;
+  gender: DatingGender | null;
+  interestedIn: DatingGender[];
+  /**
+     * @minimum 18
+     * @maximum 99
+     */
+  minAge: number;
+  /**
+     * @minimum 18
+     * @maximum 100
+     */
+  maxAge: number;
+  /**
+     * @minimum 1
+     * @maximum 100
+     */
+  maxDistanceKm: number;
+}
+
+export interface DatingCandidate {
+  uid: string;
+  displayName: string;
+  /** @nullable */
+  photoUrl: string | null;
+  /** @nullable */
+  bio: string | null;
+  /**
+     * @minimum 18
+     * @maximum 100
+     */
+  age: number;
+  interests: string[];
+  /**
+     * Coarse display bucket, not exact distance.
+     * @minimum 1
+     */
+  approximateDistanceKm: number;
+}
+
+export type DatingCandidatesResponse = DatingCandidate[];
+
+export type DatingSwipeInputDirection = typeof DatingSwipeInputDirection[keyof typeof DatingSwipeInputDirection];
+
+
+export const DatingSwipeInputDirection = {
+  like: 'like',
+  pass: 'pass',
+} as const;
+
+export interface DatingSwipeInput {
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  targetUid: string;
+  direction: DatingSwipeInputDirection;
+}
+
+export interface DatingSwipeResult {
+  peerUid: string;
+  matched: boolean;
+}
+
+export interface DatingMatchItem {
+  uid: string;
+  displayName: string;
+  /** @nullable */
+  photoUrl: string | null;
+  /**
+     * @minimum 18
+     * @maximum 100
+     */
+  age: number;
+  matchedAt: string;
+}
+
+export type DatingMatchesResponse = DatingMatchItem[];
+
+export interface DatingBlockInput {
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  targetUid: string;
+}
+
+export type DatingReportInputReason = typeof DatingReportInputReason[keyof typeof DatingReportInputReason];
+
+
+export const DatingReportInputReason = {
+  inappropriate: 'inappropriate',
+  harassment: 'harassment',
+  spam: 'spam',
+  underage: 'underage',
+  other: 'other',
+} as const;
+
+export interface DatingReportInput {
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  targetUid: string;
+  reason: DatingReportInputReason;
+  /** @maxLength 2000 */
+  details?: string;
+}
+
+export interface DatingReportResult {
+  id: string;
+}
+
 /**
  * @nullable
  */
@@ -4891,6 +5056,19 @@ export type DeleteVenueGuestbookEntry200 = {
 
 export type SyncMyNotificationPreferences200 = {
   success: boolean;
+};
+
+export type GetDatingCandidatesParams = {
+/**
+ * @minimum -90
+ * @maximum 90
+ */
+lat: number;
+/**
+ * @minimum -180
+ * @maximum 180
+ */
+lng: number;
 };
 
 export type NearbyPresenceParams = {

@@ -32,6 +32,11 @@ import {
   communityEventHostRatingsTable,
   eventAttendanceTable,
   eventAttendanceCorrectionsTable,
+  datingProfilesTable,
+  datingPresenceTable,
+  datingSwipesTable,
+  datingMatchesTable,
+  datingBlocksTable,
 } from "@workspace/db";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { adminAuth, adminDb, adminStorage } from "./firebaseAdmin";
@@ -242,6 +247,27 @@ async function deletePostgresUserData(uid: string, accountId?: string): Promise<
         ),
       );
     await tx
+      .delete(datingSwipesTable)
+      .where(
+        or(
+          eq(datingSwipesTable.actorUid, uid),
+          eq(datingSwipesTable.targetUid, uid),
+        ),
+      );
+    await tx
+      .delete(datingMatchesTable)
+      .where(or(eq(datingMatchesTable.uidA, uid), eq(datingMatchesTable.uidB, uid)));
+    await tx
+      .delete(datingBlocksTable)
+      .where(
+        or(
+          eq(datingBlocksTable.blockerUid, uid),
+          eq(datingBlocksTable.blockedUid, uid),
+        ),
+      );
+    await tx.delete(datingPresenceTable).where(eq(datingPresenceTable.uid, uid));
+    await tx.delete(datingProfilesTable).where(eq(datingProfilesTable.uid, uid));
+    await tx
       .delete(encountersTable)
       .where(
         or(
@@ -272,6 +298,27 @@ async function deleteFirestoreUserData(uid: string): Promise<void> {
   // Bookmarks are private account data, not public visit history.
   await fsDb.recursiveDelete(fsDb.collection("savedPlaces").doc(uid));
   const userRef = fsDb.collection("users").doc(uid);
+
+  // Dating match mirrors authorize Dating-only chat access in Firestore.
+  // Remove the user's own mirrors and every reciprocal copy before account
+  // deletion completes, so a stale mirror cannot keep a chat authorized.
+  const reciprocalDatingMatches = await fsDb
+    .collectionGroup("dating_matches")
+    .where("peerUid", "==", uid)
+    .get();
+  const datingMatchRefs = new Map(
+    reciprocalDatingMatches.docs.map((doc) => [doc.ref.path, doc.ref]),
+  );
+  const ownDatingMatches = await userRef
+    .collection("dating_matches")
+    .listDocuments();
+  for (const ref of ownDatingMatches) datingMatchRefs.set(ref.path, ref);
+  const matchRefs = [...datingMatchRefs.values()];
+  for (let i = 0; i < matchRefs.length; i += 500) {
+    const batch = fsDb.batch();
+    matchRefs.slice(i, i + 500).forEach((ref) => batch.delete(ref));
+    await batch.commit();
+  }
 
   for (const subcollection of ["met_people", "requests"] as const) {
     const docs = await userRef.collection(subcollection).listDocuments();

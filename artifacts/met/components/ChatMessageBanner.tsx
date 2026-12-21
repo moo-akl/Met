@@ -17,6 +17,7 @@ const SLIDE_DURATION_MS = 280;
 
 export type ChatBannerPayload = {
   chatPeerUid: string;
+  chatType?: "dating";
   senderName: string;
   messagePreview: string;
   avatarUrl?: string | null;
@@ -24,7 +25,7 @@ export type ChatBannerPayload = {
 
 type Props = {
   payload: ChatBannerPayload | null;
-  onNavigate: (chatPeerUid: string) => void;
+  onNavigate: (chatPeerUid: string, chatType?: "dating") => void;
   onDismiss: () => void;
 };
 
@@ -72,7 +73,7 @@ export function ChatMessageBanner({ payload, onNavigate, onDismiss }: Props) {
     if (autoHideTimer.current) clearTimeout(autoHideTimer.current);
     visibleRef.current = false;
     onDismiss();
-    onNavigate(payload.chatPeerUid);
+    onNavigate(payload.chatPeerUid, payload.chatType);
   };
 
   return (

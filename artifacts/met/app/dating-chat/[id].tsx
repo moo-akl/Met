@@ -1,0 +1,271 @@
+import { Feather } from "@expo/vector-icons";
+import { getDatingMatches, getGetDatingMatchesQueryKey } from "@workspace/api-client-react";
+import { useQuery } from "@tanstack/react-query";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { Avatar } from "@/components/Avatar";
+import { useApp } from "@/contexts/AppContext";
+import { useColors } from "@/hooks/useColors";
+import { useT } from "@/lib/i18n";
+import {
+  markChatRead,
+  sendMessage,
+  subscribeToMessages,
+  type ChatMessage,
+} from "@/lib/firestore/chat";
+
+const MAX_MESSAGE_LENGTH = 500;
+
+export default function DatingChatScreen() {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { t } = useT();
+  const { authedUid } = useApp();
+  const params = useLocalSearchParams<{ id: string | string[] }>();
+  const peerUid = Array.isArray(params.id) ? params.id[0] : params.id;
+  const matchesQuery = useQuery({
+    queryKey: getGetDatingMatchesQueryKey(),
+    queryFn: () => getDatingMatches(),
+    enabled: !!authedUid,
+    staleTime: 0,
+  });
+  const match = useMemo(
+    () => matchesQuery.data?.find((item) => item.uid === peerUid),
+    [matchesQuery.data, peerUid],
+  );
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [text, setText] = useState("");
+  const [isSending, setIsSending] = useState(false);
+  const listRef = useRef<FlatList<ChatMessage>>(null);
+  const myUid = authedUid ?? "";
+
+  useEffect(() => {
+    if (!myUid || !peerUid || !match) return;
+    let cancelled = false;
+    let unsubscribe: (() => void) | null = null;
+    void subscribeToMessages(myUid, peerUid, (nextMessages) => {
+      if (cancelled) return;
+      setMessages(nextMessages);
+      void markChatRead(myUid, peerUid);
+    }).then((stop) => {
+      if (cancelled) stop();
+      else unsubscribe = stop;
+    });
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
+  }, [myUid, peerUid, match]);
+
+  useEffect(() => {
+    if (messages.length > 0) {
+      requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
+    }
+  }, [messages.length]);
+
+  const handleSend = async () => {
+    const trimmed = text.trim();
+    if (!trimmed || !myUid || !peerUid || !match || isSending) return;
+    setIsSending(true);
+    const error = await sendMessage(myUid, peerUid, trimmed);
+    setIsSending(false);
+    if (error) {
+      Alert.alert(t("common.error"), t("common.tryAgain"));
+      return;
+    }
+    setText("");
+  };
+
+  if (matchesQuery.isLoading) {
+    return (
+      <View style={[styles.screen, styles.center, { backgroundColor: colors.background }]}>
+        <Stack.Screen options={{ headerShown: false }} />
+        <ActivityIndicator color={colors.primary} />
+      </View>
+    );
+  }
+
+  if (!match) {
+    return (
+      <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: insets.top + 20 }]}>
+        <Stack.Screen options={{ headerShown: false }} />
+        <Pressable onPress={() => router.back()} style={styles.backButton}>
+          <Feather name="arrow-left" size={22} color={colors.foreground} />
+          <Text style={[styles.backLabel, { color: colors.foreground }]}>{t("common.back")}</Text>
+        </Pressable>
+        <View style={styles.center}>
+          <Feather name="heart" size={28} color={colors.mutedForeground} />
+          <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
+            {t("dating.noMatches")}
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <KeyboardAvoidingView
+      style={[styles.screen, { backgroundColor: colors.background }]}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      keyboardVerticalOffset={0}
+    >
+      <Stack.Screen options={{ headerShown: false }} />
+      <View
+        style={[
+          styles.header,
+          {
+            paddingTop: insets.top + 8,
+            backgroundColor: colors.card,
+            borderBottomColor: colors.border,
+          },
+        ]}
+      >
+        <Pressable onPress={() => router.back()} style={styles.headerButton} accessibilityLabel={t("common.back")}>
+          <Feather name="arrow-left" size={22} color={colors.foreground} />
+        </Pressable>
+        <Avatar uri={match.photoUrl} size={40} />
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.name, { color: colors.foreground }]} numberOfLines={1}>
+            {match.displayName}
+          </Text>
+          <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
+            {t("dating.mutualMatch")}
+          </Text>
+        </View>
+        <Pressable
+          onPress={() => router.push("/(tabs)/connections" as never)}
+          style={styles.headerButton}
+          accessibilityLabel={t("tabs.connections")}
+        >
+          <Feather name="users" size={20} color={colors.mutedForeground} />
+        </Pressable>
+      </View>
+
+      <FlatList
+        ref={listRef}
+        data={messages}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={[
+          styles.messageList,
+          { paddingBottom: insets.bottom + 18 },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        ListEmptyComponent={
+          <View style={styles.emptyConversation}>
+            <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
+              {t("dating.matchedBody", { name: match.displayName })}
+            </Text>
+          </View>
+        }
+        renderItem={({ item }) => {
+          const mine = item.from === myUid;
+          return (
+            <View
+              style={[
+                styles.messageRow,
+                { justifyContent: mine ? "flex-end" : "flex-start" },
+              ]}
+            >
+              <View
+                style={[
+                  styles.messageBubble,
+                  {
+                    backgroundColor: mine ? colors.primary : colors.card,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <Text style={[styles.messageText, { color: mine ? "#fff" : colors.foreground }]}>
+                  {item.deleted ? t("common.delete") : item.text}
+                </Text>
+              </View>
+            </View>
+          );
+        }}
+        onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
+      />
+
+      <View
+        style={[
+          styles.composer,
+          {
+            paddingBottom: Math.max(insets.bottom, 10),
+            borderTopColor: colors.border,
+            backgroundColor: colors.card,
+          },
+        ]}
+      >
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          maxLength={MAX_MESSAGE_LENGTH}
+          placeholder={t("dating.chat")}
+          placeholderTextColor={colors.mutedForeground}
+          style={[
+            styles.input,
+            { color: colors.foreground, backgroundColor: colors.muted },
+          ]}
+          multiline
+          maxFontSizeMultiplier={1.2}
+        />
+        <Pressable
+          onPress={() => void handleSend()}
+          disabled={!text.trim() || isSending}
+          accessibilityLabel={t("common.send")}
+          style={[
+            styles.sendButton,
+            {
+              backgroundColor: text.trim() ? colors.primary : colors.muted,
+              opacity: isSending ? 0.7 : 1,
+            },
+          ]}
+        >
+          {isSending ? (
+            <ActivityIndicator color="#fff" size="small" />
+          ) : (
+            <Feather
+              name="send"
+              size={18}
+              color={text.trim() ? "#fff" : colors.mutedForeground}
+            />
+          )}
+        </Pressable>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
+  header: { minHeight: 64, paddingHorizontal: 14, paddingBottom: 10, borderBottomWidth: 1, flexDirection: "row", alignItems: "center", gap: 10 },
+  headerButton: { width: 38, height: 42, alignItems: "center", justifyContent: "center" },
+  backButton: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 18 },
+  backLabel: { fontFamily: "Inter_500Medium", fontSize: 15 },
+  name: { fontFamily: "Inter_600SemiBold", fontSize: 16 },
+  subtitle: { fontFamily: "Inter_400Regular", fontSize: 12, marginTop: 2 },
+  messageList: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 20, gap: 10 },
+  messageRow: { flexDirection: "row", marginBottom: 8 },
+  messageBubble: { maxWidth: "82%", paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, borderWidth: 1 },
+  messageText: { fontFamily: "Inter_400Regular", fontSize: 15, lineHeight: 21 },
+  emptyConversation: { paddingHorizontal: 36, paddingVertical: 24, alignItems: "center" },
+  emptyText: { fontFamily: "Inter_400Regular", fontSize: 14, lineHeight: 20, textAlign: "center" },
+  composer: { minHeight: 66, borderTopWidth: 1, paddingHorizontal: 14, paddingTop: 10, flexDirection: "row", alignItems: "flex-end", gap: 10 },
+  input: { flex: 1, minHeight: 44, maxHeight: 120, borderRadius: 22, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10, fontFamily: "Inter_400Regular", fontSize: 15 },
+  sendButton: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", marginBottom: 1 },
+});

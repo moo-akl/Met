@@ -26,6 +26,7 @@ import venueActivationRouter from "./venueActivation";
 import venueGuestbookRouter from "./venueGuestbook";
 import savedPlacesRouter from "./savedPlaces";
 import notificationsRouter from "./notifications";
+import datingRouter from "./dating";
 
 const router: IRouter = Router();
 
@@ -54,6 +55,7 @@ router.use(venueReviewsRouter);
 router.use(venueGuestbookRouter);
 router.use(savedPlacesRouter);
 router.use(notificationsRouter);
+router.use(datingRouter);
 router.use(venueActivationRouter);
 router.use(deepLinkCheckRouter);
 

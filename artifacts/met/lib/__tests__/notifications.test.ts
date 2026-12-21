@@ -119,6 +119,15 @@ describe("routeNotifTap", () => {
     expect(push).toHaveBeenCalledWith("/chat/user-abc");
   });
 
+  it("routes Dating chat notifications to the Dating-only chat", () => {
+    const result = routeNotifTap(
+      { type: "chat_message", chatPeerUid: "user-abc", chatType: "dating" },
+      { push },
+    );
+    expect(result).toBe(true);
+    expect(push).toHaveBeenCalledWith("/dating-chat/user-abc");
+  });
+
   it("routes account removal reminders through sign-in without trusting account data", () => {
     const result = routeNotifTap({
       type: "account_deletion_reminder",

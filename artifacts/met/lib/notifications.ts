@@ -183,6 +183,7 @@ export type NotifData = {
   fromUid?: string;
   encounterId?: string;
   chatPeerUid?: string;
+  chatType?: "dating";
   placeId?: string;
   eventId?: string;
   eventType?: "venue" | "member";
@@ -207,7 +208,7 @@ export interface NotifRouter {
  * Pure routing function: given a notification data payload and a router,
  * pushes to the correct screen.
  *
- * - chat_message   → /chat/<chatPeerUid>
+ * - chat_message   → /chat/<chatPeerUid> or /dating-chat/<chatPeerUid>
  * - reveal_accepted → /connection/<fromUid>
  * - venue-owner decisions → /venue-owner
  * - reveal_request / encounter / unknown → /encounter/<encounterId ?? fromUid>
@@ -235,7 +236,11 @@ export function routeNotifTap(data: NotifData, router: NotifRouter): boolean {
   }
   if (data.type === "chat_message") {
     if (!data.chatPeerUid) return false;
-    router.push(`/chat/${data.chatPeerUid}`);
+    router.push(
+      data.chatType === "dating"
+        ? `/dating-chat/${encodeURIComponent(data.chatPeerUid)}`
+        : `/chat/${encodeURIComponent(data.chatPeerUid)}`,
+    );
     return true;
   }
   if (data.type === "venue_event_notification") {
