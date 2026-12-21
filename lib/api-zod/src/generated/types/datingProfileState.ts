@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { DatingGender } from './datingGender';
+import type { DatingProfileStateTier } from './datingProfileStateTier';
 
 export interface DatingProfileState {
   hasProfile: boolean;
@@ -38,4 +39,28 @@ export interface DatingProfileState {
      * @maximum 100
      */
   maxDistanceKm: number;
+  tier: DatingProfileStateTier;
+  /** @minimum 0 */
+  likesUsed: number;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  likesLimit: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  likesRemaining: number | null;
+  /** @nullable */
+  likesResetAt: Date | null;
+  /**
+     * @minimum 0
+     * @maximum 5
+     */
+  passRewindsRemaining: number;
+  /** @nullable */
+  spotlightExpiresAt: Date | null;
+  /** @nullable */
+  spotlightAvailableAt: Date | null;
 }

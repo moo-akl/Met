@@ -81,6 +81,37 @@ export const datingSwipesTable = pgTable(
   }),
 );
 
+/**
+ * Server-owned audit events for paid Dating perks. The same table records
+ * rewind usage and short-lived profile spotlights without trusting the client.
+ */
+export const datingEntitlementEventsTable = pgTable(
+  "dating_entitlement_events",
+  {
+    id: serial("id").primaryKey(),
+    userUid: text("user_uid").notNull(),
+    eventType: text("event_type")
+      .$type<"pass_rewind" | "spotlight">()
+      .notNull(),
+    targetUid: text("target_uid"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+  },
+  (table) => ({
+    userTypeCreatedIdx: index("dating_entitlement_user_type_created_idx").on(
+      table.userUid,
+      table.eventType,
+      table.createdAt,
+    ),
+    spotlightExpiryIdx: index("dating_entitlement_spotlight_expiry_idx").on(
+      table.eventType,
+      table.expiresAt,
+    ),
+  }),
+);
+
 export const datingMatchesTable = pgTable(
   "dating_matches",
   {
@@ -136,5 +167,6 @@ export type InsertDatingProfile = z.infer<typeof insertDatingProfileSchema>;
 export type DatingProfile = typeof datingProfilesTable.$inferSelect;
 export type DatingPresence = typeof datingPresenceTable.$inferSelect;
 export type DatingSwipe = typeof datingSwipesTable.$inferSelect;
+export type DatingEntitlementEvent = typeof datingEntitlementEventsTable.$inferSelect;
 export type DatingMatch = typeof datingMatchesTable.$inferSelect;
 export type DatingBlock = typeof datingBlocksTable.$inferSelect;

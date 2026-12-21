@@ -24,4 +24,5 @@ export interface DatingCandidate {
      * @minimum 1
      */
   approximateDistanceKm: number;
+  isSpotlight: boolean;
 }

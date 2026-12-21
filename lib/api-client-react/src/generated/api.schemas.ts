@@ -173,6 +173,15 @@ export interface DatingStatusInput {
   isActive: boolean;
 }
 
+export type DatingProfileStateTier = typeof DatingProfileStateTier[keyof typeof DatingProfileStateTier];
+
+
+export const DatingProfileStateTier = {
+  free: 'free',
+  plus: 'plus',
+  pro: 'pro',
+} as const;
+
 export interface DatingProfileState {
   hasProfile: boolean;
   isActive: boolean;
@@ -204,6 +213,30 @@ export interface DatingProfileState {
      * @maximum 100
      */
   maxDistanceKm: number;
+  tier: DatingProfileStateTier;
+  /** @minimum 0 */
+  likesUsed: number;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  likesLimit: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  likesRemaining: number | null;
+  /** @nullable */
+  likesResetAt: string | null;
+  /**
+     * @minimum 0
+     * @maximum 5
+     */
+  passRewindsRemaining: number;
+  /** @nullable */
+  spotlightExpiresAt: string | null;
+  /** @nullable */
+  spotlightAvailableAt: string | null;
 }
 
 export interface DatingCandidate {
@@ -224,6 +257,7 @@ export interface DatingCandidate {
      * @minimum 1
      */
   approximateDistanceKm: number;
+  isSpotlight: boolean;
 }
 
 export type DatingCandidatesResponse = DatingCandidate[];
@@ -260,6 +294,13 @@ export interface DatingUndoPassInput {
 
 export interface DatingUndoPassResult {
   peerUid: string;
+}
+
+export interface DatingSpotlightResult {
+  /** @nullable */
+  activeUntil: string | null;
+  /** @nullable */
+  nextAvailableAt: string | null;
 }
 
 export interface DatingMatchItem {

@@ -6,6 +6,8 @@ import {
 } from "@workspace/api-client-react";
 
 export const DATING_CANDIDATES_QUERY_KEY = ["datingCandidates"] as const;
+export const DATING_LIKES_QUERY_KEY = ["datingLikes"] as const;
+export const DATING_RECENT_PASSES_QUERY_KEY = ["datingRecentPasses"] as const;
 
 type RefreshDatingQueryOptions = {
   profile?: boolean;
@@ -24,9 +26,19 @@ export async function refreshDatingQueries(
     { queryKey: DATING_CANDIDATES_QUERY_KEY },
     [],
   );
+  queryClient.setQueriesData<DatingCandidate[]>(
+    { queryKey: DATING_LIKES_QUERY_KEY },
+    [],
+  );
+  queryClient.setQueriesData<DatingCandidate[]>(
+    { queryKey: DATING_RECENT_PASSES_QUERY_KEY },
+    [],
+  );
 
   const invalidations = [
     queryClient.invalidateQueries({ queryKey: DATING_CANDIDATES_QUERY_KEY }),
+    queryClient.invalidateQueries({ queryKey: DATING_LIKES_QUERY_KEY }),
+    queryClient.invalidateQueries({ queryKey: DATING_RECENT_PASSES_QUERY_KEY }),
   ];
   if (options.matches !== false) {
     invalidations.push(

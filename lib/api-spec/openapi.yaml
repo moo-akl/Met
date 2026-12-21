@@ -647,6 +647,79 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /dating/likes:
+    get:
+      operationId: getDatingLikes
+      tags: [dating]
+      summary: List active profiles that liked the authenticated Pro user
+      description: |
+        Pro-only. Returns only active, mutually compatible profiles that still
+        meet the user's distance preferences and are not blocked or matched.
+        A mutual match still requires the user to like the profile back.
+      security:
+        - MetUid: []
+      responses:
+        "200":
+          description: Eligible people who liked the user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatingCandidatesResponse"
+        "403":
+          description: Pro subscription or active Dating profile required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /dating/recent-passes:
+    get:
+      operationId: getDatingRecentPasses
+      tags: [dating]
+      summary: List eligible recently passed profiles for Plus and Pro users
+      security:
+        - MetUid: []
+      responses:
+        "200":
+          description: Eligible passes from the last seven days
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatingCandidatesResponse"
+        "403":
+          description: Plus or Pro subscription required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /dating/spotlight:
+    post:
+      operationId: activateDatingSpotlight
+      tags: [dating]
+      summary: Activate the Pro user's weekly Dating Spotlight
+      security:
+        - MetUid: []
+      responses:
+        "200":
+          description: Dating Spotlight activated for 30 minutes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatingSpotlightResult"
+        "403":
+          description: Pro subscription or active Dating profile required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Spotlight is still on its seven-day cooldown
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatingSpotlightResult"
+
   /dating/swipes:
     post:
       operationId: swipeDatingCandidate
@@ -6700,7 +6773,7 @@ components:
         isActive: { type: boolean }
     DatingProfileState:
       type: object
-      required: [hasProfile, isActive, birthDate, age, gender, interestedIn, minAge, maxAge, maxDistanceKm]
+      required: [hasProfile, isActive, birthDate, age, gender, interestedIn, minAge, maxAge, maxDistanceKm, tier, likesUsed, likesLimit, likesRemaining, likesResetAt, passRewindsRemaining, spotlightExpiresAt, spotlightAvailableAt]
       properties:
         hasProfile: { type: boolean }
         isActive: { type: boolean }
@@ -6720,9 +6793,29 @@ components:
         minAge: { type: integer, minimum: 18, maximum: 99 }
         maxAge: { type: integer, minimum: 18, maximum: 100 }
         maxDistanceKm: { type: integer, minimum: 1, maximum: 100 }
+        tier:
+          type: string
+          enum: [free, plus, pro]
+        likesUsed: { type: integer, minimum: 0 }
+        likesLimit:
+          type: ["integer", "null"]
+          minimum: 1
+        likesRemaining:
+          type: ["integer", "null"]
+          minimum: 0
+        likesResetAt:
+          type: ["string", "null"]
+          format: date-time
+        passRewindsRemaining: { type: integer, minimum: 0, maximum: 5 }
+        spotlightExpiresAt:
+          type: ["string", "null"]
+          format: date-time
+        spotlightAvailableAt:
+          type: ["string", "null"]
+          format: date-time
     DatingCandidate:
       type: object
-      required: [uid, displayName, photoUrl, bio, age, interests, approximateDistanceKm]
+      required: [uid, displayName, photoUrl, bio, age, interests, approximateDistanceKm, isSpotlight]
       properties:
         uid: { type: string }
         displayName: { type: string }
@@ -6736,6 +6829,7 @@ components:
           type: integer
           minimum: 1
           description: Coarse display bucket, not exact distance.
+        isSpotlight: { type: boolean }
     DatingCandidatesResponse:
       type: array
       items:
@@ -6766,6 +6860,16 @@ components:
       required: [peerUid]
       properties:
         peerUid: { type: string }
+    DatingSpotlightResult:
+      type: object
+      required: [activeUntil, nextAvailableAt]
+      properties:
+        activeUntil:
+          type: ["string", "null"]
+          format: date-time
+        nextAvailableAt:
+          type: ["string", "null"]
+          format: date-time
     DatingMatchItem:
       type: object
       required: [uid, displayName, photoUrl, age, matchedAt]

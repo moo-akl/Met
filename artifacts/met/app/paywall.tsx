@@ -25,6 +25,7 @@ import {
   isRevenueCatTestMode,
   useSubscription,
 } from "@/lib/revenuecat";
+import { useT } from "@/lib/i18n";
 
 const PRIVACY_URL =
   "https://met-app.org/privacy";
@@ -53,6 +54,7 @@ type FeatureMatrix = {
   free: string | true | false;
   plus: string | true | false;
   pro: string | true | false;
+  datingEntitlement?: "likes" | "rewinds" | "likesYou";
 };
 
 const FEATURES: FeatureMatrix[] = [
@@ -62,6 +64,30 @@ const FEATURES: FeatureMatrix[] = [
     free: "20",
     plus: "Unlimited",
     pro: "Unlimited",
+  },
+  {
+    icon: "heart",
+    label: "Dating likes",
+    free: "15 / 24 hrs",
+    plus: "Unlimited",
+    pro: "Unlimited",
+    datingEntitlement: "likes",
+  },
+  {
+    icon: "rotate-ccw",
+    label: "Dating pass rewinds",
+    free: "Latest / 10 min",
+    plus: "5 / day",
+    pro: "5 / day",
+    datingEntitlement: "rewinds",
+  },
+  {
+    icon: "heart",
+    label: "See who likes you",
+    free: false,
+    plus: false,
+    pro: true,
+    datingEntitlement: "likesYou",
   },
   {
     icon: "image",
@@ -128,10 +154,10 @@ const FEATURES: FeatureMatrix[] = [
   },
   {
     icon: "trending-up",
-    label: "Boost — rank higher in others' encounters",
+    label: "Boost — encounters & Dating",
     free: false,
     plus: false,
-    pro: true,
+    pro: "Encounters + 1×30m Dating / week",
   },
   {
     icon: "user-check",
@@ -158,6 +184,7 @@ const FEATURES: FeatureMatrix[] = [
 
 export default function PaywallScreen() {
   const colors = useColors();
+  const { t } = useT();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const {
@@ -363,7 +390,7 @@ export default function PaywallScreen() {
         </Text>
         <Text style={styles.heroSub}>
           {selectedTier === "pro"
-            ? "Everything in Plus, plus Boost, profile views, and the gold badge."
+            ? "Everything in Plus, plus Likes You, Dating Spotlight, profile views, and the gold badge."
             : "Unlimited reveals, full history, and your verified badge."}
         </Text>
       </LinearGradient>
@@ -478,34 +505,56 @@ export default function PaywallScreen() {
               Pro
             </Text>
           </View>
-          {FEATURES.map((f, idx) => (
-            <View
-              key={f.label}
-              style={[
-                styles.tableRow,
-                idx !== FEATURES.length - 1
-                  ? { borderBottomWidth: 1, borderBottomColor: colors.border }
-                  : null,
-              ]}
-            >
-              <View style={[styles.colFeature, styles.featureCell]}>
-                <Feather
-                  name={f.icon}
-                  size={14}
-                  color={colors.mutedForeground}
-                />
-                <Text
-                  style={[styles.featureLabel, { color: colors.foreground }]}
-                  numberOfLines={2}
-                >
-                  {f.label}
-                </Text>
+          {FEATURES.map((feature, idx) => {
+            const f =
+              feature.datingEntitlement === "likes"
+                ? {
+                    ...feature,
+                    label: t("dating.likesLimitTitle"),
+                    free: t("dating.likesRemaining", { count: 15 }),
+                    plus: t("common.unlimited"),
+                    pro: t("common.unlimited"),
+                  }
+                : feature.datingEntitlement === "rewinds"
+                  ? {
+                      ...feature,
+                      label: t("dating.recentPasses"),
+                      free: t("dating.freeRewindValue"),
+                      plus: t("dating.rewindsLeft", { count: 5 }),
+                      pro: t("dating.rewindsLeft", { count: 5 }),
+                    }
+                  : feature.datingEntitlement === "likesYou"
+                    ? { ...feature, label: t("dating.likesYou") }
+                    : feature;
+            return (
+              <View
+                key={feature.label}
+                style={[
+                  styles.tableRow,
+                  idx !== FEATURES.length - 1
+                    ? { borderBottomWidth: 1, borderBottomColor: colors.border }
+                    : null,
+                ]}
+              >
+                <View style={[styles.colFeature, styles.featureCell]}>
+                  <Feather
+                    name={f.icon}
+                    size={14}
+                    color={colors.mutedForeground}
+                  />
+                  <Text
+                    style={[styles.featureLabel, { color: colors.foreground }]}
+                    numberOfLines={2}
+                  >
+                    {f.label}
+                  </Text>
+                </View>
+                <Cell value={f.free} colors={colors} />
+                <Cell value={f.plus} colors={colors} accent={colors.primary} />
+                <Cell value={f.pro} colors={colors} accent="#1B7A23" />
               </View>
-              <Cell value={f.free} colors={colors} />
-              <Cell value={f.plus} colors={colors} accent={colors.primary} />
-              <Cell value={f.pro} colors={colors} accent="#1B7A23" />
-            </View>
-          ))}
+            );
+          })}
         </View>
 
         <Text style={[styles.legal, { color: colors.mutedForeground }]}>

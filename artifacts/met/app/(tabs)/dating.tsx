@@ -7,8 +7,13 @@ import {
   DatingCandidate,
   DatingGender,
   DatingMatchItem,
+  DatingProfileState,
+  activateDatingSpotlight,
+  getDatingLikes,
+  getDatingRecentPasses,
   getDatingCandidates,
   getDatingMatches,
+  getGetDatingProfileQueryKey,
   getGetDatingMatchesQueryKey,
   reportDatingUser,
   saveDatingProfile,
@@ -20,7 +25,7 @@ import {
 } from "@workspace/api-client-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Location from "expo-location";
-import { Stack, useRouter } from "expo-router";
+import { Stack, useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -50,6 +55,8 @@ import { useT } from "@/lib/i18n";
 import { runDatingUnmatchFlow } from "@/lib/datingUnmatch";
 import {
   DATING_CANDIDATES_QUERY_KEY,
+  DATING_LIKES_QUERY_KEY,
+  DATING_RECENT_PASSES_QUERY_KEY,
   refreshDatingQueries,
 } from "@/lib/datingQueries";
 import { getDatingMatchListState } from "@/lib/datingQueryState";
@@ -118,9 +125,19 @@ function DatingScreen() {
   const [unmatchingUid, setUnmatchingUid] = useState<string | null>(null);
 
   const profileQuery = useGetDatingProfile({
-    query: { enabled: !!authedUid, staleTime: 60_000 },
+    query: {
+      queryKey: [...getGetDatingProfileQueryKey(), authedUid ?? "signed-out"],
+      enabled: !!authedUid,
+      staleTime: 60_000,
+    },
   });
   const datingProfile = profileQuery.data;
+  useFocusEffect(
+    useCallback(() => {
+      if (authedUid) void profileQuery.refetch();
+      return undefined;
+    }, [authedUid, profileQuery.refetch]),
+  );
 
   useEffect(() => {
     if (!datingProfile?.hasProfile) return;
@@ -142,17 +159,72 @@ function DatingScreen() {
   ]);
 
   const candidatesQuery = useQuery({
-    queryKey: [...DATING_CANDIDATES_QUERY_KEY, coords?.lat, coords?.lng],
+    queryKey: [
+      ...DATING_CANDIDATES_QUERY_KEY,
+      authedUid,
+      coords?.lat,
+      coords?.lng,
+    ],
     queryFn: () => getDatingCandidates({ lat: coords!.lat, lng: coords!.lng }),
     enabled: !!datingProfile?.isActive && !!coords && !!authedUid,
     staleTime: 60_000,
   });
   const matchesQuery = useQuery({
-    queryKey: getGetDatingMatchesQueryKey(),
+    queryKey: [...getGetDatingMatchesQueryKey(), authedUid],
     queryFn: () => getDatingMatches(),
     enabled: !!datingProfile?.hasProfile && !!authedUid,
     staleTime: 30_000,
   });
+  const recentPassesQuery = useQuery({
+    queryKey: [...DATING_RECENT_PASSES_QUERY_KEY, authedUid],
+    queryFn: () => getDatingRecentPasses(),
+    enabled:
+      !!datingProfile?.hasProfile &&
+      datingProfile.isActive &&
+      (datingProfile.tier === "plus" || datingProfile.tier === "pro") &&
+      !!coords &&
+      candidatesQuery.isSuccess,
+    staleTime: 30_000,
+  });
+  const likesYouQuery = useQuery({
+    queryKey: [...DATING_LIKES_QUERY_KEY, authedUid],
+    queryFn: () => getDatingLikes(),
+    enabled:
+      !!datingProfile?.hasProfile &&
+      datingProfile.isActive &&
+      datingProfile.tier === "pro" &&
+      !!coords &&
+      candidatesQuery.isSuccess,
+    staleTime: 30_000,
+  });
+
+  useEffect(() => {
+    if (!authedUid) return;
+    let cancelled = false;
+    let unsubscribe: (() => void) | null = null;
+    void subscribeToDatingMatchMirrors(authedUid, (_peerUids, isInitial) => {
+      if (cancelled || isInitial) return;
+      void refreshDatingQueries(queryClient);
+    }).then((stop) => {
+      if (cancelled) stop();
+      else unsubscribe = stop;
+    });
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
+  }, [authedUid, queryClient]);
+
+  useEffect(() => {
+    if (!lastPassedCandidate) return;
+    const remainingMs = lastPassedCandidate.expiresAt - Date.now();
+    if (remainingMs <= 0) {
+      setLastPassedCandidate(null);
+      return;
+    }
+    const timeout = setTimeout(() => setLastPassedCandidate(null), remainingMs);
+    return () => clearTimeout(timeout);
+  }, [lastPassedCandidate]);
 
   useEffect(() => {
     if (!authedUid) return;
@@ -275,9 +347,27 @@ function DatingScreen() {
     }
   };
 
+  const openPaywall = useCallback(() => {
+    router.push("/paywall");
+  }, [router]);
+  const showLikeLimit = useCallback(() => {
+    Alert.alert(t("dating.likesLimitTitle"), t("dating.likesLimitBody"), [
+      { text: t("common.notNow"), style: "cancel" },
+      { text: t("common.upgrade"), onPress: openPaywall },
+    ]);
+  }, [openPaywall, t]);
+
   const submitSwipe = useCallback(
     async (candidate: DatingCandidate, direction: "like" | "pass") => {
       if (isSubmittingSwipe) return;
+      if (
+        direction === "like" &&
+        datingProfile?.tier === "free" &&
+        datingProfile.likesRemaining === 0
+      ) {
+        showLikeLimit();
+        return;
+      }
       setIsSubmittingSwipe(true);
       const swipeStartedAt = Date.now();
       try {
@@ -293,7 +383,16 @@ function DatingScreen() {
               }
             : null,
         );
-        await candidatesQuery.refetch();
+        await Promise.all([
+          candidatesQuery.refetch(),
+          queryClient.invalidateQueries({ queryKey: DATING_LIKES_QUERY_KEY }),
+          queryClient.invalidateQueries({
+            queryKey: DATING_RECENT_PASSES_QUERY_KEY,
+          }),
+          direction === "like"
+            ? profileQuery.refetch()
+            : Promise.resolve(undefined),
+        ]);
         if (result.matched) {
           await queryClient.invalidateQueries({
             queryKey: getGetDatingMatchesQueryKey(),
@@ -301,13 +400,31 @@ function DatingScreen() {
           if (direction === "like") setMatchedCandidate(candidate);
         }
       } catch {
-        await refreshDatingQueries(queryClient);
+        if (direction === "like") {
+          const latestProfile = await profileQuery.refetch();
+          if (
+            latestProfile.data?.tier === "free" &&
+            latestProfile.data.likesRemaining === 0
+          ) {
+            showLikeLimit();
+            return;
+          }
+        }
+        await refreshDatingQueries(queryClient, { profile: true });
         Alert.alert(t("common.error"), t("common.tryAgain"));
       } finally {
         setIsSubmittingSwipe(false);
       }
     },
-    [isSubmittingSwipe, candidatesQuery, queryClient, t],
+    [
+      isSubmittingSwipe,
+      candidatesQuery,
+      datingProfile,
+      profileQuery,
+      queryClient,
+      showLikeLimit,
+      t,
+    ],
   );
 
   const handleUndoPass = async () => {
@@ -328,7 +445,7 @@ function DatingScreen() {
         const refreshed = await candidatesQuery.refetch();
         if (refreshed.data?.some((candidate) => candidate.uid === pass.candidate.uid)) {
           queryClient.setQueryData<DatingCandidate[]>(
-            [...DATING_CANDIDATES_QUERY_KEY, coords.lat, coords.lng],
+            [...DATING_CANDIDATES_QUERY_KEY, authedUid, coords.lat, coords.lng],
             (current) => {
               if (!current) return current;
               const restored = current.find(
@@ -350,8 +467,43 @@ function DatingScreen() {
           queryKey: DATING_CANDIDATES_QUERY_KEY,
         });
       }
+      await Promise.all([
+        profileQuery.refetch(),
+        queryClient.invalidateQueries({ queryKey: DATING_LIKES_QUERY_KEY }),
+        queryClient.invalidateQueries({
+          queryKey: DATING_RECENT_PASSES_QUERY_KEY,
+        }),
+      ]);
     } catch {
       Alert.alert(t("common.error"), t("common.tryAgain"));
+    } finally {
+      setIsUndoingPass(false);
+    }
+  };
+
+  const handleRewindPass = async (candidate: DatingCandidate) => {
+    if (isUndoingPass) return;
+    setIsUndoingPass(true);
+    try {
+      await undoLatestDatingPass({ targetUid: candidate.uid });
+      await Promise.all([
+        candidatesQuery.refetch(),
+        profileQuery.refetch(),
+        queryClient.invalidateQueries({ queryKey: DATING_LIKES_QUERY_KEY }),
+        queryClient.invalidateQueries({
+          queryKey: DATING_RECENT_PASSES_QUERY_KEY,
+        }),
+      ]);
+    } catch {
+      const latestProfile = await profileQuery.refetch();
+      if (latestProfile.data?.passRewindsRemaining === 0) {
+        Alert.alert(
+          t("dating.recentPasses"),
+          t("dating.rewindsLeft", { count: 0 }),
+        );
+      } else {
+        Alert.alert(t("common.error"), t("common.tryAgain"));
+      }
     } finally {
       setIsUndoingPass(false);
     }
@@ -458,6 +610,27 @@ function DatingScreen() {
 
   const handleOpenDatingChat = (peerUid: string) => {
     router.push(`/dating-chat/${encodeURIComponent(peerUid)}` as never);
+  };
+
+  const handleSpotlight = async () => {
+    if (!datingProfile || datingProfile.tier !== "pro") {
+      openPaywall();
+      return;
+    }
+    if (datingProfile.spotlightExpiresAt || datingProfile.spotlightAvailableAt) {
+      return;
+    }
+    try {
+      await activateDatingSpotlight();
+      await Promise.all([
+        profileQuery.refetch(),
+        candidatesQuery.refetch(),
+        likesYouQuery.refetch(),
+      ]);
+    } catch {
+      await profileQuery.refetch();
+      Alert.alert(t("common.error"), t("dating.spotlightUnavailable"));
+    }
   };
 
   return (
@@ -693,6 +866,33 @@ function DatingScreen() {
 
           {datingProfile.isActive ? (
             <>
+              {datingProfile.tier === "free" &&
+              datingProfile.likesRemaining !== null ? (
+                <View
+                  style={[
+                    styles.likeQuotaRow,
+                    { backgroundColor: colors.card, borderColor: colors.border },
+                  ]}
+                >
+                  <Feather name="heart" size={15} color={colors.primary} />
+                  <Text style={[styles.quotaText, { color: colors.foreground }]}>
+                    {t("dating.likesRemaining", {
+                      count: datingProfile.likesRemaining,
+                    })}
+                  </Text>
+                  {datingProfile.likesRemaining <= 3 ? (
+                    <Pressable
+                      onPress={openPaywall}
+                      accessibilityRole="button"
+                      testID="dating-likes-upgrade"
+                    >
+                      <Text style={[styles.quotaUpgrade, { color: colors.primary }]}>
+                        {t("common.upgrade")}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              ) : null}
               {!coords ? (
                 <View style={[styles.permissionCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
                   <View style={[styles.heartMark, { backgroundColor: `${colors.primary}18` }]}>
@@ -810,6 +1010,65 @@ function DatingScreen() {
             />
           ) : null}
 
+          {datingProfile.isActive ? (
+            <>
+              {datingProfile.tier === "pro" ? (
+                <LikesYouSection
+                  candidates={likesYouQuery.data ?? []}
+                  isLoading={likesYouQuery.isPending}
+                  isError={likesYouQuery.isError}
+                  disabled={isSubmittingSwipe}
+                  colors={colors}
+                  t={t}
+                  onLike={(candidate) => void submitSwipe(candidate, "like")}
+                  onPass={(candidate) => void submitSwipe(candidate, "pass")}
+                  onRetry={() => void likesYouQuery.refetch()}
+                />
+              ) : (
+                <LockedBenefitCard
+                  title={t("dating.likesYou")}
+                  body={t("dating.likesYouProHint")}
+                  colors={colors}
+                  t={t}
+                  onPress={openPaywall}
+                />
+              )}
+
+              {datingProfile.tier === "plus" || datingProfile.tier === "pro" ? (
+                <RecentPassesSection
+                  candidates={recentPassesQuery.data ?? []}
+                  rewindsRemaining={datingProfile.passRewindsRemaining}
+                  isLoading={recentPassesQuery.isPending}
+                  isError={recentPassesQuery.isError}
+                  isUndoing={isUndoingPass}
+                  colors={colors}
+                  t={t}
+                  onRewind={(candidate) => void handleRewindPass(candidate)}
+                  onRetry={() => void recentPassesQuery.refetch()}
+                />
+              ) : (
+                <LockedBenefitCard
+                  title={t("dating.recentPasses")}
+                  body={t("dating.recentPassesPlusHint")}
+                  colors={colors}
+                  t={t}
+                  onPress={openPaywall}
+                />
+              )}
+
+              {datingProfile.tier === "pro" &&
+              coords &&
+              candidatesQuery.isSuccess ? (
+                <SpotlightPanel
+                  profile={datingProfile}
+                  colors={colors}
+                  t={t}
+                  onActivate={() => void handleSpotlight()}
+                />
+              ) : null}
+            </>
+          ) : null}
+
           <View style={styles.matchesHeader}>
             <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
               {t("dating.matches")}
@@ -853,6 +1112,7 @@ function DatingScreen() {
                   age: match.age,
                   interests: [],
                   approximateDistanceKm: 1,
+                  isSpotlight: false,
                 })}
               />
             ))
@@ -1090,6 +1350,12 @@ function CandidateCard({
             <Feather name="user" size={64} color={colors.mutedForeground} />
           </View>
         )}
+        {candidate.isSpotlight ? (
+          <View style={[styles.candidateSpotlight, { backgroundColor: colors.primary }]}>
+            <Feather name="star" size={12} color="#fff" />
+            <Text style={styles.candidateSpotlightText}>{t("dating.spotlightBadge")}</Text>
+          </View>
+        ) : null}
         <Animated.View style={[styles.swipeStamp, styles.likeStamp, { opacity: likeOpacity, borderColor: colors.primary }]}>
           <Text style={[styles.stampText, { color: colors.primary }]}>{t("dating.like")}</Text>
         </Animated.View>
@@ -1163,6 +1429,329 @@ function CandidateCard({
           <Feather name="flag" size={17} color={colors.mutedForeground} />
         </Pressable>
       </View>
+    </View>
+  );
+}
+
+function LikesYouSection({
+  candidates,
+  isLoading,
+  isError,
+  disabled,
+  colors,
+  t,
+  onLike,
+  onPass,
+  onRetry,
+}: {
+  candidates: DatingCandidate[];
+  isLoading: boolean;
+  isError: boolean;
+  disabled: boolean;
+  colors: ReturnType<typeof useColors>;
+  t: (key: string, options?: Record<string, unknown>) => string;
+  onLike: (candidate: DatingCandidate) => void;
+  onPass: (candidate: DatingCandidate) => void;
+  onRetry: () => void;
+}) {
+  return (
+    <View style={styles.benefitSection}>
+      <View style={styles.matchesHeader}>
+        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
+          {t("dating.likesYou")}
+        </Text>
+        {!isError ? (
+          <Text style={[styles.countText, { color: colors.mutedForeground }]}>
+            {candidates.length}
+          </Text>
+        ) : null}
+      </View>
+      {isLoading ? (
+        <ActivityIndicator color={colors.primary} />
+      ) : isError ? (
+        <Pressable
+          onPress={onRetry}
+          style={[styles.benefitRetry, { borderColor: colors.border }]}
+        >
+          <Text style={[styles.body, { color: colors.mutedForeground }]}>
+            {t("dating.loadError")}
+          </Text>
+          <Text style={[styles.quotaUpgrade, { color: colors.primary }]}>
+            {t("common.retry")}
+          </Text>
+        </Pressable>
+      ) : candidates.length === 0 ? (
+        <Text style={[styles.body, { color: colors.mutedForeground }]}>
+          {t("dating.likesYouEmpty")}
+        </Text>
+      ) : (
+        <ScrollView
+          horizontal
+          scrollEnabled={candidates.length > 0}
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.likesCarousel}
+        >
+          {candidates.map((candidate) => (
+            <LikesYouCard
+              key={candidate.uid}
+              candidate={candidate}
+              colors={colors}
+              t={t}
+              disabled={disabled}
+              onLike={() => onLike(candidate)}
+              onPass={() => onPass(candidate)}
+            />
+          ))}
+        </ScrollView>
+      )}
+    </View>
+  );
+}
+
+function LikesYouCard({
+  candidate,
+  colors,
+  t,
+  disabled,
+  onLike,
+  onPass,
+}: {
+  candidate: DatingCandidate;
+  colors: ReturnType<typeof useColors>;
+  t: (key: string, options?: Record<string, unknown>) => string;
+  disabled: boolean;
+  onLike: () => void;
+  onPass: () => void;
+}) {
+  return (
+    <View
+      style={[
+        styles.likesCard,
+        { backgroundColor: colors.card, borderColor: colors.border },
+      ]}
+    >
+      {candidate.photoUrl ? (
+        <Image source={{ uri: candidate.photoUrl }} style={styles.likesPhoto} contentFit="cover" />
+      ) : (
+        <View style={[styles.likesPhoto, styles.likesPhotoPlaceholder, { backgroundColor: colors.muted }]}>
+          <Feather name="user" size={32} color={colors.mutedForeground} />
+        </View>
+      )}
+      {candidate.isSpotlight ? (
+        <View style={[styles.likesSpotlight, { backgroundColor: colors.primary }]}>
+          <Feather name="star" size={10} color="#fff" />
+        </View>
+      ) : null}
+      <Text style={[styles.likesName, { color: colors.foreground }]} numberOfLines={1}>
+        {candidate.displayName}, {candidate.age}
+      </Text>
+      <Text style={[styles.likesDistance, { color: colors.mutedForeground }]}>
+        {t("dating.aboutDistance", { count: candidate.approximateDistanceKm })}
+      </Text>
+      <View style={styles.likesActions}>
+        <Pressable
+          onPress={onPass}
+          disabled={disabled}
+          accessibilityLabel={t("dating.pass")}
+          style={[styles.likesPass, { borderColor: colors.border }]}
+        >
+          <Feather name="x" size={18} color={colors.mutedForeground} />
+        </Pressable>
+        <Pressable
+          onPress={onLike}
+          disabled={disabled}
+          accessibilityLabel={t("dating.like")}
+          style={[styles.likesLike, { backgroundColor: colors.primary, opacity: disabled ? 0.6 : 1 }]}
+        >
+          <Feather name="heart" size={17} color="#fff" />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+function RecentPassesSection({
+  candidates,
+  rewindsRemaining,
+  isLoading,
+  isError,
+  isUndoing,
+  colors,
+  t,
+  onRewind,
+  onRetry,
+}: {
+  candidates: DatingCandidate[];
+  rewindsRemaining: number;
+  isLoading: boolean;
+  isError: boolean;
+  isUndoing: boolean;
+  colors: ReturnType<typeof useColors>;
+  t: (key: string, options?: Record<string, unknown>) => string;
+  onRewind: (candidate: DatingCandidate) => void;
+  onRetry: () => void;
+}) {
+  if (!isLoading && !isError && candidates.length === 0) return null;
+  return (
+    <View style={styles.benefitSection}>
+      <View style={styles.matchesHeader}>
+        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
+          {t("dating.recentPasses")}
+        </Text>
+        <Text style={[styles.countText, { color: colors.mutedForeground }]}>
+          {t("dating.rewindsLeft", { count: rewindsRemaining })}
+        </Text>
+      </View>
+      {isLoading ? (
+        <ActivityIndicator color={colors.primary} />
+      ) : isError ? (
+        <Pressable
+          onPress={onRetry}
+          style={[styles.benefitRetry, { borderColor: colors.border }]}
+        >
+          <Text style={[styles.body, { color: colors.mutedForeground }]}>
+            {t("dating.loadError")}
+          </Text>
+          <Text style={[styles.quotaUpgrade, { color: colors.primary }]}>
+            {t("common.retry")}
+          </Text>
+        </Pressable>
+      ) : (
+        candidates.map((candidate) => (
+          <View
+            key={candidate.uid}
+            style={[
+              styles.recentPassRow,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            {candidate.photoUrl ? (
+              <Image source={{ uri: candidate.photoUrl }} style={styles.recentPassPhoto} contentFit="cover" />
+            ) : (
+              <View style={[styles.recentPassPhoto, styles.likesPhotoPlaceholder, { backgroundColor: colors.muted }]}>
+                <Feather name="user" size={18} color={colors.mutedForeground} />
+              </View>
+            )}
+            <View style={styles.recentPassText}>
+              <Text style={[styles.likesName, { color: colors.foreground }]} numberOfLines={1}>
+                {candidate.displayName}, {candidate.age}
+              </Text>
+              <Text style={[styles.likesDistance, { color: colors.mutedForeground }]}>
+                {t("dating.aboutDistance", { count: candidate.approximateDistanceKm })}
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => onRewind(candidate)}
+              disabled={isUndoing || rewindsRemaining <= 0}
+              accessibilityLabel={t("dating.rewind")}
+              testID={`dating-rewind-${candidate.uid}`}
+              style={[
+                styles.rewindButton,
+                { backgroundColor: colors.primary, opacity: isUndoing || rewindsRemaining <= 0 ? 0.55 : 1 },
+              ]}
+            >
+              <Feather name="rotate-ccw" size={16} color="#fff" />
+              <Text style={styles.rewindButtonText}>{t("dating.rewind")}</Text>
+            </Pressable>
+          </View>
+        ))
+      )}
+    </View>
+  );
+}
+
+function LockedBenefitCard({
+  title,
+  body,
+  colors,
+  t,
+  onPress,
+}: {
+  title: string;
+  body: string;
+  colors: ReturnType<typeof useColors>;
+  t: (key: string, options?: Record<string, unknown>) => string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={[
+        styles.lockedBenefit,
+        { backgroundColor: colors.card, borderColor: colors.border },
+      ]}
+    >
+      <View style={[styles.benefitIcon, { backgroundColor: `${colors.primary}18` }]}>
+        <Feather name="lock" size={17} color={colors.primary} />
+      </View>
+      <View style={styles.lockedBenefitText}>
+        <Text style={[styles.likesName, { color: colors.foreground }]}>{title}</Text>
+        <Text style={[styles.body, { color: colors.mutedForeground }]}>{body}</Text>
+      </View>
+      <Feather name="chevron-right" size={18} color={colors.primary} />
+    </Pressable>
+  );
+}
+
+function SpotlightPanel({
+  profile,
+  colors,
+  t,
+  onActivate,
+}: {
+  profile: DatingProfileState;
+  colors: ReturnType<typeof useColors>;
+  t: (key: string, options?: Record<string, unknown>) => string;
+  onActivate: () => void;
+}) {
+  const activeUntil = profile.spotlightExpiresAt
+    ? new Date(profile.spotlightExpiresAt).toLocaleTimeString([], {
+        hour: "numeric",
+        minute: "2-digit",
+      })
+    : null;
+  const availableAt = profile.spotlightAvailableAt
+    ? new Date(profile.spotlightAvailableAt).toLocaleDateString([], {
+        month: "short",
+        day: "numeric",
+      })
+    : null;
+  const detail = activeUntil
+    ? t("dating.spotlightActive", { time: activeUntil })
+    : availableAt
+      ? t("dating.spotlightCooldown", { date: availableAt })
+      : t("dating.spotlightProHint");
+  const canActivate = !profile.spotlightExpiresAt && !profile.spotlightAvailableAt;
+
+  return (
+    <View
+      style={[
+        styles.spotlightPanel,
+        { backgroundColor: colors.card, borderColor: colors.border },
+      ]}
+    >
+      <View style={styles.spotlightTop}>
+        <View style={[styles.benefitIcon, { backgroundColor: `${colors.primary}18` }]}>
+          <Feather name="star" size={17} color={colors.primary} />
+        </View>
+        <View style={styles.lockedBenefitText}>
+          <Text style={[styles.likesName, { color: colors.foreground }]}>
+            {t("dating.spotlight")}
+          </Text>
+          <Text style={[styles.body, { color: colors.mutedForeground }]}>{detail}</Text>
+        </View>
+      </View>
+      {canActivate ? (
+        <Pressable
+          onPress={onActivate}
+          accessibilityRole="button"
+          testID="dating-spotlight-activate"
+          style={[styles.primaryButton, { backgroundColor: colors.primary }]}
+        >
+          <Text style={styles.primaryButtonText}>{t("dating.spotlightAction")}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -1485,6 +2074,8 @@ const styles = StyleSheet.create({
   candidatePhoto: { width: "100%", height: 270, borderRadius: 18 },
   candidatePhotoPlaceholder: { width: "100%", height: 270, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   candidateInfo: { paddingHorizontal: 6, paddingTop: 14, paddingBottom: 6, gap: 8 },
+  candidateSpotlight: { position: "absolute", top: 20, right: 20, zIndex: 3, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6, flexDirection: "row", alignItems: "center", gap: 5 },
+  candidateSpotlightText: { fontFamily: "Inter_600SemiBold", fontSize: 11, color: "#fff" },
   candidateTopLine: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   candidateName: { flex: 1, fontFamily: "Inter_700Bold", fontSize: 21 },
   distanceBadge: { fontFamily: "Inter_500Medium", fontSize: 12 },
@@ -1496,6 +2087,31 @@ const styles = StyleSheet.create({
   passStamp: { right: 24, transform: [{ rotate: "12deg" }] },
   stampText: { fontFamily: "Inter_700Bold", fontSize: 18, textTransform: "uppercase" },
   actionsRow: { flexDirection: "row", justifyContent: "space-evenly", alignItems: "center", marginTop: 14 },
+  likeQuotaRow: { minHeight: 42, borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 8 },
+  quotaText: { flex: 1, fontFamily: "Inter_500Medium", fontSize: 12 },
+  quotaUpgrade: { fontFamily: "Inter_600SemiBold", fontSize: 13 },
+  benefitSection: { gap: 8 },
+  likesCarousel: { gap: 10, paddingRight: 4 },
+  likesCard: { width: 164, borderWidth: 1, borderRadius: 18, padding: 8, overflow: "hidden" },
+  likesPhoto: { width: "100%", height: 142, borderRadius: 13 },
+  likesPhotoPlaceholder: { alignItems: "center", justifyContent: "center" },
+  likesSpotlight: { position: "absolute", top: 14, left: 14, width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  likesName: { fontFamily: "Inter_600SemiBold", fontSize: 14 },
+  likesDistance: { fontFamily: "Inter_400Regular", fontSize: 11, marginTop: 2 },
+  likesActions: { flexDirection: "row", justifyContent: "space-between", marginTop: 8 },
+  likesPass: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  likesLike: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  recentPassRow: { minHeight: 64, borderWidth: 1, borderRadius: 16, padding: 8, flexDirection: "row", alignItems: "center", gap: 10 },
+  recentPassPhoto: { width: 46, height: 46, borderRadius: 13 },
+  recentPassText: { flex: 1 },
+  rewindButton: { minHeight: 36, borderRadius: 18, paddingHorizontal: 10, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 },
+  rewindButtonText: { fontFamily: "Inter_600SemiBold", fontSize: 11, color: "#fff" },
+  lockedBenefit: { minHeight: 74, borderWidth: 1, borderRadius: 18, padding: 12, flexDirection: "row", alignItems: "center", gap: 10 },
+  benefitIcon: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  lockedBenefitText: { flex: 1, gap: 2 },
+  benefitRetry: { minHeight: 56, borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  spotlightPanel: { borderWidth: 1, borderRadius: 18, padding: 14, gap: 12 },
+  spotlightTop: { flexDirection: "row", alignItems: "center", gap: 10 },
   smallAction: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   roundAction: { width: 56, height: 56, borderRadius: 28, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   likeAction: { width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center" },

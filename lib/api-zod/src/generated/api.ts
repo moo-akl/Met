@@ -538,6 +538,14 @@ export const getDatingProfileResponseMaxAgeMax = 100;
 
 export const getDatingProfileResponseMaxDistanceKmMax = 100;
 
+export const getDatingProfileResponseLikesUsedMin = 0;
+
+
+export const getDatingProfileResponseLikesRemainingMin = 0;
+
+export const getDatingProfileResponsePassRewindsRemainingMin = 0;
+export const getDatingProfileResponsePassRewindsRemainingMax = 5;
+
 
 
 export const GetDatingProfileResponse = zod.object({
@@ -549,7 +557,15 @@ export const GetDatingProfileResponse = zod.object({
   "interestedIn": zod.array(zod.enum(['woman', 'man', 'nonbinary', 'another'])),
   "minAge": zod.number().int().min(getDatingProfileResponseMinAgeMin).max(getDatingProfileResponseMinAgeMax),
   "maxAge": zod.number().int().min(getDatingProfileResponseMaxAgeMin).max(getDatingProfileResponseMaxAgeMax),
-  "maxDistanceKm": zod.number().int().min(1).max(getDatingProfileResponseMaxDistanceKmMax)
+  "maxDistanceKm": zod.number().int().min(1).max(getDatingProfileResponseMaxDistanceKmMax),
+  "tier": zod.enum(['free', 'plus', 'pro']),
+  "likesUsed": zod.number().int().min(getDatingProfileResponseLikesUsedMin),
+  "likesLimit": zod.number().int().min(1).nullable(),
+  "likesRemaining": zod.number().int().min(getDatingProfileResponseLikesRemainingMin).nullable(),
+  "likesResetAt": zod.coerce.date().nullable(),
+  "passRewindsRemaining": zod.number().int().min(getDatingProfileResponsePassRewindsRemainingMin).max(getDatingProfileResponsePassRewindsRemainingMax),
+  "spotlightExpiresAt": zod.coerce.date().nullable(),
+  "spotlightAvailableAt": zod.coerce.date().nullable()
 })
 
 
@@ -588,6 +604,14 @@ export const saveDatingProfileResponseMaxAgeMax = 100;
 
 export const saveDatingProfileResponseMaxDistanceKmMax = 100;
 
+export const saveDatingProfileResponseLikesUsedMin = 0;
+
+
+export const saveDatingProfileResponseLikesRemainingMin = 0;
+
+export const saveDatingProfileResponsePassRewindsRemainingMin = 0;
+export const saveDatingProfileResponsePassRewindsRemainingMax = 5;
+
 
 
 export const SaveDatingProfileResponse = zod.object({
@@ -599,7 +623,15 @@ export const SaveDatingProfileResponse = zod.object({
   "interestedIn": zod.array(zod.enum(['woman', 'man', 'nonbinary', 'another'])),
   "minAge": zod.number().int().min(saveDatingProfileResponseMinAgeMin).max(saveDatingProfileResponseMinAgeMax),
   "maxAge": zod.number().int().min(saveDatingProfileResponseMaxAgeMin).max(saveDatingProfileResponseMaxAgeMax),
-  "maxDistanceKm": zod.number().int().min(1).max(saveDatingProfileResponseMaxDistanceKmMax)
+  "maxDistanceKm": zod.number().int().min(1).max(saveDatingProfileResponseMaxDistanceKmMax),
+  "tier": zod.enum(['free', 'plus', 'pro']),
+  "likesUsed": zod.number().int().min(saveDatingProfileResponseLikesUsedMin),
+  "likesLimit": zod.number().int().min(1).nullable(),
+  "likesRemaining": zod.number().int().min(saveDatingProfileResponseLikesRemainingMin).nullable(),
+  "likesResetAt": zod.coerce.date().nullable(),
+  "passRewindsRemaining": zod.number().int().min(saveDatingProfileResponsePassRewindsRemainingMin).max(saveDatingProfileResponsePassRewindsRemainingMax),
+  "spotlightExpiresAt": zod.coerce.date().nullable(),
+  "spotlightAvailableAt": zod.coerce.date().nullable()
 })
 
 
@@ -621,6 +653,14 @@ export const updateDatingStatusResponseMaxAgeMax = 100;
 
 export const updateDatingStatusResponseMaxDistanceKmMax = 100;
 
+export const updateDatingStatusResponseLikesUsedMin = 0;
+
+
+export const updateDatingStatusResponseLikesRemainingMin = 0;
+
+export const updateDatingStatusResponsePassRewindsRemainingMin = 0;
+export const updateDatingStatusResponsePassRewindsRemainingMax = 5;
+
 
 
 export const UpdateDatingStatusResponse = zod.object({
@@ -632,7 +672,15 @@ export const UpdateDatingStatusResponse = zod.object({
   "interestedIn": zod.array(zod.enum(['woman', 'man', 'nonbinary', 'another'])),
   "minAge": zod.number().int().min(updateDatingStatusResponseMinAgeMin).max(updateDatingStatusResponseMinAgeMax),
   "maxAge": zod.number().int().min(updateDatingStatusResponseMaxAgeMin).max(updateDatingStatusResponseMaxAgeMax),
-  "maxDistanceKm": zod.number().int().min(1).max(updateDatingStatusResponseMaxDistanceKmMax)
+  "maxDistanceKm": zod.number().int().min(1).max(updateDatingStatusResponseMaxDistanceKmMax),
+  "tier": zod.enum(['free', 'plus', 'pro']),
+  "likesUsed": zod.number().int().min(updateDatingStatusResponseLikesUsedMin),
+  "likesLimit": zod.number().int().min(1).nullable(),
+  "likesRemaining": zod.number().int().min(updateDatingStatusResponseLikesRemainingMin).nullable(),
+  "likesResetAt": zod.coerce.date().nullable(),
+  "passRewindsRemaining": zod.number().int().min(updateDatingStatusResponsePassRewindsRemainingMin).max(updateDatingStatusResponsePassRewindsRemainingMax),
+  "spotlightExpiresAt": zod.coerce.date().nullable(),
+  "spotlightAvailableAt": zod.coerce.date().nullable()
 })
 
 
@@ -674,9 +722,66 @@ export const GetDatingCandidatesResponseItem = zod.object({
   "bio": zod.string().nullable(),
   "age": zod.number().int().min(getDatingCandidatesResponseAgeMin).max(getDatingCandidatesResponseAgeMax),
   "interests": zod.array(zod.string()),
-  "approximateDistanceKm": zod.number().int().min(1).describe('Coarse display bucket, not exact distance.')
+  "approximateDistanceKm": zod.number().int().min(1).describe('Coarse display bucket, not exact distance.'),
+  "isSpotlight": zod.boolean()
 })
 export const GetDatingCandidatesResponse = zod.array(GetDatingCandidatesResponseItem)
+
+
+/**
+ * Pro-only. Returns only active, mutually compatible profiles that still
+ * meet the user's distance preferences and are not blocked or matched.
+ * A mutual match still requires the user to like the profile back.
+ * @summary List active profiles that liked the authenticated Pro user
+ */
+export const getDatingLikesResponseAgeMin = 18;
+export const getDatingLikesResponseAgeMax = 100;
+
+
+
+
+export const GetDatingLikesResponseItem = zod.object({
+  "uid": zod.string(),
+  "displayName": zod.string(),
+  "photoUrl": zod.string().nullable(),
+  "bio": zod.string().nullable(),
+  "age": zod.number().int().min(getDatingLikesResponseAgeMin).max(getDatingLikesResponseAgeMax),
+  "interests": zod.array(zod.string()),
+  "approximateDistanceKm": zod.number().int().min(1).describe('Coarse display bucket, not exact distance.'),
+  "isSpotlight": zod.boolean()
+})
+export const GetDatingLikesResponse = zod.array(GetDatingLikesResponseItem)
+
+
+/**
+ * @summary List eligible recently passed profiles for Plus and Pro users
+ */
+export const getDatingRecentPassesResponseAgeMin = 18;
+export const getDatingRecentPassesResponseAgeMax = 100;
+
+
+
+
+export const GetDatingRecentPassesResponseItem = zod.object({
+  "uid": zod.string(),
+  "displayName": zod.string(),
+  "photoUrl": zod.string().nullable(),
+  "bio": zod.string().nullable(),
+  "age": zod.number().int().min(getDatingRecentPassesResponseAgeMin).max(getDatingRecentPassesResponseAgeMax),
+  "interests": zod.array(zod.string()),
+  "approximateDistanceKm": zod.number().int().min(1).describe('Coarse display bucket, not exact distance.'),
+  "isSpotlight": zod.boolean()
+})
+export const GetDatingRecentPassesResponse = zod.array(GetDatingRecentPassesResponseItem)
+
+
+/**
+ * @summary Activate the Pro user's weekly Dating Spotlight
+ */
+export const ActivateDatingSpotlightResponse = zod.object({
+  "activeUntil": zod.coerce.date().nullable(),
+  "nextAvailableAt": zod.coerce.date().nullable()
+})
 
 
 /**

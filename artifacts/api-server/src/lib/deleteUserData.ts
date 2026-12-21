@@ -35,6 +35,7 @@ import {
   datingProfilesTable,
   datingPresenceTable,
   datingSwipesTable,
+  datingEntitlementEventsTable,
   datingMatchesTable,
   datingBlocksTable,
 } from "@workspace/db";
@@ -252,6 +253,14 @@ async function deletePostgresUserData(uid: string, accountId?: string): Promise<
         or(
           eq(datingSwipesTable.actorUid, uid),
           eq(datingSwipesTable.targetUid, uid),
+        ),
+      );
+    await tx
+      .delete(datingEntitlementEventsTable)
+      .where(
+        or(
+          eq(datingEntitlementEventsTable.userUid, uid),
+          eq(datingEntitlementEventsTable.targetUid, uid),
         ),
       );
     await tx

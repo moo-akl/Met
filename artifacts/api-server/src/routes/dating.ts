@@ -18,12 +18,14 @@ import {
 } from "@workspace/api-zod";
 import {
   datingBlocksTable,
+  datingEntitlementEventsTable,
   datingMatchesTable,
   datingPresenceTable,
   datingProfilesTable,
   datingSwipesTable,
   db,
   profilesTable,
+  subscriptionsTable,
   userReportsTable,
 } from "@workspace/db";
 import { requireUid } from "../middlewares/requireUid";
@@ -41,6 +43,18 @@ import {
   ensureDatingMatchMirror,
   removeDatingMatchMirror,
 } from "../lib/datingMirror";
+import { getEffectiveMembershipTier } from "../lib/communityEventCreationQuota";
+import {
+  buildDatingEntitlementState,
+  DATING_DAILY_WINDOW_MS,
+  DATING_FREE_DAILY_LIKE_LIMIT,
+  DATING_PAID_DAILY_PASS_REWINDS,
+  DATING_PAID_PASS_LOOKBACK_MS,
+  DATING_PASS_UNDO_WINDOW_MS,
+  DATING_SPOTLIGHT_COOLDOWN_MS,
+  DATING_SPOTLIGHT_DURATION_MS,
+  isDatingPaidTier,
+} from "../lib/datingEntitlements";
 
 const router: IRouter = Router();
 const datingSwipeLimit = createUserRateLimiter({
@@ -53,7 +67,6 @@ const datingSwipeUndoLimit = createUserRateLimiter({
   max: 10,
   windowMs: 60 * 60_000,
 });
-const DATING_PASS_UNDO_WINDOW_MS = 10 * 60_000;
 const datingDiscoveryLimit = createUserRateLimiter({
   name: "dating-discovery",
   max: 120,
@@ -92,12 +105,115 @@ const EMPTY_STATE = {
   maxDistanceKm: 50,
 };
 
-function toDatingState(
+function toDateOrNull(value: Date | string | null | undefined): Date | null {
+  if (!value) return null;
+  const dateValue = value instanceof Date ? value : new Date(value);
+  return Number.isFinite(dateValue.getTime()) ? dateValue : null;
+}
+
+async function getDatingMembershipTier(
+  uid: string,
+  accountId: string | undefined,
+  now: Date,
+): Promise<"free" | "plus" | "pro"> {
+  const stableAccountId = accountId ?? uid;
+  let [subscription] = await db
+    .select({
+      tier: subscriptionsTable.tier,
+      status: subscriptionsTable.status,
+      expiryDate: subscriptionsTable.expiryDate,
+    })
+    .from(subscriptionsTable)
+    .where(eq(subscriptionsTable.accountId, stableAccountId))
+    .limit(1);
+  if (!subscription) {
+    [subscription] = await db
+      .select({
+        tier: subscriptionsTable.tier,
+        status: subscriptionsTable.status,
+        expiryDate: subscriptionsTable.expiryDate,
+      })
+      .from(subscriptionsTable)
+      .where(eq(subscriptionsTable.userUid, uid))
+      .limit(1);
+  }
+  return getEffectiveMembershipTier(subscription, now);
+}
+
+async function toDatingState(
   profile:
     | typeof datingProfilesTable.$inferSelect
     | undefined,
+  uid: string,
+  accountId: string | undefined,
 ) {
-  if (!profile) return GetDatingProfileResponse.parse(EMPTY_STATE);
+  const now = new Date();
+  const tier = await getDatingMembershipTier(uid, accountId, now);
+  const windowStart = new Date(now.getTime() - DATING_DAILY_WINDOW_MS);
+  const stats = await db.execute<{
+    likes_used: number | string;
+    first_like_at: Date | string | null;
+    rewinds_used: number | string;
+    spotlight_expires_at: Date | string | null;
+    last_spotlight_at: Date | string | null;
+  }>(sql`
+    SELECT
+      (
+        SELECT COUNT(*)::int
+        FROM dating_swipes
+        WHERE actor_uid = ${uid}
+          AND direction = 'like'
+          AND created_at >= ${windowStart}
+      ) AS likes_used,
+      (
+        SELECT MIN(created_at)
+        FROM dating_swipes
+        WHERE actor_uid = ${uid}
+          AND direction = 'like'
+          AND created_at >= ${windowStart}
+      ) AS first_like_at,
+      (
+        SELECT COUNT(*)::int
+        FROM dating_entitlement_events
+        WHERE user_uid = ${uid}
+          AND event_type = 'pass_rewind'
+          AND created_at >= ${windowStart}
+      ) AS rewinds_used,
+      (
+        SELECT expires_at
+        FROM dating_entitlement_events
+        WHERE user_uid = ${uid}
+          AND event_type = 'spotlight'
+          AND expires_at > ${now}
+        ORDER BY created_at DESC
+        LIMIT 1
+      ) AS spotlight_expires_at,
+      (
+        SELECT created_at
+        FROM dating_entitlement_events
+        WHERE user_uid = ${uid}
+          AND event_type = 'spotlight'
+          AND created_at >= ${new Date(now.getTime() - DATING_SPOTLIGHT_COOLDOWN_MS)}
+        ORDER BY created_at DESC
+        LIMIT 1
+      ) AS last_spotlight_at
+  `);
+  const usage = stats.rows[0];
+  const benefits = buildDatingEntitlementState({
+    tier,
+    likesUsed: Number(usage?.likes_used ?? 0),
+    firstLikeAt: toDateOrNull(usage?.first_like_at),
+    passRewindsUsed: Number(usage?.rewinds_used ?? 0),
+    spotlightExpiresAt: toDateOrNull(usage?.spotlight_expires_at),
+    lastSpotlightAt: toDateOrNull(usage?.last_spotlight_at),
+    now,
+  });
+  if (!profile) {
+    return GetDatingProfileResponse.parse({
+      ...EMPTY_STATE,
+      ...benefits,
+    });
+  }
   return GetDatingProfileResponse.parse({
     hasProfile: true,
     isActive: profile.isActive,
@@ -108,6 +224,7 @@ function toDatingState(
     minAge: profile.minAge,
     maxAge: profile.maxAge,
     maxDistanceKm: profile.maxDistanceKm,
+    ...benefits,
   });
 }
 
@@ -130,7 +247,7 @@ router.get("/dating/profile", requireUid, async (req, res): Promise<void> => {
     .from(datingProfilesTable)
     .where(eq(datingProfilesTable.uid, req.uid!))
     .limit(1);
-  res.json(toDatingState(profile));
+  res.json(await toDatingState(profile, req.uid!, req.accountId));
 });
 
 router.put("/dating/profile", requireUid, async (req, res): Promise<void> => {
@@ -185,7 +302,7 @@ router.put("/dating/profile", requireUid, async (req, res): Promise<void> => {
       },
     })
     .returning();
-  res.json(toDatingState(profile));
+  res.json(await toDatingState(profile, req.uid!, req.accountId));
 });
 
 router.patch("/dating/profile", requireUid, async (req, res): Promise<void> => {
@@ -208,7 +325,7 @@ router.patch("/dating/profile", requireUid, async (req, res): Promise<void> => {
       .delete(datingPresenceTable)
       .where(eq(datingPresenceTable.uid, req.uid!));
   }
-  res.json(toDatingState(profile));
+  res.json(await toDatingState(profile, req.uid!, req.accountId));
 });
 
 router.delete("/dating/profile", requireUid, async (req, res): Promise<void> => {
@@ -251,6 +368,14 @@ router.delete("/dating/profile", requireUid, async (req, res): Promise<void> => 
         or(
           eq(datingSwipesTable.actorUid, uid),
           eq(datingSwipesTable.targetUid, uid),
+        ),
+      );
+    await tx
+      .delete(datingEntitlementEventsTable)
+      .where(
+        or(
+          eq(datingEntitlementEventsTable.userUid, uid),
+          eq(datingEntitlementEventsTable.targetUid, uid),
         ),
       );
     await tx.delete(datingPresenceTable).where(eq(datingPresenceTable.uid, uid));
@@ -360,6 +485,7 @@ router.get(
     interests: string[] | null;
     age: number;
     distance_m: number;
+    is_spotlight: boolean;
   }>(sql`
     WITH me AS (
       SELECT
@@ -374,6 +500,12 @@ router.get(
       FROM dating_profiles profile
       WHERE profile.uid = ${uid} AND profile.is_active = true
     ),
+    active_spotlights AS (
+      SELECT DISTINCT user_uid
+      FROM dating_entitlement_events
+      WHERE event_type = 'spotlight'
+        AND expires_at > ${now}
+    ),
     nearby AS (
       SELECT
         candidate.uid,
@@ -384,11 +516,13 @@ router.get(
         EXTRACT(YEAR FROM AGE(CURRENT_DATE, candidate.birth_date))::int AS age,
         ${distance} AS distance_m,
         candidate.max_distance_km,
-        me.max_distance_km AS my_max_distance_km
+        me.max_distance_km AS my_max_distance_km,
+        spotlight.user_uid IS NOT NULL AS is_spotlight
       FROM dating_profiles candidate
       JOIN profiles person ON person.uid = candidate.uid
       JOIN dating_presence location ON location.uid = candidate.uid
       CROSS JOIN me
+      LEFT JOIN active_spotlights spotlight ON spotlight.user_uid = candidate.uid
       WHERE candidate.uid <> me.uid
         AND candidate.is_active = true
         AND location.expires_at > ${now}
@@ -415,10 +549,10 @@ router.get(
              OR (block.blocker_uid = candidate.uid AND block.blocked_uid = me.uid)
         )
     )
-    SELECT uid, display_name, photo_url, bio, interests, age, distance_m
+    SELECT uid, display_name, photo_url, bio, interests, age, distance_m, is_spotlight
     FROM nearby
     WHERE distance_m <= LEAST(max_distance_km, my_max_distance_km) * 1000
-    ORDER BY distance_m ASC
+    ORDER BY is_spotlight DESC, distance_m ASC
     LIMIT 100
   `);
 
@@ -430,10 +564,358 @@ router.get(
     interests: row.interests ?? [],
     age: Number(row.age),
     approximateDistanceKm: approximateDistanceKm(Number(row.distance_m)),
+    isSpotlight: row.is_spotlight,
   }));
   res.json(GetDatingCandidatesResponse.parse(response));
   },
 );
+
+router.get("/dating/likes", requireUid, datingDiscoveryLimit, async (req, res): Promise<void> => {
+  const uid = req.uid!;
+  const now = new Date();
+  const tier = await getDatingMembershipTier(uid, req.accountId, now);
+  if (tier !== "pro") {
+    res.status(403).json({
+      code: "DATING_PRO_REQUIRED",
+      message: "Met Pro is required to see who liked you.",
+    });
+    return;
+  }
+  const [self] = await db
+    .select({ isActive: datingProfilesTable.isActive })
+    .from(datingProfilesTable)
+    .where(eq(datingProfilesTable.uid, uid))
+    .limit(1);
+  if (!self?.isActive) {
+    res.status(403).json({
+      code: "DATING_PROFILE_INACTIVE",
+      message: "Activate your Dating profile to see likes.",
+    });
+    return;
+  }
+
+  const rows = await db.execute<{
+    uid: string;
+    display_name: string;
+    photo_url: string | null;
+    bio: string | null;
+    interests: string[] | null;
+    age: number;
+    distance_m: number;
+    is_spotlight: boolean;
+  }>(sql`
+    WITH me AS (
+      SELECT
+        profile.uid,
+        profile.gender,
+        profile.interested_in,
+        profile.min_age,
+        profile.max_age,
+        profile.max_distance_km,
+        EXTRACT(YEAR FROM AGE(CURRENT_DATE, profile.birth_date))::int AS age,
+        location.lat,
+        location.lng
+      FROM dating_profiles profile
+      JOIN dating_presence location ON location.uid = profile.uid
+      WHERE profile.uid = ${uid}
+        AND profile.is_active = true
+        AND location.expires_at > ${now}
+    ),
+    active_spotlights AS (
+      SELECT DISTINCT user_uid
+      FROM dating_entitlement_events
+      WHERE event_type = 'spotlight'
+        AND expires_at > ${now}
+    ),
+    incoming AS (
+      SELECT
+        candidate.uid,
+        person.display_name,
+        person.photo_url,
+        person.bio,
+        person.interests,
+        EXTRACT(YEAR FROM AGE(CURRENT_DATE, candidate.birth_date))::int AS age,
+        6371000 * acos(LEAST(1, GREATEST(-1,
+          cos(radians(me.lat)) * cos(radians(location.lat)) *
+          cos(radians(location.lng) - radians(me.lng)) +
+          sin(radians(me.lat)) * sin(radians(location.lat))
+        ))) AS distance_m,
+        candidate.max_distance_km,
+        me.max_distance_km AS my_max_distance_km,
+        spotlight.user_uid IS NOT NULL AS is_spotlight,
+        liked.created_at AS liked_at
+      FROM dating_swipes liked
+      JOIN dating_profiles candidate ON candidate.uid = liked.actor_uid
+      JOIN profiles person ON person.uid = candidate.uid
+      JOIN dating_presence location ON location.uid = candidate.uid
+      CROSS JOIN me
+      LEFT JOIN active_spotlights spotlight ON spotlight.user_uid = candidate.uid
+      WHERE liked.target_uid = me.uid
+        AND liked.direction = 'like'
+        AND candidate.is_active = true
+        AND location.expires_at > ${now}
+        AND candidate.gender = ANY(me.interested_in)
+        AND me.gender = ANY(candidate.interested_in)
+        AND EXTRACT(YEAR FROM AGE(CURRENT_DATE, candidate.birth_date))::int
+          BETWEEN me.min_age AND me.max_age
+        AND me.age BETWEEN candidate.min_age AND candidate.max_age
+        AND NOT EXISTS (
+          SELECT 1 FROM dating_swipes my_swipe
+          WHERE my_swipe.actor_uid = me.uid
+            AND my_swipe.target_uid = candidate.uid
+            AND my_swipe.direction <> 'undone'
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM dating_matches match
+          WHERE match.status = 'active'
+            AND LEAST(match.uid_a, match.uid_b) = LEAST(me.uid, candidate.uid)
+            AND GREATEST(match.uid_a, match.uid_b) = GREATEST(me.uid, candidate.uid)
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM dating_blocks block
+          WHERE (block.blocker_uid = me.uid AND block.blocked_uid = candidate.uid)
+             OR (block.blocker_uid = candidate.uid AND block.blocked_uid = me.uid)
+        )
+    )
+    SELECT uid, display_name, photo_url, bio, interests, age, distance_m, is_spotlight
+    FROM incoming
+    WHERE distance_m <= LEAST(max_distance_km, my_max_distance_km) * 1000
+    ORDER BY is_spotlight DESC, liked_at DESC
+    LIMIT 50
+  `);
+  res.json(
+    GetDatingCandidatesResponse.parse(
+      rows.rows.map((row) => ({
+        uid: row.uid,
+        displayName: row.display_name,
+        photoUrl: row.photo_url,
+        bio: row.bio,
+        interests: row.interests ?? [],
+        age: Number(row.age),
+        approximateDistanceKm: approximateDistanceKm(Number(row.distance_m)),
+        isSpotlight: row.is_spotlight,
+      })),
+    ),
+  );
+});
+
+router.get("/dating/recent-passes", requireUid, datingDiscoveryLimit, async (req, res): Promise<void> => {
+  const uid = req.uid!;
+  const now = new Date();
+  const tier = await getDatingMembershipTier(uid, req.accountId, now);
+  if (!isDatingPaidTier(tier)) {
+    res.status(403).json({
+      code: "DATING_PLUS_REQUIRED",
+      message: "Met Plus or Pro is required to rewind recent passes.",
+    });
+    return;
+  }
+  const [self] = await db
+    .select({ isActive: datingProfilesTable.isActive })
+    .from(datingProfilesTable)
+    .where(eq(datingProfilesTable.uid, uid))
+    .limit(1);
+  if (!self?.isActive) {
+    res.status(403).json({
+      code: "DATING_PROFILE_INACTIVE",
+      message: "Activate your Dating profile to see recent passes.",
+    });
+    return;
+  }
+  const lookbackStart = new Date(now.getTime() - DATING_PAID_PASS_LOOKBACK_MS);
+  const rows = await db.execute<{
+    uid: string;
+    display_name: string;
+    photo_url: string | null;
+    bio: string | null;
+    interests: string[] | null;
+    age: number;
+    distance_m: number;
+    is_spotlight: boolean;
+  }>(sql`
+    WITH me AS (
+      SELECT
+        profile.uid,
+        profile.gender,
+        profile.interested_in,
+        profile.min_age,
+        profile.max_age,
+        profile.max_distance_km,
+        EXTRACT(YEAR FROM AGE(CURRENT_DATE, profile.birth_date))::int AS age,
+        location.lat,
+        location.lng
+      FROM dating_profiles profile
+      JOIN dating_presence location ON location.uid = profile.uid
+      WHERE profile.uid = ${uid}
+        AND profile.is_active = true
+        AND location.expires_at > ${now}
+    ),
+    active_spotlights AS (
+      SELECT DISTINCT user_uid
+      FROM dating_entitlement_events
+      WHERE event_type = 'spotlight'
+        AND expires_at > ${now}
+    ),
+    recent AS (
+      SELECT
+        candidate.uid,
+        person.display_name,
+        person.photo_url,
+        person.bio,
+        person.interests,
+        EXTRACT(YEAR FROM AGE(CURRENT_DATE, candidate.birth_date))::int AS age,
+        6371000 * acos(LEAST(1, GREATEST(-1,
+          cos(radians(me.lat)) * cos(radians(location.lat)) *
+          cos(radians(location.lng) - radians(me.lng)) +
+          sin(radians(me.lat)) * sin(radians(location.lat))
+        ))) AS distance_m,
+        candidate.max_distance_km,
+        me.max_distance_km AS my_max_distance_km,
+        spotlight.user_uid IS NOT NULL AS is_spotlight,
+        passed.created_at AS passed_at,
+        passed.id AS swipe_id
+      FROM dating_swipes passed
+      JOIN dating_profiles candidate ON candidate.uid = passed.target_uid
+      JOIN profiles person ON person.uid = candidate.uid
+      JOIN dating_presence location ON location.uid = candidate.uid
+      CROSS JOIN me
+      LEFT JOIN active_spotlights spotlight ON spotlight.user_uid = candidate.uid
+      WHERE passed.actor_uid = me.uid
+        AND passed.direction = 'pass'
+        AND passed.created_at >= ${lookbackStart}
+        AND candidate.is_active = true
+        AND location.expires_at > ${now}
+        AND candidate.gender = ANY(me.interested_in)
+        AND me.gender = ANY(candidate.interested_in)
+        AND EXTRACT(YEAR FROM AGE(CURRENT_DATE, candidate.birth_date))::int
+          BETWEEN me.min_age AND me.max_age
+        AND me.age BETWEEN candidate.min_age AND candidate.max_age
+        AND NOT EXISTS (
+          SELECT 1 FROM dating_swipes my_swipe
+          WHERE my_swipe.actor_uid = me.uid
+            AND my_swipe.target_uid = candidate.uid
+            AND my_swipe.direction <> 'undone'
+            AND my_swipe.direction <> 'pass'
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM dating_matches match
+          WHERE match.status = 'active'
+            AND LEAST(match.uid_a, match.uid_b) = LEAST(me.uid, candidate.uid)
+            AND GREATEST(match.uid_a, match.uid_b) = GREATEST(me.uid, candidate.uid)
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM dating_blocks block
+          WHERE (block.blocker_uid = me.uid AND block.blocked_uid = candidate.uid)
+             OR (block.blocker_uid = candidate.uid AND block.blocked_uid = me.uid)
+        )
+    )
+    SELECT uid, display_name, photo_url, bio, interests, age, distance_m, is_spotlight
+    FROM recent
+    WHERE distance_m <= LEAST(max_distance_km, my_max_distance_km) * 1000
+      AND (
+        swipe_id <> (
+          SELECT latest.id
+          FROM dating_swipes latest
+          WHERE latest.actor_uid = ${uid}
+          ORDER BY latest.created_at DESC, latest.id DESC
+          LIMIT 1
+        )
+        OR passed_at < ${new Date(now.getTime() - DATING_PASS_UNDO_WINDOW_MS)}
+      )
+    ORDER BY passed_at DESC
+    LIMIT 20
+  `);
+  res.json(
+    GetDatingCandidatesResponse.parse(
+      rows.rows.map((row) => ({
+        uid: row.uid,
+        displayName: row.display_name,
+        photoUrl: row.photo_url,
+        bio: row.bio,
+        interests: row.interests ?? [],
+        age: Number(row.age),
+        approximateDistanceKm: approximateDistanceKm(Number(row.distance_m)),
+        isSpotlight: row.is_spotlight,
+      })),
+    ),
+  );
+});
+
+router.post("/dating/spotlight", requireUid, datingSwipeLimit, async (req, res): Promise<void> => {
+  const uid = req.uid!;
+  const now = new Date();
+  const tier = await getDatingMembershipTier(uid, req.accountId, now);
+  if (tier !== "pro") {
+    res.status(403).json({
+      code: "DATING_PRO_REQUIRED",
+      message: "Met Pro is required to use Dating Spotlight.",
+    });
+    return;
+  }
+  const outcome = await db.transaction(async (tx) => {
+    const profileRows = await tx.execute<{ uid: string; is_active: boolean }>(sql`
+      SELECT uid, is_active
+      FROM dating_profiles
+      WHERE uid = ${uid}
+      FOR UPDATE
+    `);
+    if (!profileRows.rows[0]?.is_active) {
+      return { ok: false as const, reason: "inactive" as const };
+    }
+    const recentSpotlights = await tx.execute<{ created_at: Date | string }>(sql`
+      SELECT created_at
+      FROM dating_entitlement_events
+      WHERE user_uid = ${uid}
+        AND event_type = 'spotlight'
+        AND created_at >= ${new Date(now.getTime() - DATING_SPOTLIGHT_COOLDOWN_MS)}
+      ORDER BY created_at DESC
+      LIMIT 1
+    `);
+    const lastSpotlightAt = toDateOrNull(recentSpotlights.rows[0]?.created_at);
+    if (lastSpotlightAt) {
+      return {
+        ok: false as const,
+        reason: "cooldown" as const,
+        activeUntil: null,
+        nextAvailableAt: new Date(
+          lastSpotlightAt.getTime() + DATING_SPOTLIGHT_COOLDOWN_MS,
+        ),
+      };
+    }
+    const activeUntil = new Date(now.getTime() + DATING_SPOTLIGHT_DURATION_MS);
+    await tx.insert(datingEntitlementEventsTable).values({
+      userUid: uid,
+      eventType: "spotlight",
+      createdAt: now,
+      expiresAt: activeUntil,
+    });
+    return {
+      ok: true as const,
+      activeUntil,
+      nextAvailableAt: new Date(now.getTime() + DATING_SPOTLIGHT_COOLDOWN_MS),
+    };
+  });
+  if (!outcome.ok) {
+    if (outcome.reason === "inactive") {
+      res.status(403).json({
+        code: "DATING_PROFILE_INACTIVE",
+        message: "Activate your Dating profile to use Spotlight.",
+      });
+      return;
+    }
+    res.status(409).json({
+      code: "DATING_SPOTLIGHT_COOLDOWN",
+      message: "Your next Dating Spotlight is not ready yet.",
+      activeUntil: outcome.activeUntil,
+      nextAvailableAt: outcome.nextAvailableAt.toISOString(),
+    });
+    return;
+  }
+  res.json({
+    activeUntil: outcome.activeUntil.toISOString(),
+    nextAvailableAt: outcome.nextAvailableAt.toISOString(),
+  });
+});
 
 router.post(
   "/dating/swipes",
@@ -447,6 +929,9 @@ router.post(
     }
     const { targetUid, direction } = parsed.data;
     const actorUid = req.uid!;
+    const now = new Date();
+    const likeWindowStart = new Date(now.getTime() - DATING_DAILY_WINDOW_MS);
+    const tier = await getDatingMembershipTier(actorUid, req.accountId, now);
     if (targetUid === actorUid) {
       res.status(400).json({ message: "You cannot swipe on your own profile." });
       return;
@@ -516,7 +1001,10 @@ router.post(
       }
 
       const [existing] = await tx
-        .select({ direction: datingSwipesTable.direction })
+        .select({
+          direction: datingSwipesTable.direction,
+          createdAt: datingSwipesTable.createdAt,
+        })
         .from(datingSwipesTable)
         .where(
           and(
@@ -525,6 +1013,30 @@ router.post(
           ),
         )
         .limit(1);
+      const isNewLike =
+        direction === "like" &&
+        (!existing ||
+          existing.direction === "undone" ||
+          (existing.direction === "like" &&
+            (!existing.createdAt || existing.createdAt < likeWindowStart)));
+      if (isNewLike && tier === "free") {
+        const likeUsage = await tx.execute<{ used: number | string }>(sql`
+          SELECT COUNT(*)::int AS used
+          FROM dating_swipes
+          WHERE actor_uid = ${actorUid}
+            AND direction = 'like'
+            AND created_at >= ${likeWindowStart}
+        `);
+        const used = Number(likeUsage.rows[0]?.used ?? 0);
+        if (used >= DATING_FREE_DAILY_LIKE_LIMIT) {
+          return {
+            available: true as const,
+            matched: false,
+            createdMatch: false,
+            likeLimitReached: true as const,
+          };
+        }
+      }
       if (existing) {
         if (existing.direction === "undone") {
           await tx
@@ -660,6 +1172,14 @@ router.post(
       res.status(404).json({ message: "This Dating profile is no longer available." });
       return;
     }
+    if ("likeLimitReached" in outcome && outcome.likeLimitReached) {
+      res.status(429).json({
+        code: "DATING_DAILY_LIKE_LIMIT",
+        message: "You have used your 15 free likes for the last 24 hours.",
+        limit: DATING_FREE_DAILY_LIKE_LIMIT,
+      });
+      return;
+    }
     if (
       outcome.matched &&
       outcome.createdMatch &&
@@ -746,6 +1266,8 @@ router.post(
 
     const actorUid = req.uid!;
     const { targetUid } = parsed.data;
+    const now = new Date();
+    const tier = await getDatingMembershipTier(actorUid, req.accountId, now);
     if (targetUid === actorUid) {
       res.status(400).json({ message: "You cannot undo a pass on your own profile." });
       return;
@@ -773,25 +1295,56 @@ router.post(
         SELECT id, target_uid, direction, created_at
         FROM dating_swipes
         WHERE actor_uid = ${actorUid}
+          AND target_uid = ${targetUid}
+          AND direction = 'pass'
+          AND created_at >= ${
+            isDatingPaidTier(tier)
+              ? new Date(now.getTime() - DATING_PAID_PASS_LOOKBACK_MS)
+              : new Date(now.getTime() - DATING_PASS_UNDO_WINDOW_MS)
+          }
         ORDER BY created_at DESC, id DESC
         LIMIT 1
         FOR UPDATE
       `);
-      const latestSwipe = swipeRows.rows[0];
-      if (
-        !latestSwipe ||
-        latestSwipe.target_uid !== targetUid ||
-        latestSwipe.direction !== "pass"
-      ) {
+      const passSwipe = swipeRows.rows[0];
+      if (!passSwipe) {
         return { ok: false as const, reason: "not_latest_pass" as const };
       }
 
-      const passCreatedAt = new Date(latestSwipe.created_at).getTime();
-      const ageMs = Date.now() - passCreatedAt;
+      if (isDatingPaidTier(tier)) {
+        const rewindRows = await tx.execute<{ used: number | string }>(sql`
+          SELECT COUNT(*)::int AS used
+          FROM dating_entitlement_events
+          WHERE user_uid = ${actorUid}
+            AND event_type = 'pass_rewind'
+            AND created_at >= ${new Date(now.getTime() - DATING_DAILY_WINDOW_MS)}
+        `);
+        if (Number(rewindRows.rows[0]?.used ?? 0) >= DATING_PAID_DAILY_PASS_REWINDS) {
+          return { ok: false as const, reason: "rewinds_limit" as const };
+        }
+      } else {
+        const latestRows = await tx.execute<{ id: number }>(sql`
+          SELECT id
+          FROM dating_swipes
+          WHERE actor_uid = ${actorUid}
+          ORDER BY created_at DESC, id DESC
+          LIMIT 1
+        `);
+        if (latestRows.rows[0]?.id !== passSwipe.id) {
+          return { ok: false as const, reason: "not_latest_pass" as const };
+        }
+      }
+
+      const passCreatedAt = new Date(passSwipe.created_at).getTime();
       if (
         !Number.isFinite(passCreatedAt) ||
-        ageMs < 0 ||
-        ageMs > DATING_PASS_UNDO_WINDOW_MS
+        passCreatedAt > now.getTime()
+      ) {
+        return { ok: false as const, reason: "not_latest_pass" as const };
+      }
+      if (
+        !isDatingPaidTier(tier) &&
+        now.getTime() - passCreatedAt > DATING_PASS_UNDO_WINDOW_MS
       ) {
         return { ok: false as const, reason: "expired" as const };
       }
@@ -801,7 +1354,7 @@ router.post(
         .set({ direction: "undone" })
         .where(
           and(
-            eq(datingSwipesTable.id, latestSwipe.id),
+            eq(datingSwipesTable.id, passSwipe.id),
             eq(datingSwipesTable.actorUid, actorUid),
             eq(datingSwipesTable.targetUid, targetUid),
             eq(datingSwipesTable.direction, "pass"),
@@ -812,10 +1365,27 @@ router.post(
         return { ok: false as const, reason: "not_latest_pass" as const };
       }
 
+      if (isDatingPaidTier(tier)) {
+        await tx.insert(datingEntitlementEventsTable).values({
+          userUid: actorUid,
+          eventType: "pass_rewind",
+          targetUid,
+          createdAt: now,
+        });
+      }
+
       return { ok: true as const, peerUid: targetUid };
     });
 
     if (!outcome.ok) {
+      if (outcome.reason === "rewinds_limit") {
+        res.status(429).json({
+          code: "DATING_DAILY_REWIND_LIMIT",
+          message: "You have used your five Dating pass rewinds for the last 24 hours.",
+          limit: DATING_PAID_DAILY_PASS_REWINDS,
+        });
+        return;
+      }
       res.status(409).json({
         message:
           outcome.reason === "expired"

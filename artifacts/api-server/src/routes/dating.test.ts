@@ -2,13 +2,23 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => {
   const chain = {
-    from: vi.fn().mockReturnThis(),
+    from: vi.fn(),
     where: vi.fn().mockReturnThis(),
     limit: vi.fn().mockResolvedValue([]),
   };
   return {
     chain,
-    swipes: new Map<string, { direction: string; id: number }>(),
+    selectedTable: null as unknown,
+    subscriptionRows: [] as Array<{
+      tier: string;
+      status: string;
+      expiryDate: Date;
+    }>,
+    likeCount: 0,
+    swipes: new Map<
+      string,
+      { direction: string; id: number; createdAt?: Date }
+    >(),
     matches: new Map<
       string,
       { status: string; matchedAt: Date; endedAt?: Date | null }
@@ -67,6 +77,7 @@ vi.mock("../lib/push", () => ({
 import {
   datingMatchesTable,
   datingSwipesTable,
+  subscriptionsTable,
 } from "@workspace/db";
 import request from "supertest";
 import app from "../app";
@@ -79,10 +90,21 @@ beforeAll(() => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.chain.from.mockReturnThis();
+  mocks.selectedTable = null;
+  mocks.subscriptionRows = [];
+  mocks.likeCount = 0;
+  mocks.chain.from.mockImplementation((table: unknown) => {
+    mocks.selectedTable = table;
+    return mocks.chain;
+  });
   mocks.chain.where.mockReturnThis();
-  mocks.chain.limit.mockImplementation(async () => mocks.matchProfiles);
+  mocks.chain.limit.mockImplementation(async () =>
+    mocks.selectedTable === subscriptionsTable
+      ? mocks.subscriptionRows
+      : mocks.matchProfiles,
+  );
   mocks.db.select.mockReturnValue(mocks.chain);
+  mocks.db.execute.mockResolvedValue({ rows: [] });
   mocks.swipes.clear();
   mocks.matches.clear();
   mocks.matchProfiles = [];
@@ -103,6 +125,9 @@ beforeEach(() => {
             ],
           };
         }
+        if (executeCount === 3) {
+          return { rows: [{ used: mocks.likeCount }] };
+        }
         return { rows: [{ compatible: true }] };
       }),
       select: vi.fn(() => {
@@ -110,7 +135,9 @@ beforeEach(() => {
         let results: unknown[] = [];
         if (selectCount === 2) {
           const swipe = mocks.swipes.get(`${mocks.actorUid}>${mocks.targetUid}`);
-          results = swipe ? [{ direction: swipe.direction }] : [];
+          results = swipe
+            ? [{ direction: swipe.direction, createdAt: swipe.createdAt }]
+            : [];
         } else if (selectCount === 3) {
           const reverse = mocks.swipes.get(`${mocks.targetUid}>${mocks.actorUid}`);
           results =
@@ -145,6 +172,7 @@ beforeEach(() => {
                 mocks.swipes.set(key, {
                   direction: String(value.direction),
                   id: mocks.swipes.size + 1,
+                  createdAt: new Date(),
                 });
               }
             }
@@ -303,6 +331,7 @@ describe("Dating API safety checks", () => {
           interests: [],
           age: 31,
           distance_m: 1_500,
+          is_spotlight: false,
         },
       ],
     });
@@ -372,6 +401,67 @@ describe("Dating API safety checks", () => {
 
     expect(response.status).toBe(400);
     expect(mocks.db.transaction).not.toHaveBeenCalled();
+  });
+
+  it("enforces the Free 15-like rolling limit without counting passes", async () => {
+    mocks.likeCount = 15;
+
+    const response = await request(app)
+      .post("/api/dating/swipes")
+      .set("x-met-uid", "dating-user-a")
+      .send({ targetUid: "dating-user-b", direction: "like" });
+
+    expect(response.status).toBe(429);
+    expect(response.body).toMatchObject({
+      code: "DATING_DAILY_LIKE_LIMIT",
+      limit: 15,
+    });
+    expect(mocks.swipes.size).toBe(0);
+  });
+
+  it.each(["plus", "pro"] as const)(
+    "does not apply the Free like limit to active %s members",
+    async (tier) => {
+      mocks.likeCount = 15;
+      mocks.subscriptionRows = [
+        {
+          tier,
+          status: "active",
+          expiryDate: new Date(Date.now() + 30 * 24 * 60 * 60_000),
+        },
+      ];
+
+      const response = await request(app)
+        .post("/api/dating/swipes")
+        .set("x-met-uid", "dating-user-a")
+        .send({ targetUid: "dating-user-b", direction: "like" });
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ peerUid: "dating-user-b", matched: false });
+      expect(mocks.swipes.get("dating-user-a>dating-user-b")?.direction).toBe("like");
+    },
+  );
+
+  it("keeps Likes You and Spotlight Pro-only", async () => {
+    mocks.subscriptionRows = [
+      {
+        tier: "plus",
+        status: "active",
+        expiryDate: new Date(Date.now() + 30 * 24 * 60 * 60_000),
+      },
+    ];
+
+    const likes = await request(app)
+      .get("/api/dating/likes")
+      .set("x-met-uid", "dating-user-a");
+    const spotlight = await request(app)
+      .post("/api/dating/spotlight")
+      .set("x-met-uid", "dating-user-a");
+
+    expect(likes.status).toBe(403);
+    expect(likes.body.code).toBe("DATING_PRO_REQUIRED");
+    expect(spotlight.status).toBe(403);
+    expect(spotlight.body.code).toBe("DATING_PRO_REQUIRED");
   });
 
   it("keeps a one-sided like private until the other user likes back", async () => {

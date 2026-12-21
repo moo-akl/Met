@@ -122,6 +122,7 @@ vi.mock("@workspace/db", () => ({
   datingProfilesTable: { _name: "dating_profiles" },
   datingPresenceTable: { _name: "dating_presence" },
   datingSwipesTable: { _name: "dating_swipes" },
+  datingEntitlementEventsTable: { _name: "dating_entitlement_events" },
   datingMatchesTable: { _name: "dating_matches" },
   datingBlocksTable: { _name: "dating_blocks" },
 }));
@@ -228,6 +229,7 @@ describe("deleteUserData — Postgres cleanup", () => {
       datingProfilesTable,
       datingPresenceTable,
       datingSwipesTable,
+      datingEntitlementEventsTable,
       datingMatchesTable,
       datingBlocksTable,
     } = await import("@workspace/db");
@@ -237,6 +239,7 @@ describe("deleteUserData — Postgres cleanup", () => {
     expect(tables).toContain(datingProfilesTable);
     expect(tables).toContain(datingPresenceTable);
     expect(tables).toContain(datingSwipesTable);
+    expect(tables).toContain(datingEntitlementEventsTable);
     expect(tables).toContain(datingMatchesTable);
     expect(tables).toContain(datingBlocksTable);
     const firestore = adminDbMock.mock.results[0]!.value;

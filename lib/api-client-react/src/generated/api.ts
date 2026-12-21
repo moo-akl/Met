@@ -83,6 +83,7 @@ import type {
   DatingProfileState,
   DatingReportInput,
   DatingReportResult,
+  DatingSpotlightResult,
   DatingStatusInput,
   DatingSwipeInput,
   DatingSwipeResult,
@@ -2794,6 +2795,285 @@ export function useGetDatingCandidates<TData = Awaited<ReturnType<typeof getDati
 
 
 
+
+export const getGetDatingLikesUrl = () => {
+
+
+
+
+  return `/api/dating/likes`
+}
+
+/**
+ * Pro-only. Returns only active, mutually compatible profiles that still
+ * meet the user's distance preferences and are not blocked or matched.
+ * A mutual match still requires the user to like the profile back.
+ * @summary List active profiles that liked the authenticated Pro user
+ */
+export const getDatingLikes = async ( options?: Parameters<typeof customFetch>[1]): Promise<DatingCandidatesResponse> => {
+
+  return customFetch<DatingCandidatesResponse>(getGetDatingLikesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDatingLikesQueryKey = () => {
+    return [
+    `/api/dating/likes`
+    ] as const;
+    }
+
+
+export const getGetDatingLikesQueryOptions = <TData = Awaited<ReturnType<typeof getDatingLikes>>, TError = ErrorType<Error>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingLikes>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDatingLikesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDatingLikes>>> = ({ signal }) => getDatingLikes({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDatingLikes>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDatingLikesQueryResult = NonNullable<Awaited<ReturnType<typeof getDatingLikes>>>
+export type GetDatingLikesQueryError = ErrorType<Error>
+
+
+export function useGetDatingLikes<TData = Awaited<ReturnType<typeof getDatingLikes>>, TError = ErrorType<Error>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingLikes>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDatingLikes>>,
+          TError,
+          Awaited<ReturnType<typeof getDatingLikes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDatingLikes<TData = Awaited<ReturnType<typeof getDatingLikes>>, TError = ErrorType<Error>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingLikes>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDatingLikes>>,
+          TError,
+          Awaited<ReturnType<typeof getDatingLikes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDatingLikes<TData = Awaited<ReturnType<typeof getDatingLikes>>, TError = ErrorType<Error>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingLikes>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List active profiles that liked the authenticated Pro user
+ */
+
+export function useGetDatingLikes<TData = Awaited<ReturnType<typeof getDatingLikes>>, TError = ErrorType<Error>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingLikes>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDatingLikesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetDatingRecentPassesUrl = () => {
+
+
+
+
+  return `/api/dating/recent-passes`
+}
+
+/**
+ * @summary List eligible recently passed profiles for Plus and Pro users
+ */
+export const getDatingRecentPasses = async ( options?: Parameters<typeof customFetch>[1]): Promise<DatingCandidatesResponse> => {
+
+  return customFetch<DatingCandidatesResponse>(getGetDatingRecentPassesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDatingRecentPassesQueryKey = () => {
+    return [
+    `/api/dating/recent-passes`
+    ] as const;
+    }
+
+
+export const getGetDatingRecentPassesQueryOptions = <TData = Awaited<ReturnType<typeof getDatingRecentPasses>>, TError = ErrorType<Error>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingRecentPasses>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDatingRecentPassesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDatingRecentPasses>>> = ({ signal }) => getDatingRecentPasses({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDatingRecentPasses>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDatingRecentPassesQueryResult = NonNullable<Awaited<ReturnType<typeof getDatingRecentPasses>>>
+export type GetDatingRecentPassesQueryError = ErrorType<Error>
+
+
+export function useGetDatingRecentPasses<TData = Awaited<ReturnType<typeof getDatingRecentPasses>>, TError = ErrorType<Error>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingRecentPasses>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDatingRecentPasses>>,
+          TError,
+          Awaited<ReturnType<typeof getDatingRecentPasses>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDatingRecentPasses<TData = Awaited<ReturnType<typeof getDatingRecentPasses>>, TError = ErrorType<Error>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingRecentPasses>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDatingRecentPasses>>,
+          TError,
+          Awaited<ReturnType<typeof getDatingRecentPasses>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDatingRecentPasses<TData = Awaited<ReturnType<typeof getDatingRecentPasses>>, TError = ErrorType<Error>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingRecentPasses>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List eligible recently passed profiles for Plus and Pro users
+ */
+
+export function useGetDatingRecentPasses<TData = Awaited<ReturnType<typeof getDatingRecentPasses>>, TError = ErrorType<Error>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingRecentPasses>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDatingRecentPassesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getActivateDatingSpotlightUrl = () => {
+
+
+
+
+  return `/api/dating/spotlight`
+}
+
+/**
+ * @summary Activate the Pro user's weekly Dating Spotlight
+ */
+export const activateDatingSpotlight = async ( options?: Parameters<typeof customFetch>[1]): Promise<DatingSpotlightResult> => {
+
+  return customFetch<DatingSpotlightResult>(getActivateDatingSpotlightUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getActivateDatingSpotlightMutationKey = () => ['activateDatingSpotlight'] as const;
+
+export const getActivateDatingSpotlightMutationOptions = <TError = ErrorType<Error | DatingSpotlightResult>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof activateDatingSpotlight>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof activateDatingSpotlight>>, TError,void, TContext> => {
+
+const mutationKey = getActivateDatingSpotlightMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof activateDatingSpotlight>>, void> = () => {
+
+
+          return  activateDatingSpotlight(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ActivateDatingSpotlightMutationResult = NonNullable<Awaited<ReturnType<typeof activateDatingSpotlight>>>
+
+    export type ActivateDatingSpotlightMutationError = ErrorType<Error | DatingSpotlightResult>
+
+
+    /**
+ * @summary Activate the Pro user's weekly Dating Spotlight
+ */
+export const useActivateDatingSpotlight = <TError = ErrorType<Error | DatingSpotlightResult>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof activateDatingSpotlight>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof activateDatingSpotlight>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getActivateDatingSpotlightMutationOptions(options), queryClient);
+    }
 
 export const getSwipeDatingCandidateUrl = () => {
 

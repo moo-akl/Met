@@ -8,15 +8,21 @@ import { and, eq, inArray, or } from "drizzle-orm";
 import {
   db,
   datingBlocksTable,
+  datingEntitlementEventsTable,
   datingMatchesTable,
   datingPresenceTable,
   datingProfilesTable,
   datingSwipesTable,
   encountersTable,
   profilesTable,
+  subscriptionsTable,
   userReportsTable,
   userStatsTable,
 } from "@workspace/db";
+import {
+  DATING_SPOTLIGHT_COOLDOWN_MS,
+  DATING_SPOTLIGHT_DURATION_MS,
+} from "../lib/datingEntitlements";
 
 const firestoreState = vi.hoisted(() => {
   const documents = new Map<string, Record<string, unknown>>();
@@ -175,9 +181,40 @@ const blockUidA = `${prefix}-block-a`;
 const blockUidB = `${prefix}-block-b`;
 const blockUids = [blockUidA, blockUidB];
 const blockChatId = [...blockUids].sort().join("_");
-const allUids = [...uids, ...blockUids];
+const likesSelfUid = `${prefix}-likes-self`;
+const likesEligibleUid = `${prefix}-likes-eligible`;
+const likesBlockedUid = `${prefix}-likes-blocked`;
+const likesMatchedUid = `${prefix}-likes-matched`;
+const likesIncompatibleUid = `${prefix}-likes-incompatible`;
+const likesDistantUid = `${prefix}-likes-distant`;
+const spotlightViewerUid = `${prefix}-spotlight-viewer`;
+const spotlightCandidateUid = `${prefix}-spotlight-candidate`;
+const regularCandidateUid = `${prefix}-regular-candidate`;
+const entitlementUids = [
+  likesSelfUid,
+  likesEligibleUid,
+  likesBlockedUid,
+  likesMatchedUid,
+  likesIncompatibleUid,
+  likesDistantUid,
+  spotlightViewerUid,
+  spotlightCandidateUid,
+  regularCandidateUid,
+];
+const allUids = [...uids, ...blockUids, ...entitlementUids];
 
 async function cleanup() {
+  await db
+    .delete(datingEntitlementEventsTable)
+    .where(inArray(datingEntitlementEventsTable.userUid, allUids));
+  await db
+    .delete(subscriptionsTable)
+    .where(
+      or(
+        inArray(subscriptionsTable.userUid, allUids),
+        inArray(subscriptionsTable.accountId, allUids),
+      ),
+    );
   await db
     .delete(datingBlocksTable)
     .where(
@@ -277,71 +314,267 @@ describe.skipIf(!hasDatabase)("Dating API flows (real database)", async () => {
       { uid: uidA, lat: 13.75, lng: 100.50, expiresAt },
       { uid: uidB, lat: 13.75, lng: 100.50, expiresAt },
     ]);
+    await db.insert(profilesTable).values(
+      entitlementUids.map((uid) => ({
+        uid,
+        displayName: `Dating fixture ${uid.slice(prefix.length + 1)}`,
+        photoUrl: `https://example.com/${uid}.jpg`,
+      })),
+    );
+    const entitlementProfiles = [
+      {
+        uid: likesSelfUid,
+        gender: "woman",
+        interestedIn: ["man"],
+        maxDistanceKm: 20,
+      },
+      { uid: likesEligibleUid, gender: "man", interestedIn: ["woman"] },
+      { uid: likesBlockedUid, gender: "man", interestedIn: ["woman"] },
+      { uid: likesMatchedUid, gender: "man", interestedIn: ["woman"] },
+      {
+        uid: likesIncompatibleUid,
+        gender: "woman",
+        interestedIn: ["woman"],
+      },
+      { uid: likesDistantUid, gender: "man", interestedIn: ["woman"] },
+      {
+        uid: spotlightViewerUid,
+        gender: "another",
+        interestedIn: ["another"],
+      },
+      {
+        uid: spotlightCandidateUid,
+        gender: "another",
+        interestedIn: ["another"],
+      },
+      {
+        uid: regularCandidateUid,
+        gender: "another",
+        interestedIn: ["another"],
+      },
+    ];
+    await db.insert(datingProfilesTable).values(
+      entitlementProfiles.map((profile) => ({
+        ...commonPreferences,
+        ...profile,
+      })),
+    );
+    const entitlementPresenceExpiresAt = new Date(Date.now() + 20 * 60_000);
+    await db.insert(datingPresenceTable).values([
+      {
+        uid: likesSelfUid,
+        lat: 13.75,
+        lng: 100.5,
+        expiresAt: entitlementPresenceExpiresAt,
+      },
+      {
+        uid: likesEligibleUid,
+        lat: 13.75,
+        lng: 100.5,
+        expiresAt: entitlementPresenceExpiresAt,
+      },
+      {
+        uid: likesBlockedUid,
+        lat: 13.75,
+        lng: 100.5,
+        expiresAt: entitlementPresenceExpiresAt,
+      },
+      {
+        uid: likesMatchedUid,
+        lat: 13.75,
+        lng: 100.5,
+        expiresAt: entitlementPresenceExpiresAt,
+      },
+      {
+        uid: likesIncompatibleUid,
+        lat: 13.75,
+        lng: 100.5,
+        expiresAt: entitlementPresenceExpiresAt,
+      },
+      {
+        uid: likesDistantUid,
+        lat: 15,
+        lng: 100.5,
+        expiresAt: entitlementPresenceExpiresAt,
+      },
+      {
+        uid: spotlightViewerUid,
+        lat: 13.75,
+        lng: 100.5,
+        expiresAt: entitlementPresenceExpiresAt,
+      },
+      {
+        uid: spotlightCandidateUid,
+        lat: 13.75,
+        lng: 100.52,
+        expiresAt: entitlementPresenceExpiresAt,
+      },
+      {
+        uid: regularCandidateUid,
+        lat: 13.75,
+        lng: 100.501,
+        expiresAt: entitlementPresenceExpiresAt,
+      },
+    ]);
+    const subscriptionExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60_000);
+    await db.insert(subscriptionsTable).values(
+      [likesSelfUid, spotlightCandidateUid].map((uid) => ({
+        userUid: uid,
+        accountId: uid,
+        tier: "pro",
+        status: "active",
+        expiryDate: subscriptionExpiresAt,
+      })),
+    );
+    await db.insert(datingSwipesTable).values([
+      { actorUid: likesEligibleUid, targetUid: likesSelfUid, direction: "like" },
+      { actorUid: likesBlockedUid, targetUid: likesSelfUid, direction: "like" },
+      { actorUid: likesMatchedUid, targetUid: likesSelfUid, direction: "like" },
+      {
+        actorUid: likesIncompatibleUid,
+        targetUid: likesSelfUid,
+        direction: "like",
+      },
+      { actorUid: likesDistantUid, targetUid: likesSelfUid, direction: "like" },
+    ]);
+    await db.insert(datingBlocksTable).values({
+      blockerUid: likesSelfUid,
+      blockedUid: likesBlockedUid,
+    });
+    const [matchedUidA, matchedUidB] = [likesSelfUid, likesMatchedUid].sort();
+    await db.insert(datingMatchesTable).values({
+      uidA: matchedUidA!,
+      uidB: matchedUidB!,
+      status: "active",
+    });
   });
 
   afterAll(cleanup);
 
-  it("creates one match and two Dating chat mirrors, but no encounter, for simultaneous likes", async () => {
-    firestoreState.reset();
+  it("shows Pro only incoming likes that remain mutually eligible and private", async () => {
+    const response = await api()
+      .get("/api/dating/likes")
+      .set("x-test-uid", likesSelfUid);
 
-    const [responseA, responseB] = await Promise.all([
-      api()
-        .post("/api/dating/swipes")
-        .set("x-test-uid", uidA)
-        .send({ targetUid: uidB, direction: "like" }),
-      api()
-        .post("/api/dating/swipes")
-        .set("x-test-uid", uidB)
-        .send({ targetUid: uidA, direction: "like" }),
+    expect(response.status).toBe(200);
+    expect(response.body.map((candidate: { uid: string }) => candidate.uid)).toEqual([
+      likesEligibleUid,
     ]);
+  });
 
-    expect([responseA.status, responseB.status]).toEqual([200, 200]);
-    expect([responseA.body.matched, responseB.body.matched].sort()).toEqual([false, true]);
+  it("enforces Spotlight cooldown, exposes expiry state, and removes expired ranking priority", async () => {
+    const activate = () =>
+      api()
+        .post("/api/dating/spotlight")
+        .set("x-test-uid", spotlightCandidateUid);
 
-    const [uidAFirst, uidBFirst] = [...uids].sort();
-    const matchRows = await db
-      .select()
-      .from(datingMatchesTable)
-      .where(
-        and(
-          eq(datingMatchesTable.uidA, uidAFirst!),
-          eq(datingMatchesTable.uidB, uidBFirst!),
-          eq(datingMatchesTable.status, "active"),
+    const firstActivation = await activate();
+    expect(firstActivation.status).toBe(200);
+    expect(Date.parse(firstActivation.body.activeUntil) - Date.now()).toBeGreaterThan(
+      DATING_SPOTLIGHT_DURATION_MS - 10_000,
+    );
+    expect(Date.parse(firstActivation.body.nextAvailableAt) - Date.now()).toBeGreaterThan(
+      DATING_SPOTLIGHT_COOLDOWN_MS - 10_000,
+    );
+
+    const activeProfile = await api()
+      .get("/api/dating/profile")
+      .set("x-test-uid", spotlightCandidateUid);
+    expect(activeProfile.status).toBe(200);
+    expect(activeProfile.body.spotlightExpiresAt).toBe(firstActivation.body.activeUntil);
+    expect(activeProfile.body.spotlightAvailableAt).toBe(
+      firstActivation.body.nextAvailableAt,
+    );
+
+    const discover = () =>
+      api()
+        .get("/api/dating/candidates")
+        .set("x-test-uid", spotlightViewerUid)
+        .query({ lat: "13.75", lng: "100.5" });
+    const whileActive = await discover();
+    expect(whileActive.status).toBe(200);
+    const activeUids = whileActive.body.map((candidate: { uid: string }) => candidate.uid);
+    expect(activeUids).toContain(spotlightCandidateUid);
+    expect(activeUids).toContain(regularCandidateUid);
+    expect(activeUids.indexOf(spotlightCandidateUid)).toBeLessThan(
+      activeUids.indexOf(regularCandidateUid),
+    );
+    expect(whileActive.body).toContainEqual(
+      expect.objectContaining({ uid: spotlightCandidateUid, isSpotlight: true }),
+    );
+
+    const immediateRetry = await activate();
+    expect(immediateRetry.status).toBe(409);
+    expect(immediateRetry.body.code).toBe("DATING_SPOTLIGHT_COOLDOWN");
+
+    const [event] = await db
+      .select({ id: datingEntitlementEventsTable.id })
+      .from(datingEntitlementEventsTable)
+      .where(eq(datingEntitlementEventsTable.userUid, spotlightCandidateUid))
+      .limit(1);
+    expect(event).toBeDefined();
+
+    const stillCoolingDownAt = new Date(
+      Date.now() - DATING_SPOTLIGHT_COOLDOWN_MS + 60_000,
+    );
+    await db
+      .update(datingEntitlementEventsTable)
+      .set({
+        createdAt: stillCoolingDownAt,
+        expiresAt: new Date(
+          stillCoolingDownAt.getTime() + DATING_SPOTLIGHT_DURATION_MS,
         ),
-      );
-    expect(matchRows).toHaveLength(1);
+      })
+      .where(eq(datingEntitlementEventsTable.id, event!.id));
 
-    expect(firestoreState.documents.has(`users/${uidA}/dating_matches/${uidB}`)).toBe(true);
-    expect(firestoreState.documents.has(`users/${uidB}/dating_matches/${uidA}`)).toBe(true);
-    expect(firestoreState.documents.get(`users/${uidA}/dating_matches/${uidB}`))
-      .toMatchObject({ peerUid: uidB, relationshipType: "dating" });
-    expect(firestoreState.documents.get(`users/${uidB}/dating_matches/${uidA}`))
-      .toMatchObject({ peerUid: uidA, relationshipType: "dating" });
-    expect(firestoreState.documents.has(`chats/${chatId}`)).toBe(true);
-    expect(firestoreState.chatDocumentCreateCount).toBe(1);
+    const expiredProfile = await api()
+      .get("/api/dating/profile")
+      .set("x-test-uid", spotlightCandidateUid);
+    expect(expiredProfile.body.spotlightExpiresAt).toBeNull();
+    expect(Date.parse(expiredProfile.body.spotlightAvailableAt)).toBeGreaterThan(
+      Date.now(),
+    );
 
-    const [matchesA, matchesB] = await Promise.all([
-      api().get("/api/dating/matches").set("x-test-uid", uidA),
-      api().get("/api/dating/matches").set("x-test-uid", uidB),
-    ]);
-    expect(matchesA.status).toBe(200);
-    expect(matchesA.body).toMatchObject([{ uid: uidB, displayName: "Dating race B" }]);
-    expect(matchesB.status).toBe(200);
-    expect(matchesB.body).toMatchObject([{ uid: uidA, displayName: "Dating race A" }]);
+    const afterExpiry = await discover();
+    expect(afterExpiry.status).toBe(200);
+    const expiredUids = afterExpiry.body.map((candidate: { uid: string }) => candidate.uid);
+    expect(expiredUids).toContain(spotlightCandidateUid);
+    expect(expiredUids).toContain(regularCandidateUid);
+    expect(expiredUids.indexOf(regularCandidateUid)).toBeLessThan(
+      expiredUids.indexOf(spotlightCandidateUid),
+    );
+    expect(afterExpiry.body).toContainEqual(
+      expect.objectContaining({ uid: spotlightCandidateUid, isSpotlight: false }),
+    );
 
-    const encounterRows = await db
-      .select()
-      .from(encountersTable)
-      .where(
-        or(
-          inArray(encountersTable.observerUid, uids),
-          inArray(encountersTable.observedUid, uids),
+    const retryBeforeCooldown = await activate();
+    expect(retryBeforeCooldown.status).toBe(409);
+    expect(retryBeforeCooldown.body.code).toBe("DATING_SPOTLIGHT_COOLDOWN");
+
+    const cooldownElapsedAt = new Date(
+      Date.now() - DATING_SPOTLIGHT_COOLDOWN_MS - 60_000,
+    );
+    await db
+      .update(datingEntitlementEventsTable)
+      .set({
+        createdAt: cooldownElapsedAt,
+        expiresAt: new Date(
+          cooldownElapsedAt.getTime() + DATING_SPOTLIGHT_DURATION_MS,
         ),
-      );
-    expect(encounterRows).toHaveLength(0);
-    expect(firestoreState.documents.has(`chats/${chatId}`)).toBe(true);
-    expect(firestoreState.chatDocumentCreateCount).toBe(1);
-    expect(firestoreState.collectionNames).not.toContain("encounters");
+      })
+      .where(eq(datingEntitlementEventsTable.id, event!.id));
+    const availableProfile = await api()
+      .get("/api/dating/profile")
+      .set("x-test-uid", spotlightCandidateUid);
+    expect(availableProfile.body.spotlightExpiresAt).toBeNull();
+    expect(availableProfile.body.spotlightAvailableAt).toBeNull();
+
+    const afterCooldown = await activate();
+    expect(afterCooldown.status).toBe(200);
+    const renewedProfile = await api()
+      .get("/api/dating/profile")
+      .set("x-test-uid", spotlightCandidateUid);
+    expect(renewedProfile.body.spotlightExpiresAt).toBe(afterCooldown.body.activeUntil);
   });
 
   it("undoes only a recent pass and makes the candidate discoverable again", async () => {

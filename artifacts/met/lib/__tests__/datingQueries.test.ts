@@ -6,6 +6,8 @@ import {
 
 import {
   DATING_CANDIDATES_QUERY_KEY,
+  DATING_LIKES_QUERY_KEY,
+  DATING_RECENT_PASSES_QUERY_KEY,
   refreshDatingQueries,
 } from "../datingQueries";
 
@@ -14,7 +16,7 @@ describe("refreshDatingQueries", () => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
-    const candidateKey = [...DATING_CANDIDATES_QUERY_KEY, 13.75, 100.5];
+    const candidateKey = [...DATING_CANDIDATES_QUERY_KEY, "uid-alice", 13.75, 100.5];
     client.setQueryData(candidateKey, [
       {
         uid: "stale-candidate",
@@ -24,6 +26,7 @@ describe("refreshDatingQueries", () => {
         age: 25,
         interests: [],
         approximateDistanceKm: 1,
+        isSpotlight: false,
       },
     ]);
     client.setQueryData(getGetDatingMatchesQueryKey(), []);
@@ -31,10 +34,40 @@ describe("refreshDatingQueries", () => {
       hasProfile: true,
       isActive: true,
     });
+    client.setQueryData([...DATING_LIKES_QUERY_KEY, "uid-alice"], [
+      {
+        uid: "liked-user",
+        displayName: "Likes You candidate",
+        photoUrl: null,
+        bio: null,
+        age: 25,
+        interests: [],
+        approximateDistanceKm: 1,
+        isSpotlight: false,
+      },
+    ]);
+    client.setQueryData([...DATING_RECENT_PASSES_QUERY_KEY, "uid-alice"], [
+      {
+        uid: "recent-pass",
+        displayName: "Recent pass",
+        photoUrl: null,
+        bio: null,
+        age: 25,
+        interests: [],
+        approximateDistanceKm: 1,
+        isSpotlight: false,
+      },
+    ]);
 
     await refreshDatingQueries(client, { profile: true });
 
     expect(client.getQueryData(candidateKey)).toEqual([]);
+    expect(
+      client.getQueryData([...DATING_LIKES_QUERY_KEY, "uid-alice"]),
+    ).toEqual([]);
+    expect(
+      client.getQueryData([...DATING_RECENT_PASSES_QUERY_KEY, "uid-alice"]),
+    ).toEqual([]);
     expect(client.getQueryState(candidateKey)?.isInvalidated).toBe(true);
     expect(
       client.getQueryState(getGetDatingMatchesQueryKey())?.isInvalidated,

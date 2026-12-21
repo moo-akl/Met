@@ -11,7 +11,11 @@ const mocks = vi.hoisted(() => ({
     createdAt: Date;
   },
   updatedTable: null as unknown,
+  membershipTier: "free" as "free" | "plus" | "pro",
+  rewindsUsed: 0,
+  entitlementEvent: null as null | Record<string, unknown>,
   db: {
+    select: vi.fn(),
     transaction: vi.fn(),
   },
 }));
@@ -63,6 +67,23 @@ beforeEach(() => {
   mocks.profileUids = new Set(["dating-user-a", "dating-user-b"]);
   mocks.swipe = null;
   mocks.updatedTable = null;
+  mocks.membershipTier = "free";
+  mocks.rewindsUsed = 0;
+  mocks.entitlementEvent = null;
+  const subscriptionQuery = {
+    from: vi.fn().mockReturnThis(),
+    where: vi.fn().mockReturnThis(),
+    limit: vi.fn().mockImplementation(async () =>
+      mocks.membershipTier === "free"
+        ? []
+        : [{
+            tier: mocks.membershipTier,
+            status: "active",
+            expiryDate: new Date(Date.now() + 30 * 24 * 60 * 60_000),
+          }],
+    ),
+  };
+  mocks.db.select.mockReturnValue(subscriptionQuery);
   mocks.db.transaction.mockImplementation(async (callback) => {
     let executeCount = 0;
     const tx = {
@@ -75,10 +96,13 @@ beforeEach(() => {
               : [],
           };
         }
+        if (executeCount === 3 && mocks.membershipTier !== "free") {
+          return { rows: [{ used: mocks.rewindsUsed }] };
+        }
         const swipe = mocks.swipe;
         return {
           rows:
-            swipe?.actorUid === mocks.actorUid
+            swipe?.actorUid === mocks.actorUid && swipe.direction === "pass"
               ? [{
                   id: swipe.id,
                   target_uid: swipe.targetUid,
@@ -110,6 +134,11 @@ beforeEach(() => {
           })),
         };
       }),
+      insert: vi.fn((_table: unknown) => ({
+        values: vi.fn(async (value: Record<string, unknown>) => {
+          mocks.entitlementEvent = value;
+        }),
+      })),
     };
     return callback(tx as never);
   });
@@ -208,6 +237,55 @@ describe("POST /api/dating/swipes/undo", () => {
 
     expect(response.status).toBe(409);
     expect(mocks.swipe.direction).toBe("like");
+    expect(mocks.updatedTable).toBeNull();
+  });
+
+  it.each(["plus", "pro"] as const)(
+    "allows %s to rewind a pass older than ten minutes and records one use",
+    async (tier) => {
+      mocks.membershipTier = tier;
+      mocks.swipe = {
+        id: 19,
+        actorUid: "dating-user-a",
+        targetUid: "dating-user-b",
+        direction: "pass",
+        createdAt: new Date(Date.now() - 2 * 60 * 60_000),
+      };
+
+      const response = await request(app)
+        .post("/api/dating/swipes/undo")
+        .set("x-met-uid", "dating-user-a")
+        .send({ targetUid: "dating-user-b" });
+
+      expect(response.status).toBe(200);
+      expect(mocks.swipe.direction).toBe("undone");
+      expect(mocks.entitlementEvent).toMatchObject({
+        userUid: "dating-user-a",
+        targetUid: "dating-user-b",
+        eventType: "pass_rewind",
+      });
+    },
+  );
+
+  it("stops paid users after five rolling-day pass rewinds", async () => {
+    mocks.membershipTier = "plus";
+    mocks.rewindsUsed = 5;
+    mocks.swipe = {
+      id: 20,
+      actorUid: "dating-user-a",
+      targetUid: "dating-user-b",
+      direction: "pass",
+      createdAt: new Date(Date.now() - 2 * 60 * 60_000),
+    };
+
+    const response = await request(app)
+      .post("/api/dating/swipes/undo")
+      .set("x-met-uid", "dating-user-a")
+      .send({ targetUid: "dating-user-b" });
+
+    expect(response.status).toBe(429);
+    expect(response.body.code).toBe("DATING_DAILY_REWIND_LIMIT");
+    expect(mocks.swipe.direction).toBe("pass");
     expect(mocks.updatedTable).toBeNull();
   });
 });
