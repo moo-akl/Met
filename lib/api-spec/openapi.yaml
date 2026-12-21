@@ -680,6 +680,45 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /dating/swipes/undo:
+    post:
+      operationId: undoLatestDatingPass
+      tags: [dating]
+      summary: Undo the authenticated user's latest pass
+      security:
+        - MetUid: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DatingUndoPassInput"
+      responses:
+        "200":
+          description: The pass was undone
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatingUndoPassResult"
+        "400":
+          description: Invalid target
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The pass is not the latest eligible pass or has expired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Undo request limit reached
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /dating/matches:
     get:
       operationId: getDatingMatches
@@ -695,7 +734,50 @@ paths:
               schema:
                 $ref: "#/components/schemas/DatingMatchesResponse"
 
+  /dating/matches/{peerUid}:
+    delete:
+      operationId: unmatchDatingUser
+      tags: [dating]
+      summary: End a Dating match without blocking
+      security:
+        - MetUid: []
+      parameters:
+        - name: peerUid
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "204":
+          description: Dating match ended or already ended
+        "400":
+          description: Invalid target
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Dating chat access is still syncing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /dating/blocks:
+    get:
+      operationId: getDatingBlocks
+      tags: [dating]
+      summary: List Dating profiles blocked by the authenticated user
+      security:
+        - MetUid: []
+      responses:
+        "200":
+          description: The caller's Dating block list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatingBlocksResponse"
     post:
       operationId: blockDatingUser
       tags: [dating]
@@ -713,6 +795,37 @@ paths:
           description: User blocked
         "400":
           description: Invalid target
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /dating/blocks/{targetUid}:
+    delete:
+      operationId: removeDatingBlock
+      tags: [dating]
+      summary: Remove a Dating block created by the authenticated user
+      security:
+        - MetUid: []
+      parameters:
+        - in: path
+          name: targetUid
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+      responses:
+        "204":
+          description: The caller's Dating block was removed, if present
+        "400":
+          description: Invalid target
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Chat access could not be safely synchronized
           content:
             application/json:
               schema:
@@ -6642,6 +6755,17 @@ components:
       properties:
         peerUid: { type: string }
         matched: { type: boolean }
+    DatingUndoPassInput:
+      type: object
+      additionalProperties: false
+      required: [targetUid]
+      properties:
+        targetUid: { type: string, minLength: 1, maxLength: 128 }
+    DatingUndoPassResult:
+      type: object
+      required: [peerUid]
+      properties:
+        peerUid: { type: string }
     DatingMatchItem:
       type: object
       required: [uid, displayName, photoUrl, age, matchedAt]
@@ -6661,6 +6785,22 @@ components:
       required: [targetUid]
       properties:
         targetUid: { type: string, minLength: 1, maxLength: 128 }
+    DatingBlockItem:
+      type: object
+      required: [uid, displayName, photoUrl, blockedAt]
+      properties:
+        uid: { type: string }
+        displayName: { type: string }
+        photoUrl: { type: ["string", "null"] }
+        blockedAt: { type: string, format: date-time }
+    DatingBlocksResponse:
+      type: object
+      required: [blocks]
+      properties:
+        blocks:
+          type: array
+          items:
+            $ref: "#/components/schemas/DatingBlockItem"
     DatingReportInput:
       type: object
       additionalProperties: false

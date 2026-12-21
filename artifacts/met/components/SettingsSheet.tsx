@@ -2,8 +2,9 @@ import { Feather } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import * as WebBrowser from "expo-web-browser";
 import { useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   DevSettings,
   Modal,
@@ -26,7 +27,7 @@ import { PhotoVerifier } from "@/components/PhotoVerifier";
 import { TierBadge } from "@/components/TierBadge";
 import { useApp } from "@/contexts/AppContext";
 import { useTheme } from "@/contexts/ThemeContext";
-import { api } from "@/lib/api/client";
+import { api, type DatingBlockSummary } from "@/lib/api/client";
 import { submitAppFeedback } from "@workspace/api-client-react";
 import { useColors } from "@/hooks/useColors";
 import { useVisibility } from "@/hooks/useVisibility";
@@ -361,6 +362,12 @@ export function SettingsSheet({ visible, onClose }: Props) {
   };
 
   const [view, setView] = useState<SheetView>("menu");
+  const [datingBlocks, setDatingBlocks] = useState<DatingBlockSummary[]>([]);
+  const [datingBlocksLoading, setDatingBlocksLoading] = useState(false);
+  const [datingBlocksError, setDatingBlocksError] = useState(false);
+  const [unblockingDatingUid, setUnblockingDatingUid] = useState<string | null>(
+    null,
+  );
   const [feedbackCategory, setFeedbackCategory] =
     useState<AppFeedbackCategory>("general");
   const [feedbackMessage, setFeedbackMessage] = useState("");
@@ -377,6 +384,35 @@ export function SettingsSheet({ visible, onClose }: Props) {
   // the email shown matches the actual session even if it changed in a
   // background flow (token refresh, provider re-link, etc.).
   const [accountInfo, setAccountInfo] = useState<AccountInfo | null>(null);
+
+  const loadDatingBlocks = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!authedUid || !api.isConfigured()) {
+        setDatingBlocks([]);
+        setDatingBlocksError(true);
+        setDatingBlocksLoading(false);
+        return;
+      }
+      setDatingBlocksLoading(true);
+      setDatingBlocksError(false);
+      try {
+        const response = await api.getDatingBlocks({ uid: authedUid, signal });
+        if (!signal?.aborted) setDatingBlocks(response.blocks);
+      } catch {
+        if (!signal?.aborted) setDatingBlocksError(true);
+      } finally {
+        if (!signal?.aborted) setDatingBlocksLoading(false);
+      }
+    },
+    [authedUid],
+  );
+
+  useEffect(() => {
+    if (!visible || view !== "blocked") return;
+    const controller = new AbortController();
+    void loadDatingBlocks(controller.signal);
+    return () => controller.abort();
+  }, [visible, view, loadDatingBlocks]);
 
   useEffect(() => {
     if (!visible) return;
@@ -453,6 +489,34 @@ export function SettingsSheet({ visible, onClose }: Props) {
   };
   const openVenueManager = () => {
     router.push("/venue-owner/dashboard");
+  };
+
+  const requestDatingUnblock = (block: DatingBlockSummary) => {
+    Alert.alert(
+      t("settings.datingUnblockConfirmTitle"),
+      t("settings.datingUnblockConfirmBody", { name: block.displayName }),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        {
+          text: t("settings.unblock"),
+          style: "destructive",
+          onPress: async () => {
+            if (!authedUid || unblockingDatingUid) return;
+            setUnblockingDatingUid(block.uid);
+            try {
+              await api.removeDatingBlock({ uid: authedUid }, block.uid);
+              setDatingBlocks((current) =>
+                current.filter((item) => item.uid !== block.uid),
+              );
+            } catch {
+              Alert.alert(t("common.error"), t("common.tryAgain"));
+            } finally {
+              setUnblockingDatingUid(null);
+            }
+          },
+        },
+      ],
+    );
   };
 
   const sendFeedback = async () => {
@@ -968,6 +1032,7 @@ export function SettingsSheet({ visible, onClose }: Props) {
 
               <NavRow
                 icon="slash"
+                testID="settings-blocked-people"
                 label={t("settings.blockedPeople")}
                 sub={
                   blockedEncounters.length === 0
@@ -1291,58 +1356,200 @@ export function SettingsSheet({ visible, onClose }: Props) {
           ) : view === "blocked" ? (
             <ScrollView
               style={{ maxHeight: 360 }}
-              contentContainerStyle={{ gap: 8 }}
+              contentContainerStyle={{ gap: 16 }}
               showsVerticalScrollIndicator={false}
             >
-              {blockedEncounters.length === 0 ? (
-                <View style={styles.emptyWrap}>
-                  <Feather name="check-circle" size={30} color={colors.primary} />
-                  <Text
-                    style={[styles.emptyTitle, { color: colors.foreground }]}
-                  >
-                    {t("settings.noBlockedTitle")}
-                  </Text>
-                  <Text
-                    style={[styles.emptySub, { color: colors.mutedForeground }]}
-                  >
-                    {t("settings.noBlockedBody")}
-                  </Text>
-                </View>
-              ) : (
-                blockedEncounters.map((e) => (
-                  <View
-                    key={e.id}
-                    style={[
-                      styles.blockedRow,
-                      {
-                        backgroundColor: colors.muted,
-                        borderColor: colors.border,
-                      },
-                    ]}
-                  >
-                    <Avatar uri={e.photoUri} size={42} />
+              <View style={styles.blockedSection}>
+                <Text
+                  style={[
+                    styles.blockedSectionTitle,
+                    { color: colors.foreground },
+                  ]}
+                >
+                  {t("settings.metBlockedSection")}
+                </Text>
+                {blockedEncounters.length === 0 ? (
+                  <View style={styles.emptyWrap}>
+                    <Feather
+                      name="check-circle"
+                      size={26}
+                      color={colors.primary}
+                    />
                     <Text
-                      style={[styles.blockedName, { color: colors.foreground }]}
+                      style={[styles.emptyTitle, { color: colors.foreground }]}
                     >
-                      {e.realName}
+                      {t("settings.noBlockedTitle")}
                     </Text>
-                    <Pressable
-                      onPress={() => setBlocked(e.id, false)}
-                      style={({ pressed }) => [
-                        styles.unblockBtn,
+                    <Text
+                      style={[
+                        styles.emptySub,
+                        { color: colors.mutedForeground },
+                      ]}
+                    >
+                      {t("settings.noBlockedBody")}
+                    </Text>
+                  </View>
+                ) : (
+                  blockedEncounters.map((e) => (
+                    <View
+                      key={e.id}
+                      style={[
+                        styles.blockedRow,
                         {
-                          backgroundColor: colors.primary,
-                          opacity: pressed ? 0.85 : 1,
+                          backgroundColor: colors.muted,
+                          borderColor: colors.border,
                         },
                       ]}
                     >
-                      <Text style={styles.unblockText}>
-                        {t("settings.unblock")}
+                      <Avatar uri={e.photoUri} size={42} />
+                      <Text
+                        style={[
+                          styles.blockedName,
+                          { color: colors.foreground },
+                        ]}
+                      >
+                        {e.realName}
+                      </Text>
+                      <Pressable
+                        onPress={() => setBlocked(e.id, false)}
+                        style={({ pressed }) => [
+                          styles.unblockBtn,
+                          {
+                            backgroundColor: colors.primary,
+                            opacity: pressed ? 0.85 : 1,
+                          },
+                        ]}
+                      >
+                        <Text style={styles.unblockText}>
+                          {t("settings.unblock")}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  ))
+                )}
+              </View>
+
+              <View style={styles.blockedSection}>
+                <Text
+                  style={[
+                    styles.blockedSectionTitle,
+                    { color: colors.foreground },
+                  ]}
+                >
+                  {t("settings.datingBlockedSection")}
+                </Text>
+                <Text
+                  style={[
+                    styles.emptySub,
+                    { color: colors.mutedForeground },
+                  ]}
+                >
+                  {t("settings.datingUnblockNotice")}
+                </Text>
+                {datingBlocksLoading ? (
+                  <View style={styles.blockedLoading}>
+                    <ActivityIndicator color={colors.primary} />
+                    <Text
+                      style={[
+                        styles.emptySub,
+                        { color: colors.mutedForeground },
+                      ]}
+                    >
+                      {t("settings.datingBlocksLoading")}
+                    </Text>
+                  </View>
+                ) : datingBlocksError ? (
+                  <View style={styles.emptyWrap}>
+                    <Text
+                      style={[styles.emptySub, { color: colors.destructive }]}
+                    >
+                      {t("settings.datingBlocksError")}
+                    </Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      testID="settings-dating-blocks-retry"
+                      onPress={() => void loadDatingBlocks()}
+                    >
+                      <Text
+                        style={[
+                          styles.rowAction,
+                          { color: colors.primary },
+                        ]}
+                      >
+                        {t("common.tryAgain")}
                       </Text>
                     </Pressable>
                   </View>
-                ))
-              )}
+                ) : datingBlocks.length === 0 ? (
+                  <View style={styles.emptyWrap}>
+                    <Feather
+                      name="check-circle"
+                      size={26}
+                      color={colors.primary}
+                    />
+                    <Text
+                      style={[styles.emptyTitle, { color: colors.foreground }]}
+                    >
+                      {t("settings.datingNoBlockedTitle")}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.emptySub,
+                        { color: colors.mutedForeground },
+                      ]}
+                    >
+                      {t("settings.datingNoBlockedBody")}
+                    </Text>
+                  </View>
+                ) : (
+                  datingBlocks.map((block) => (
+                    <View
+                      key={block.uid}
+                      testID={`settings-dating-block-${block.uid}`}
+                      style={[
+                        styles.blockedRow,
+                        {
+                          backgroundColor: colors.muted,
+                          borderColor: colors.border,
+                        },
+                      ]}
+                    >
+                      <Avatar uri={block.photoUrl} size={42} />
+                      <Text
+                        style={[
+                          styles.blockedName,
+                          { color: colors.foreground },
+                        ]}
+                      >
+                        {block.displayName}
+                      </Text>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`${t("settings.unblock")} ${block.displayName}`}
+                        testID={`settings-unblock-dating-${block.uid}`}
+                        disabled={unblockingDatingUid !== null}
+                        onPress={() => requestDatingUnblock(block)}
+                        style={({ pressed }) => [
+                          styles.unblockBtn,
+                          {
+                            backgroundColor: colors.primary,
+                            opacity:
+                              pressed || unblockingDatingUid !== null
+                                ? 0.75
+                                : 1,
+                          },
+                        ]}
+                      >
+                        <Text style={styles.unblockText}>
+                          {unblockingDatingUid === block.uid
+                            ? t("settings.datingUnblocking")
+                            : t("settings.unblock")}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  ))
+                )}
+              </View>
             </ScrollView>
           ) : view === "notifications" ? (
             <View style={{ gap: 10 }}>
@@ -2157,6 +2364,20 @@ const styles = StyleSheet.create({
     textAlign: "center",
     maxWidth: 280,
     lineHeight: 19,
+  },
+  blockedSection: {
+    gap: 8,
+  },
+  blockedSectionTitle: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 14,
+    marginBottom: 2,
+  },
+  blockedLoading: {
+    minHeight: 64,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
   },
   blockedRow: {
     flexDirection: "row",

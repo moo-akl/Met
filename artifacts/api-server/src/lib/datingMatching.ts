@@ -47,6 +47,30 @@ export function roundDatingCoordinate(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+const MAX_DATING_LOCATION_SPEED_KMH = 350;
+const DATING_LOCATION_CELL_TOLERANCE_METERS = 2_500;
+
+/**
+ * Rejects obvious teleport-style changes between fresh Dating locations.
+ * The comparison uses only the existing rounded location cell; it does not
+ * retain a coordinate history or claim that client GPS is attested.
+ */
+export function isPlausibleDatingLocationChange(
+  previous: { lat: number; lng: number; updatedAt: Date },
+  next: { lat: number; lng: number },
+  now = new Date(),
+): boolean {
+  const elapsedMs = Math.max(0, now.getTime() - previous.updatedAt.getTime());
+  const maximumTravelMeters =
+    DATING_LOCATION_CELL_TOLERANCE_METERS +
+    (elapsedMs / 3_600_000) * MAX_DATING_LOCATION_SPEED_KMH * 1_000;
+
+  return (
+    distanceMeters(previous.lat, previous.lng, next.lat, next.lng) <=
+    maximumTravelMeters
+  );
+}
+
 export function distanceMeters(
   latA: number,
   lngA: number,

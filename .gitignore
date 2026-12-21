@@ -83,4 +83,5 @@ attached_assets/*.dart
 
 # Generated, downloadable artifacts.
 /generated-artifacts/
+/artifacts/met-promo-video/public/videos/venue-showcase-tiktok.mp4
 /artifacts/met/static-build/

@@ -1,6 +1,7 @@
 kind = "video"
+videoAspectRatio = "9:16"
 previewPath = "/met-promo-video/"
-title = "Met Marketing Promo Video"
+title = "Met Short Videos"
 version = "1.0.0"
 id = "artifacts/met-promo-video"
 router = "path"

@@ -101,7 +101,7 @@ function ConnectionScreen() {
     }
     let cancelled = false;
     setNotificationEncounterState({ status: "loading" });
-    void loadNotificationEncounter(authedUid, id)
+    void loadNotificationEncounter(authedUid, id, localEncounter)
       .then((result) => {
         if (!cancelled) setNotificationEncounterState(result);
       })
@@ -113,7 +113,14 @@ function ConnectionScreen() {
     return () => {
       cancelled = true;
     };
-  }, [fromNotification, ready, authedUid, id, notificationRetry]);
+  }, [
+    fromNotification,
+    ready,
+    authedUid,
+    id,
+    localEncounter,
+    notificationRetry,
+  ]);
   const encounter = useMemo(() => {
     if (!fromNotification) return localEncounter;
     if (notificationEncounterState.status !== "available") return undefined;

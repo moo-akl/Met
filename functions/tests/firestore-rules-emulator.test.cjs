@@ -120,6 +120,14 @@ async function seedDocument(path, data) {
   );
 }
 
+async function seedSocialUser(uid) {
+  await seedDocument(`users/${uid}`, {
+    uid,
+    socialEligible: true,
+    updatedAt: "2026-12-21T00:00:00Z",
+  });
+}
+
 async function updateDocument(uid, path, data, fieldPaths = Object.keys(data)) {
   return firestoreRequest(
     uid,
@@ -131,6 +139,10 @@ async function updateDocument(uid, path, data, fieldPaths = Object.keys(data)) {
 
 async function readDocument(uid, path) {
   return firestoreRequest(uid, "GET", `${documentsUrl}/${path}`);
+}
+
+async function deleteDocument(path) {
+  return firestoreRequest("owner", "DELETE", `${documentsUrl}/${path}`);
 }
 
 function assertDenied(response, message) {
@@ -290,6 +302,8 @@ test("clients cannot create inbound or outbound reveal request mirrors", async (
 });
 
 test("the actual recipient may accept or decline both canonical request copies", async () => {
+  await seedSocialUser("recipient-a");
+  await seedSocialUser("recipient-b");
   await seedDocument("users/recipient-a/requests/sender-a", {
     peerUid: "sender-a",
     direction: "inbound",
@@ -342,6 +356,9 @@ test("the actual recipient may accept or decline both canonical request copies",
 });
 
 test("request response updates reject self-acceptance, outsiders, and identity spoofing", async () => {
+  await seedSocialUser("sender-c");
+  await seedSocialUser("recipient-c");
+  await seedSocialUser("recipient-d");
   await seedDocument("users/recipient-c/requests/sender-c", {
     peerUid: "sender-c",
     direction: "inbound",
@@ -390,6 +407,7 @@ test("request response updates reject self-acceptance, outsiders, and identity s
 });
 
 test("chat reads follow explicit participants and first-message getAfter batch works", async () => {
+  await seedSocialUser("alice");
   await seedDocument("chats/alice_bob", {
     participants: ["alice", "bob"],
     lastMessage: "seed",
@@ -457,6 +475,84 @@ test("chat reads follow explicit participants and first-message getAfter batch w
     await readDocument("stranger", "chats/alice_dana/messages/first"),
     "stranger may not read first message",
   );
+});
+
+test("blocking a Dating match revokes both users' chat reads and writes", async () => {
+  const uidA = "dating-block-a";
+  const uidB = "dating-block-b";
+  const chatId = `${uidA}_${uidB}`;
+  const chatPath = `chats/${chatId}`;
+  const messagePath = `${chatPath}/messages/existing`;
+  const mirrorA = `users/${uidA}/dating_matches/${uidB}`;
+  const mirrorB = `users/${uidB}/dating_matches/${uidA}`;
+
+  await seedDocument(`users/${uidA}`, {
+    uid: uidA,
+    socialEligible: true,
+    updatedAt: "2026-12-21T00:00:00Z",
+  });
+  await seedDocument(`users/${uidB}`, {
+    uid: uidB,
+    socialEligible: true,
+    updatedAt: "2026-12-21T00:00:00Z",
+  });
+  await seedDocument(mirrorA, { peerUid: uidB, relationshipType: "dating" });
+  await seedDocument(mirrorB, { peerUid: uidA, relationshipType: "dating" });
+  await seedDocument(chatPath, {
+    participants: [uidA, uidB],
+    relationshipType: "dating",
+    lastMessage: "Existing message",
+  });
+  await seedDocument(messagePath, { from: uidA, text: "Existing message" });
+
+  assertAllowed(
+    await readDocument(uidA, messagePath),
+    "matched user A may read before blocking",
+  );
+  assertAllowed(
+    await readDocument(uidB, messagePath),
+    "matched user B may read before blocking",
+  );
+  assertAllowed(
+    await firestoreRequest(
+      uidA,
+      "PATCH",
+      `${documentsUrl}/${chatPath}/messages/before-block?currentDocument.exists=false`,
+      fieldsBody({ from: uidA, text: "Allowed before blocking" }),
+    ),
+    "matched user may send before blocking",
+  );
+
+  assertAllowed(await deleteDocument(mirrorA), "server removes user A's match mirror");
+  assertAllowed(await deleteDocument(mirrorB), "server removes user B's match mirror");
+
+  for (const uid of [uidA, uidB]) {
+    assertDenied(
+      await readDocument(uid, chatPath),
+      `${uid} may not read Dating chat metadata after blocking`,
+    );
+    assertDenied(
+      await readDocument(uid, messagePath),
+      `${uid} may not read Dating messages after blocking`,
+    );
+    assertDenied(
+      await firestoreRequest(
+        uid,
+        "PATCH",
+        `${documentsUrl}/${chatPath}/messages/after-block-${uid}?currentDocument.exists=false`,
+        fieldsBody({ from: uid, text: "Must be denied" }),
+      ),
+      `${uid} may not send Dating messages after blocking`,
+    );
+    assertDenied(
+      await updateDocument(
+        uid,
+        messagePath,
+        { reactions: { "❤️": [uid] } },
+      ),
+      `${uid} may not update Dating messages after blocking`,
+    );
+  }
 });
 
 test("legacy unambiguous sorted chat IDs retain participant fallback", async () => {

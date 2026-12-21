@@ -86,13 +86,9 @@ beforeEach(() => {
 
   dbMocks.chain.select.mockReturnThis();
   dbMocks.chain.from.mockReturnThis();
-  // The count query (select → from → where) terminates at .where() and is awaited
-  // directly. The delete query (delete → where) also terminates at .where().
-  // Use mockResolvedValueOnce for the first call (count) and mockResolvedValue
-  // for the rest (delete and any others) so awaiting them gives sensible values.
+  // Delete queries terminate at .where() and are awaited directly.
   dbMocks.chain.where
-    .mockResolvedValueOnce([{ total: 1 }]) // count query → 1 report so far
-    .mockResolvedValue(undefined);          // delete + any other where
+    .mockResolvedValue(undefined);
   dbMocks.chain.limit.mockResolvedValue([]);
   dbMocks.chain.delete.mockReturnThis();
   dbMocks.chain.insert.mockReturnThis();
@@ -166,6 +162,22 @@ describe("POST /api/reports — ghost-rating cleanup", () => {
       .send({ encounterId: "enc-789", reason: "not-a-real-reason" });
 
     expect(res.status).toBe(400);
+  });
+
+  it("does not lower Trust Score when an open report count reaches three", async () => {
+    // This value would have triggered the old threshold-based penalty.
+    dbMocks.chain.where
+      .mockReset()
+      .mockResolvedValueOnce([{ total: 3 }])
+      .mockResolvedValue(undefined);
+
+    const res = await request(app)
+      .post("/api/reports")
+      .set("Authorization", "Bearer test-token-alice")
+      .send(VALID_BODY);
+
+    expect(res.status).toBe(200);
+    expect(dbMocks.chain.onConflictDoUpdate).not.toHaveBeenCalled();
   });
 });
 

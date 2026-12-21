@@ -1,8 +1,9 @@
 import { Router, type IRouter } from "express";
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, desc, eq, or, sql } from "drizzle-orm";
 import {
   BlockDatingUserBody,
   GetDatingCandidatesResponse,
+  GetDatingBlocksResponse,
   GetDatingMatchesResponse,
   GetDatingProfileResponse,
   ReportDatingUserResponse,
@@ -11,6 +12,8 @@ import {
   ReportDatingUserBody,
   SaveDatingProfileBody,
   SwipeDatingCandidateBody,
+  UndoLatestDatingPassBody,
+  UndoLatestDatingPassResponse,
   UpdateDatingStatusBody,
 } from "@workspace/api-zod";
 import {
@@ -22,14 +25,15 @@ import {
   db,
   profilesTable,
   userReportsTable,
-  userStatsTable,
 } from "@workspace/db";
 import { requireUid } from "../middlewares/requireUid";
 import { createUserRateLimiter } from "../middlewares/rateLimit";
 import { adminDb } from "../lib/firebaseAdmin";
+import { sendPushWithStatus } from "../lib/push";
 import {
   ageOnDate,
   approximateDistanceKm,
+  isPlausibleDatingLocationChange,
   isAdultBirthDate,
   roundDatingCoordinate,
 } from "../lib/datingMatching";
@@ -44,13 +48,29 @@ const datingSwipeLimit = createUserRateLimiter({
   max: 120,
   windowMs: 60 * 60_000,
 });
+const datingSwipeUndoLimit = createUserRateLimiter({
+  name: "dating-swipe-undo",
+  max: 10,
+  windowMs: 60 * 60_000,
+});
+const DATING_PASS_UNDO_WINDOW_MS = 10 * 60_000;
 const datingDiscoveryLimit = createUserRateLimiter({
   name: "dating-discovery",
-  max: 180,
+  max: 120,
   windowMs: 60 * 60_000,
 });
 const datingBlockLimit = createUserRateLimiter({
   name: "dating-block",
+  max: 20,
+  windowMs: 60 * 60_000,
+});
+const datingBlockListLimit = createUserRateLimiter({
+  name: "dating-block-list",
+  max: 60,
+  windowMs: 60 * 60_000,
+});
+const datingUnmatchLimit = createUserRateLimiter({
+  name: "dating-unmatch",
   max: 20,
   windowMs: 60 * 60_000,
 });
@@ -244,9 +264,13 @@ router.get(
   requireUid,
   datingDiscoveryLimit,
   async (req, res): Promise<void> => {
+  const readCoordinate = (value: unknown): number =>
+    typeof value === "string" && value.trim().length > 0
+      ? Number(value)
+      : Number.NaN;
   const params = GetDatingCandidatesQueryParams.safeParse({
-    lat: Number(req.query.lat),
-    lng: Number(req.query.lng),
+    lat: readCoordinate(req.query.lat),
+    lng: readCoordinate(req.query.lng),
   });
   if (!params.success) {
     res.status(400).json({ message: params.error.message });
@@ -268,6 +292,33 @@ router.get(
   }
 
   const now = new Date();
+  const lat = roundDatingCoordinate(params.data.lat);
+  const lng = roundDatingCoordinate(params.data.lng);
+  const [previousPresence] = await db
+    .select({
+      lat: datingPresenceTable.lat,
+      lng: datingPresenceTable.lng,
+      updatedAt: datingPresenceTable.updatedAt,
+      expiresAt: datingPresenceTable.expiresAt,
+    })
+    .from(datingPresenceTable)
+    .where(eq(datingPresenceTable.uid, uid))
+    .limit(1);
+  if (
+    previousPresence &&
+    previousPresence.expiresAt > now &&
+    !isPlausibleDatingLocationChange(
+      previousPresence,
+      { lat, lng },
+      now,
+    )
+  ) {
+    res.status(400).json({
+      message: "Your discovery location changed too quickly. Try again shortly.",
+    });
+    return;
+  }
+
   // Expired rows contain only a coarse cell, never the exact device reading.
   await db
     .delete(datingPresenceTable)
@@ -276,16 +327,16 @@ router.get(
     .insert(datingPresenceTable)
     .values({
       uid,
-      lat: roundDatingCoordinate(params.data.lat),
-      lng: roundDatingCoordinate(params.data.lng),
+      lat,
+      lng,
       updatedAt: now,
       expiresAt: new Date(now.getTime() + 20 * 60_000),
     })
     .onConflictDoUpdate({
       target: datingPresenceTable.uid,
       set: {
-        lat: roundDatingCoordinate(params.data.lat),
-        lng: roundDatingCoordinate(params.data.lng),
+        lat,
+        lng,
         updatedAt: now,
         expiresAt: new Date(now.getTime() + 20 * 60_000),
       },
@@ -294,9 +345,9 @@ router.get(
   const distance = sql<number>`
     6371000 * acos(
       LEAST(1, GREATEST(-1,
-        cos(radians(${params.data.lat})) * cos(radians(location.lat)) *
-        cos(radians(location.lng) - radians(${params.data.lng})) +
-        sin(radians(${params.data.lat})) * sin(radians(location.lat))
+        cos(radians(${lat})) * cos(radians(location.lat)) *
+        cos(radians(location.lng) - radians(${lng})) +
+        sin(radians(${lat})) * sin(radians(location.lat))
       ))
     )
   `;
@@ -348,7 +399,9 @@ router.get(
         AND me.age BETWEEN candidate.min_age AND candidate.max_age
         AND NOT EXISTS (
           SELECT 1 FROM dating_swipes swipe
-          WHERE swipe.actor_uid = me.uid AND swipe.target_uid = candidate.uid
+          WHERE swipe.actor_uid = me.uid
+            AND swipe.target_uid = candidate.uid
+            AND swipe.direction <> 'undone'
         )
         AND NOT EXISTS (
           SELECT 1 FROM dating_matches match
@@ -411,7 +464,7 @@ router.post(
         eligible.rows.length !== 2 ||
         eligible.rows.some((profile) => !profile.is_active)
       ) {
-        return { available: false as const, matched: false };
+        return { available: false as const, matched: false, createdMatch: false };
       }
 
       const [blocked] = await tx
@@ -430,7 +483,9 @@ router.post(
           ),
         )
         .limit(1);
-      if (blocked) return { available: false as const, matched: false };
+      if (blocked) {
+        return { available: false as const, matched: false, createdMatch: false };
+      }
 
       const compatible = await tx.execute<{ compatible: boolean }>(sql`
         SELECT
@@ -457,7 +512,7 @@ router.post(
           ))) <= LEAST(actor.max_distance_km, target.max_distance_km) * 1000
       `);
       if (!compatible.rows[0]?.compatible) {
-        return { available: false as const, matched: false };
+        return { available: false as const, matched: false, createdMatch: false };
       }
 
       const [existing] = await tx
@@ -471,8 +526,32 @@ router.post(
         )
         .limit(1);
       if (existing) {
-        if (existing.direction !== "like" || direction !== "like") {
-          return { available: true as const, matched: false };
+        if (existing.direction === "undone") {
+          await tx
+            .update(datingSwipesTable)
+            .set({ direction, createdAt: new Date() })
+            .where(
+              and(
+                eq(datingSwipesTable.actorUid, actorUid),
+                eq(datingSwipesTable.targetUid, targetUid),
+                eq(datingSwipesTable.direction, "undone"),
+              ),
+            );
+        } else if (existing.direction === "like" && direction === "like") {
+          // A new like after an ended match is a fresh consent signal. The
+          // original timestamp remains too old to reactivate that relationship.
+          await tx
+            .update(datingSwipesTable)
+            .set({ createdAt: new Date() })
+            .where(
+              and(
+                eq(datingSwipesTable.actorUid, actorUid),
+                eq(datingSwipesTable.targetUid, targetUid),
+                eq(datingSwipesTable.direction, "like"),
+              ),
+            );
+        } else {
+          return { available: true as const, matched: false, createdMatch: false };
         }
       } else {
         await tx
@@ -482,10 +561,13 @@ router.post(
       }
 
       if (direction !== "like") {
-        return { available: true as const, matched: false };
+        return { available: true as const, matched: false, createdMatch: false };
       }
       const [reverseLike] = await tx
-        .select({ id: datingSwipesTable.id })
+        .select({
+          id: datingSwipesTable.id,
+          createdAt: datingSwipesTable.createdAt,
+        })
         .from(datingSwipesTable)
         .where(
           and(
@@ -496,15 +578,61 @@ router.post(
         )
         .limit(1);
       if (!reverseLike) {
-        return { available: true as const, matched: false };
+        return { available: true as const, matched: false, createdMatch: false };
       }
 
       const uidA = actorUid < targetUid ? actorUid : targetUid;
       const uidB = actorUid < targetUid ? targetUid : actorUid;
-      await tx
+      const [previousMatch] = await tx
+        .select({
+          status: datingMatchesTable.status,
+          endedAt: datingMatchesTable.endedAt,
+        })
+        .from(datingMatchesTable)
+        .where(
+          and(
+            eq(datingMatchesTable.uidA, uidA),
+            eq(datingMatchesTable.uidB, uidB),
+          ),
+        )
+        .limit(1);
+      if (previousMatch?.status === "ended") {
+        if (!previousMatch.endedAt) {
+          return { available: true as const, matched: false, createdMatch: false };
+        }
+        const freshLikes = await tx.execute<{ fresh: boolean }>(sql`
+          SELECT
+            EXISTS (
+              SELECT 1
+              FROM dating_swipes
+              WHERE actor_uid = ${actorUid}
+                AND target_uid = ${targetUid}
+                AND direction = 'like'
+                AND created_at > ${previousMatch.endedAt}
+            )
+            AND EXISTS (
+              SELECT 1
+              FROM dating_swipes
+              WHERE actor_uid = ${targetUid}
+                AND target_uid = ${actorUid}
+                AND direction = 'like'
+                AND created_at > ${previousMatch.endedAt}
+            ) AS fresh
+        `);
+        if (!freshLikes.rows[0]?.fresh) {
+          return { available: true as const, matched: false, createdMatch: false };
+        }
+      }
+      const matchedAt = new Date();
+      const createdRows = await tx
         .insert(datingMatchesTable)
-        .values({ uidA, uidB, status: "active" })
-        .onConflictDoNothing();
+        .values({ uidA, uidB, status: "active", matchedAt })
+        .onConflictDoUpdate({
+          target: [datingMatchesTable.uidA, datingMatchesTable.uidB],
+          set: { status: "active", matchedAt, endedAt: null },
+          setWhere: eq(datingMatchesTable.status, "ended"),
+        })
+        .returning({ uidA: datingMatchesTable.uidA });
       const [match] = await tx
         .select({
           status: datingMatchesTable.status,
@@ -521,6 +649,7 @@ router.post(
       return {
         available: true as const,
         matched: match?.status === "active",
+        createdMatch: createdRows.length > 0,
         uidA,
         uidB,
         matchedAt: match?.matchedAt ?? new Date(),
@@ -530,6 +659,60 @@ router.post(
     if (!outcome.available) {
       res.status(404).json({ message: "This Dating profile is no longer available." });
       return;
+    }
+    if (
+      outcome.matched &&
+      outcome.createdMatch &&
+      outcome.uidA &&
+      outcome.uidB
+    ) {
+      try {
+        const matchProfiles = await db
+          .select({
+            uid: profilesTable.uid,
+            pushToken: profilesTable.pushToken,
+            notificationPrefs: profilesTable.notificationPrefs,
+          })
+          .from(profilesTable)
+          .where(
+            or(
+              eq(profilesTable.uid, outcome.uidA),
+              eq(profilesTable.uid, outcome.uidB),
+            ),
+          )
+          .limit(2);
+        const profilesByUid = new Map(
+          matchProfiles.map((profile) => [profile.uid, profile]),
+        );
+
+        await Promise.all(
+          [outcome.uidA, outcome.uidB].map(async (recipientUid) => {
+            const recipient = profilesByUid.get(recipientUid);
+            const peerUid =
+              recipientUid === outcome.uidA ? outcome.uidB : outcome.uidA;
+            if (
+              !recipient?.pushToken ||
+              recipient.notificationPrefs?.notifyChat === false
+            ) {
+              return;
+            }
+
+            await sendPushWithStatus(recipient.pushToken, {
+              title: "It's a match!",
+              body: "You both liked each other. Start chatting on Met.",
+              data: {
+                type: "dating_match",
+                chatPeerUid: peerUid,
+              },
+            });
+          }),
+        );
+      } catch (error) {
+        req.log?.warn?.(
+          { error, uidA: outcome.uidA, uidB: outcome.uidB },
+          "Dating match notifications could not be prepared",
+        );
+      }
     }
     if (outcome.matched) {
       const mirrorSynced = await syncDatingChatAccess(
@@ -547,6 +730,102 @@ router.post(
     res.json(
       SwipeDatingCandidateResponse.parse({ peerUid: targetUid, matched: outcome.matched }),
     );
+  },
+);
+
+router.post(
+  "/dating/swipes/undo",
+  requireUid,
+  datingSwipeUndoLimit,
+  async (req, res): Promise<void> => {
+    const parsed = UndoLatestDatingPassBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ message: parsed.error.message });
+      return;
+    }
+
+    const actorUid = req.uid!;
+    const { targetUid } = parsed.data;
+    if (targetUid === actorUid) {
+      res.status(400).json({ message: "You cannot undo a pass on your own profile." });
+      return;
+    }
+
+    const outcome = await db.transaction(async (tx) => {
+      // Swipe requests lock this same profile row, so a concurrent newer swipe
+      // cannot race the "latest pass" check.
+      const profileRows = await tx.execute<{ uid: string }>(sql`
+        SELECT uid
+        FROM dating_profiles
+        WHERE uid = ${actorUid}
+        FOR UPDATE
+      `);
+      if (profileRows.rows.length === 0) {
+        return { ok: false as const, reason: "unavailable" as const };
+      }
+
+      const swipeRows = await tx.execute<{
+        id: number;
+        target_uid: string;
+        direction: string;
+        created_at: string | Date;
+      }>(sql`
+        SELECT id, target_uid, direction, created_at
+        FROM dating_swipes
+        WHERE actor_uid = ${actorUid}
+        ORDER BY created_at DESC, id DESC
+        LIMIT 1
+        FOR UPDATE
+      `);
+      const latestSwipe = swipeRows.rows[0];
+      if (
+        !latestSwipe ||
+        latestSwipe.target_uid !== targetUid ||
+        latestSwipe.direction !== "pass"
+      ) {
+        return { ok: false as const, reason: "not_latest_pass" as const };
+      }
+
+      const passCreatedAt = new Date(latestSwipe.created_at).getTime();
+      const ageMs = Date.now() - passCreatedAt;
+      if (
+        !Number.isFinite(passCreatedAt) ||
+        ageMs < 0 ||
+        ageMs > DATING_PASS_UNDO_WINDOW_MS
+      ) {
+        return { ok: false as const, reason: "expired" as const };
+      }
+
+      const updatedRows = await tx
+        .update(datingSwipesTable)
+        .set({ direction: "undone" })
+        .where(
+          and(
+            eq(datingSwipesTable.id, latestSwipe.id),
+            eq(datingSwipesTable.actorUid, actorUid),
+            eq(datingSwipesTable.targetUid, targetUid),
+            eq(datingSwipesTable.direction, "pass"),
+          ),
+        )
+        .returning({ id: datingSwipesTable.id });
+      if (updatedRows.length === 0) {
+        return { ok: false as const, reason: "not_latest_pass" as const };
+      }
+
+      return { ok: true as const, peerUid: targetUid };
+    });
+
+    if (!outcome.ok) {
+      res.status(409).json({
+        message:
+          outcome.reason === "expired"
+            ? "This pass can no longer be undone."
+            : "Only your most recent pass can be undone.",
+      });
+      return;
+    }
+
+    res.json(UndoLatestDatingPassResponse.parse({ peerUid: outcome.peerUid }));
   },
 );
 
@@ -582,17 +861,7 @@ router.get("/dating/matches", requireUid, async (req, res): Promise<void> => {
       )
     ORDER BY match.matched_at DESC
   `);
-  const matchItems = rows.rows.map((row) => ({
-    uid: row.peer_uid,
-    displayName: row.display_name,
-    photoUrl: row.photo_url,
-    age: Number(row.age),
-    matchedAt:
-      row.matched_at instanceof Date
-        ? row.matched_at.toISOString()
-        : new Date(row.matched_at).toISOString(),
-  }));
-
+  let visibleRows = rows.rows;
   try {
     await Promise.all(
       rows.rows.map((row) =>
@@ -605,12 +874,151 @@ router.get("/dating/matches", requireUid, async (req, res): Promise<void> => {
         ),
       ),
     );
+
+    // A block or unmatch can end a row after the initial SELECT but before its
+    // Firestore mirror is ensured. Recheck the exact pairs after synchronization
+    // and remove any stale mirrors before returning matches.
+    if (rows.rows.length > 0) {
+      const pairConditions = rows.rows.map(
+        (row) =>
+          sql`(match.uid_a = ${row.uid_a} AND match.uid_b = ${row.uid_b})`,
+      );
+      const currentRows = await db.execute<{ uid_a: string; uid_b: string }>(sql`
+        SELECT match.uid_a, match.uid_b
+        FROM dating_matches match
+        WHERE match.status = 'active'
+          AND (${uid} = match.uid_a OR ${uid} = match.uid_b)
+          AND NOT EXISTS (
+            SELECT 1 FROM dating_blocks block
+            WHERE (block.blocker_uid = ${uid} AND block.blocked_uid =
+              CASE WHEN match.uid_a = ${uid} THEN match.uid_b ELSE match.uid_a END)
+               OR (block.blocker_uid =
+              CASE WHEN match.uid_a = ${uid} THEN match.uid_b ELSE match.uid_a END
+              AND block.blocked_uid = ${uid})
+          )
+          AND (${sql.join(pairConditions, sql` OR `)})
+      `);
+      const activePairKeys = new Set(
+        currentRows.rows.map((row) => `${row.uid_a}\u0000${row.uid_b}`),
+      );
+      const staleRows = rows.rows.filter(
+        (row) => !activePairKeys.has(`${row.uid_a}\u0000${row.uid_b}`),
+      );
+      if (staleRows.length > 0) {
+        await Promise.all(
+          staleRows.map((row) =>
+            removeDatingMatchMirror(row.uid_a, row.uid_b),
+          ),
+        );
+      }
+      visibleRows = rows.rows.filter((row) =>
+        activePairKeys.has(`${row.uid_a}\u0000${row.uid_b}`),
+      );
+    }
   } catch {
     res.status(503).json({ message: "Matches are still syncing. Please retry." });
     return;
   }
+  const matchItems = visibleRows.map((row) => ({
+    uid: row.peer_uid,
+    displayName: row.display_name,
+    photoUrl: row.photo_url,
+    age: Number(row.age),
+    matchedAt:
+      row.matched_at instanceof Date
+        ? row.matched_at.toISOString()
+        : new Date(row.matched_at).toISOString(),
+  }));
   res.json(GetDatingMatchesResponse.parse(matchItems));
 });
+
+router.delete(
+  "/dating/matches/:peerUid",
+  requireUid,
+  datingUnmatchLimit,
+  async (req, res): Promise<void> => {
+    const uid = req.uid!;
+    const peerUid = req.params["peerUid"];
+    if (typeof peerUid !== "string" || !peerUid || peerUid === uid) {
+      res.status(400).json({ message: "Choose another user to unmatch." });
+      return;
+    }
+
+    const uidA = uid < peerUid ? uid : peerUid;
+    const uidB = uid < peerUid ? peerUid : uid;
+    const [match] = await db
+      .select({ status: datingMatchesTable.status })
+      .from(datingMatchesTable)
+      .where(
+        and(
+          eq(datingMatchesTable.uidA, uidA),
+          eq(datingMatchesTable.uidB, uidB),
+        ),
+      )
+      .limit(1);
+
+    // Treat missing and already-ended matches as a successful no-op. When a
+    // row exists, retry mirror removal even if the database update succeeded
+    // during an earlier request but Firestore synchronization failed.
+    if (!match) {
+      res.status(204).send();
+      return;
+    }
+    if (match.status === "active") {
+      await db
+        .update(datingMatchesTable)
+        .set({ status: "ended", endedAt: new Date() })
+        .where(
+          and(
+            eq(datingMatchesTable.uidA, uidA),
+            eq(datingMatchesTable.uidB, uidB),
+            eq(datingMatchesTable.status, "active"),
+          ),
+        );
+    }
+
+    try {
+      await removeDatingMatchMirror(uidA, uidB);
+    } catch {
+      res.status(503).json({
+        message: "The match ended, but chat access is still syncing. Please retry.",
+      });
+      return;
+    }
+    res.status(204).send();
+  },
+);
+
+router.get(
+  "/dating/blocks",
+  requireUid,
+  datingBlockListLimit,
+  async (req, res): Promise<void> => {
+    const rows = await db
+      .select({
+        uid: datingBlocksTable.blockedUid,
+        displayName: profilesTable.displayName,
+        photoUrl: profilesTable.photoUrl,
+        blockedAt: datingBlocksTable.createdAt,
+      })
+      .from(datingBlocksTable)
+      .innerJoin(
+        profilesTable,
+        eq(profilesTable.uid, datingBlocksTable.blockedUid),
+      )
+      .where(eq(datingBlocksTable.blockerUid, req.uid!))
+      .orderBy(desc(datingBlocksTable.createdAt));
+
+    res.json(
+      GetDatingBlocksResponse.parse({
+        blocks: rows.map((row) => ({
+          ...row,
+          blockedAt: row.blockedAt.toISOString(),
+        })),
+      }),
+    );
+  },
+);
 
 router.post(
   "/dating/blocks",
@@ -637,6 +1045,16 @@ router.post(
     const uidA = uid < targetUid ? uid : targetUid;
     const uidB = uid < targetUid ? targetUid : uid;
     await db.transaction(async (tx) => {
+      // Swipe creation locks these same rows before checking blocks. This
+      // serializes blocking with a concurrent mutual-like transaction so a
+      // stale swipe cannot recreate an active match after the block completes.
+      await tx.execute(sql`
+        SELECT uid
+        FROM dating_profiles
+        WHERE uid IN (${uid}, ${targetUid})
+        ORDER BY uid
+        FOR UPDATE
+      `);
       await tx
         .insert(datingBlocksTable)
         .values({ blockerUid: uid, blockedUid: targetUid })
@@ -675,6 +1093,73 @@ router.post(
       });
       return;
     }
+    res.status(204).send();
+  },
+);
+
+router.delete(
+  "/dating/blocks/:targetUid",
+  requireUid,
+  datingBlockLimit,
+  async (req, res): Promise<void> => {
+    const uid = req.uid!;
+    const targetUid = req.params["targetUid"];
+    if (
+      typeof targetUid !== "string" ||
+      targetUid.length === 0 ||
+      targetUid.length > 128 ||
+      targetUid === uid
+    ) {
+      res.status(400).json({ message: "Choose another user to unblock." });
+      return;
+    }
+
+    const uidA = uid < targetUid ? uid : targetUid;
+    const uidB = uid < targetUid ? targetUid : uid;
+    try {
+      await db.transaction(async (tx) => {
+        // Keep swipe creation serialized with block removal. Until the block
+        // row is deleted, any waiting swipe still sees the safety boundary.
+        await tx.execute(sql`
+          SELECT uid
+          FROM dating_profiles
+          WHERE uid IN (${uid}, ${targetUid})
+          ORDER BY uid
+          FOR UPDATE
+        `);
+        const [existingBlock] = await tx
+          .select({ id: datingBlocksTable.id })
+          .from(datingBlocksTable)
+          .where(
+            and(
+              eq(datingBlocksTable.blockerUid, uid),
+              eq(datingBlocksTable.blockedUid, targetUid),
+            ),
+          )
+          .limit(1)
+          .for("update");
+        if (!existingBlock) return;
+
+        // A previous block may have committed to Postgres but failed to clear
+        // its Firestore match mirrors. Do not remove the block unless chat
+        // access is confirmed closed; a transaction error keeps it in place.
+        await removeDatingMatchMirror(uidA, uidB);
+        await tx
+          .delete(datingBlocksTable)
+          .where(
+            and(
+              eq(datingBlocksTable.blockerUid, uid),
+              eq(datingBlocksTable.blockedUid, targetUid),
+            ),
+          );
+      });
+    } catch {
+      res.status(503).json({
+        message: "The block could not be safely removed. Please try again.",
+      });
+      return;
+    }
+
     res.status(204).send();
   },
 );
@@ -727,7 +1212,7 @@ router.post(
           reporterUid,
           reportedUid: targetUid,
           reason: parsed.data.reason,
-          details: parsed.data.details ?? null,
+          details: parsed.data.details?.trim() || null,
           createdAt: new Date().toISOString(),
           status: "open",
         });
@@ -762,26 +1247,6 @@ router.post(
         return;
       }
 
-      const [{ total }] = await db
-        .select({ total: sql<number>`count(*)::int` })
-        .from(userReportsTable)
-        .where(eq(userReportsTable.reportedUid, targetUid));
-      if (Number(total) > 0 && Number(total) % 3 === 0) {
-        await db
-          .insert(userStatsTable)
-          .values({
-            userUid: targetUid,
-            trustScore: 50,
-            updatedAt: new Date(),
-          })
-          .onConflictDoUpdate({
-            target: userStatsTable.userUid,
-            set: {
-              trustScore: sql`GREATEST(0, ${userStatsTable.trustScore} - 50)`,
-              updatedAt: new Date(),
-            },
-          });
-      }
       const response = ReportDatingUserResponse.parse({ id: firestoreDoc.id });
       res.status(201).json(response);
     } catch (error) {

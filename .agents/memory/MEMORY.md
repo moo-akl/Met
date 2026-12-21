@@ -75,7 +75,8 @@
 - [Venue outreach usability](venue-outreach-usability.md) — Keep venue worklists simple; separate no-history bounces and require safe manual resolution for ambiguous matches.
 - [Met visual direction](met-visual-direction.md) — Combine Canopy and Apple-inspired with logo-green primary; retain a recognizable, optionally expandable Home map.
 - [Mockup screenshot captures](mockup-screenshot-capture.md) — Use the screenshot endpoint relative to the sandbox preview base for clean, high-resolution exports.
-- [Expo web screenshot capture](expo-web-screenshot-capture.md) — Warm the root demo before routing to a tab and wait for fonts before high-resolution Expo captures.
+- [Expo web screenshot capture](expo-web-screenshot-capture.md) — Warm root + fonts, use SPA routing, and add web fallbacks for native modules; keep demo auth inert and mock API data.
+- [Met promotional video capture](met-marketing-video-capture.md) — Record the real app UI in a phone frame, with isolated demo identities and intercepted API writes.
 - [Canonical privacy policy](privacy-policy-canonical.md) — Serve the public policy from `met-app.org/privacy`; keep app/store links on that route rather than an outdated third-party copy.
 - [PTC callback recovery](ptc-callback-replay.md) — Reissue incomplete callback sequences and keep large transfer batches within PTC memory limits.
 - [PTC network timeout limitation](ptc-network-timeout.md) — CodeExecution may omit AbortSignal; Promise.race timeouts limit waiting but do not cancel a fetch.

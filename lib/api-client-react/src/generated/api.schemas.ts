@@ -250,6 +250,18 @@ export interface DatingSwipeResult {
   matched: boolean;
 }
 
+export interface DatingUndoPassInput {
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  targetUid: string;
+}
+
+export interface DatingUndoPassResult {
+  peerUid: string;
+}
+
 export interface DatingMatchItem {
   uid: string;
   displayName: string;
@@ -271,6 +283,18 @@ export interface DatingBlockInput {
      * @maxLength 128
      */
   targetUid: string;
+}
+
+export interface DatingBlockItem {
+  uid: string;
+  displayName: string;
+  /** @nullable */
+  photoUrl: string | null;
+  blockedAt: string;
+}
+
+export interface DatingBlocksResponse {
+  blocks: DatingBlockItem[];
 }
 
 export type DatingReportInputReason = typeof DatingReportInputReason[keyof typeof DatingReportInputReason];

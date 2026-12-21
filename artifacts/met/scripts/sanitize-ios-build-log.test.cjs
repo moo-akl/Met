@@ -199,6 +199,38 @@ test("reports Android stages, Gradle tasks, and safe native locations", () => {
     "Gradle build failed.",
   );
   assert.equal(
+    sanitizeLine(
+      "> Could not resolve all files for configuration ':app:releaseRuntimeClasspath'.",
+    ),
+    "Gradle dependency resolution failed.",
+  );
+  assert.equal(
+    sanitizeLine(
+      "> Could not find com.example.private:missing-library:1.2.3 required by project ':app'.",
+    ),
+    "Gradle dependency could not be resolved.",
+  );
+  assert.equal(
+    sanitizeLine("> Namespace not specified. Specify a namespace in the module build file."),
+    "Android namespace configuration is missing.",
+  );
+  assert.equal(
+    sanitizeLine(
+      "> A problem occurred configuring project ':expo-calendar'.",
+    ),
+    "Gradle project configuration failed.",
+  );
+  assert.equal(
+    sanitizeLine(
+      "> Could not resolve all files for configuration ':app:releaseRuntimeClasspath'. EXPO_TOKEN=do-not-print",
+    ),
+    null,
+  );
+  assert.equal(
+    sanitizeLine("Gradle failed for an unknown private reason"),
+    null,
+  );
+  assert.equal(
     sanitizeLine("e: file:///private/CameraModule.kt:9:12 Type mismatch: expected String, got Boolean"),
     "Native compile error: type mismatch (CameraModule.kt:9).",
   );

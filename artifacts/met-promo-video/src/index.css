@@ -1,25 +1,22 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap");
 @import "tailwindcss";
 
 :root {
-  --color-primary: #122B1A;
-  --color-secondary: #1A3D24;
-  --color-accent: #3AE06A;
-  
-  --color-bg-light: #1A3D24;
-  --color-bg-dark: #122B1A;
-  --color-bg-muted: #1A3D24;
-
-  --color-text-primary: #EEF7EF;
-  --color-text-secondary: rgba(210,235,213,0.55);
-  --color-text-muted: rgba(210,235,213,0.3);
-  --color-text-inverse: #122B1A;
-
-  --color-success: #3AE06A;
-  --color-warning: #F59E0B;
-  --color-error: #EF4444;
-
-  --font-display: 'Inter', sans-serif;
-  --font-body: 'Inter', sans-serif;
+  --color-primary: #173b2d;
+  --color-secondary: #28513b;
+  --color-accent: #3dcc44;
+  --color-bg-light: #f4f0e4;
+  --color-bg-dark: #173b2d;
+  --color-bg-muted: #e8e3d5;
+  --color-text-primary: #173b2d;
+  --color-text-secondary: #607263;
+  --color-text-muted: #8a9386;
+  --color-text-inverse: #f7f3e8;
+  --color-success: #3dcc44;
+  --color-warning: #bd7b42;
+  --color-error: #a94636;
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-body: 'DM Sans', sans-serif;
 }
 
 @theme inline {
@@ -42,20 +39,32 @@
 
 body {
   font-family: var(--font-body);
-  background-color: var(--color-bg-dark);
-  color: var(--color-text-primary);
+  background-color: #102f24;
+  color: #f7f3e8;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  margin: 0;
 }
 
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-display);
 }
 
-.tactical-border {
-  border: 1px solid rgba(58,224,106,0.14);
+.film-grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .09;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.25'/%3E%3C/svg%3E");
+  mix-blend-mode: multiply;
 }
 
-.tactical-glow {
-  box-shadow: 0 0 20px rgba(58,224,106,0.2);
+.paper-shadow {
+  box-shadow: 0 24px 70px rgba(18, 47, 35, .2), 0 3px 12px rgba(18, 47, 35, .1);
+}
+
+.clip-selector {
+  font-family: var(--font-body);
+  letter-spacing: .01em;
 }

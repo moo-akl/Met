@@ -1,251 +1,123 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Repeat, ChevronDown, ChevronUp, Volume2, VolumeX } from 'lucide-react';
-import VideoTemplate, { SCENE_DURATIONS } from './VideoTemplate';
-import { useSceneControls } from '@/lib/video/useSceneControls';
-import { Lang } from './translations';
+import { useEffect, useState } from 'react';
+import VideoTemplate from './VideoTemplate';
 
-const PROGRESS_TICK_MS = 60;
+type Clip = 'quick-draft' | 'invite-plan' | 'venue-showcase';
 
-const LANGS: { code: Lang; label: string }[] = [
-  { code: 'en', label: 'EN' },
-  { code: 'es', label: 'ES' },
-  { code: 'ar', label: 'AR' },
-];
-
-interface ControlBarProps {
-  visible: boolean;
-  collapsed: boolean;
-  locked: boolean;
-  muted: boolean;
-  lang: Lang;
-  sceneKeys: string[];
-  activeIndex: number;
-  activeDuration: number;
-  tick: number;
-  onToggleLock: () => void;
-  onToggleMuted: () => void;
-  onLangChange: (l: Lang) => void;
-  onJumpTo: (index: number) => void;
-  onToggleCollapsed: () => void;
-}
-
-function ProgressSegments({
-  sceneKeys, activeIndex, activeDuration, tick, onJumpTo,
-}: {
-  sceneKeys: string[];
-  activeIndex: number;
-  activeDuration: number;
-  tick: number;
-  onJumpTo: (index: number) => void;
-}) {
-  const [elapsed, setElapsed] = useState(0);
-
-  useEffect(() => {
-    setElapsed(0);
-    const start = performance.now();
-    const id = window.setInterval(() => {
-      setElapsed(performance.now() - start);
-    }, PROGRESS_TICK_MS);
-    return () => window.clearInterval(id);
-  }, [tick]);
-
-  const progress = activeDuration > 0 ? Math.min(1, elapsed / activeDuration) : 0;
-
-  return (
-    <div className="flex-1 flex items-center gap-1.5">
-      {sceneKeys.map((key, i) => {
-        const isActive = i === activeIndex;
-        const fill = isActive ? progress * 100 : 0;
-        return (
-          <button
-            key={key}
-            onClick={() => onJumpTo(i)}
-            className="flex-1 h-3 bg-white/20 rounded-full overflow-hidden cursor-pointer hover:h-4 hover:bg-white/25 transition-all relative min-h-[12px]"
-            aria-label={`Jump to scene ${i + 1}`}
-            aria-current={isActive ? 'true' : undefined}
-          >
-            <div
-              className="absolute inset-y-0 left-0 bg-white/90 rounded-full transition-[width] duration-100"
-              style={{ width: `${fill}%` }}
-            />
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function ControlBar({
-  visible, collapsed, locked, muted, lang, sceneKeys, activeIndex, activeDuration, tick,
-  onToggleLock, onToggleMuted, onLangChange, onJumpTo, onToggleCollapsed,
-}: ControlBarProps) {
-  return (
-    <div
-      className={`flex flex-col gap-0 bg-black/50 backdrop-blur-sm transition-all duration-200 ease-out ${
-        visible
-          ? 'translate-y-0 opacity-100 pointer-events-auto'
-          : 'translate-y-full opacity-0 pointer-events-none'
-      }`}
-      aria-hidden={!visible}
-    >
-      {/* Language row */}
-      <div className="flex items-center justify-center gap-1 px-5 pt-3 pb-1">
-        {LANGS.map(({ code, label }) => (
-          <button
-            key={code}
-            onClick={() => onLangChange(code)}
-            className={`px-4 py-1.5 rounded-full text-sm font-bold tracking-widest transition-all ${
-              lang === code
-                ? 'bg-[#3AE06A] text-[#0E2B16]'
-                : 'text-white/50 hover:text-white hover:bg-white/10'
-            }`}
-            aria-pressed={lang === code}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {/* Controls row */}
-      <div className="flex items-center gap-3 px-5 py-4">
-        <button
-          onClick={onToggleLock}
-          className={`w-14 h-14 flex items-center justify-center transition-colors rounded-lg shrink-0 ${
-            locked
-              ? 'text-white bg-white/15 hover:bg-white/25'
-              : 'text-white/60 hover:text-white hover:bg-white/10'
-          }`}
-          title={locked ? 'Loop current scene: on' : 'Loop current scene: off'}
-          aria-label={locked ? 'Loop current scene: on' : 'Loop current scene: off'}
-          aria-pressed={locked}
-        >
-          <Repeat className="w-8 h-8" />
-        </button>
-
-        <button
-          onClick={onToggleMuted}
-          className="w-14 h-14 flex items-center justify-center transition-colors rounded-lg shrink-0 text-white/60 hover:text-white hover:bg-white/10"
-          title={muted ? 'Unmute preview audio' : 'Mute preview audio'}
-          aria-label={muted ? 'Unmute preview audio' : 'Mute preview audio'}
-          aria-pressed={!muted}
-        >
-          {muted ? <VolumeX className="w-8 h-8" /> : <Volume2 className="w-8 h-8" />}
-        </button>
-
-        <div className="w-px self-stretch bg-white/15" aria-hidden="true" />
-
-        <ProgressSegments
-          sceneKeys={sceneKeys}
-          activeIndex={activeIndex}
-          activeDuration={activeDuration}
-          tick={tick}
-          onJumpTo={onJumpTo}
-        />
-
-        <div className="text-xl text-white/60 font-mono tabular-nums shrink-0">
-          {activeIndex + 1}/{sceneKeys.length}
-        </div>
-
-        <button
-          onClick={onToggleCollapsed}
-          className="w-14 h-14 flex items-center justify-center text-white/60 hover:text-white hover:bg-white/10 transition-colors rounded-lg shrink-0"
-          title={collapsed ? 'Show controls' : 'Hide controls'}
-          aria-label={collapsed ? 'Show controls' : 'Hide controls'}
-          aria-expanded={!collapsed}
-        >
-          {collapsed ? <ChevronUp className="w-10 h-10" /> : <ChevronDown className="w-10 h-10" />}
-        </button>
-      </div>
-    </div>
-  );
+function readClip(): Clip {
+  const clip = new URLSearchParams(window.location.search).get('clip');
+  if (clip === 'invite-plan') return 'invite-plan';
+  if (clip === 'venue-showcase') return 'venue-showcase';
+  return 'quick-draft';
 }
 
 export default function VideoWithControls() {
   const isIframed = typeof window !== 'undefined' && window.self !== window.top;
+  const [clip, setClip] = useState<Clip>(() => readClip());
+  const [muted, setMuted] = useState(false);
 
-  const {
-    sceneKeys, activeIndex, locked, mountKey, tick,
-    durations, activeDuration, onSceneChange, jumpTo, toggleLock,
-  } = useSceneControls(SCENE_DURATIONS);
-
-  const [muted, setMuted] = useState(true);
-  const [lang, setLang] = useState<Lang>('en');
-  const toggleMuted = useCallback(() => setMuted((m) => !m), []);
-
-  const sensorRef = useRef<HTMLDivElement | null>(null);
-  const [collapsed, setCollapsed] = useState(false);
-  const [hovering, setHovering] = useState(false);
-  const [tapPinned, setTapPinned] = useState(false);
-
-  const handlePointerEnter = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === 'mouse') setHovering(true);
-  }, []);
-  const handlePointerLeave = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === 'mouse') setHovering(false);
-  }, []);
-  const handlePointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === 'mouse') return;
-    if (collapsed) setTapPinned(true);
-  }, [collapsed]);
-  const handleToggleCollapsed = useCallback(() => {
-    setCollapsed((c) => {
-      if (!c) { setHovering(false); setTapPinned(false); }
-      return !c;
-    });
+  useEffect(() => {
+    const syncFromUrl = () => setClip(readClip());
+    window.addEventListener('popstate', syncFromUrl);
+    return () => window.removeEventListener('popstate', syncFromUrl);
   }, []);
 
   useEffect(() => {
-    if (!(collapsed && tapPinned)) return;
-    const onDocPointerDown = (e: PointerEvent) => {
-      if (e.pointerType === 'mouse') return;
-      const sensor = sensorRef.current;
-      if (sensor && !sensor.contains(e.target as Node)) setTapPinned(false);
-    };
-    document.addEventListener('pointerdown', onDocPointerDown);
-    return () => document.removeEventListener('pointerdown', onDocPointerDown);
-  }, [collapsed, tapPinned]);
+    setMuted(false);
+  }, [clip]);
 
-  const barVisible = !collapsed || hovering || tapPinned;
+  const selectClip = (next: Clip) => {
+    const url = new URL(window.location.href);
+    if (next === 'quick-draft') url.searchParams.delete('clip');
+    else url.searchParams.set('clip', next);
+    window.history.pushState({}, '', url);
+    setClip(next);
+  };
 
-  // Export path: no props, preserves recording markers
-  if (!isIframed) return <VideoTemplate lang={lang} />;
+  // The direct route is the clean film surface used by the recorder/export.
+  if (!isIframed) return <VideoTemplate key={clip} />;
 
   return (
-    <div className="relative w-full h-screen">
-      <VideoTemplate
-        key={mountKey}
-        durations={durations}
-        loop
-        muted={muted}
-        lang={lang}
-        onSceneChange={onSceneChange}
-      />
-      <div
-        ref={sensorRef}
-        className="absolute bottom-0 left-0 right-0 z-50 flex flex-col justify-end"
-        style={{ height: '30%' }}
-        onPointerEnter={handlePointerEnter}
-        onPointerLeave={handlePointerLeave}
-        onPointerDown={handlePointerDown}
+    <main className="flex h-[100dvh] w-full flex-col overflow-hidden bg-[#102f24]">
+      <nav
+        className="clip-selector relative z-50 flex h-[52px] shrink-0 items-center justify-center gap-2 border-b border-white/10 bg-[#102f24] px-3"
+        aria-label="Choose a Met short film"
       >
-        <div className="flex-1 w-full" aria-hidden="true" />
-        <ControlBar
-          visible={barVisible}
-          collapsed={collapsed}
-          locked={locked}
-          muted={muted}
-          lang={lang}
-          sceneKeys={sceneKeys}
-          activeIndex={activeIndex}
-          activeDuration={activeDuration}
-          tick={tick}
-          onToggleLock={toggleLock}
-          onToggleMuted={toggleMuted}
-          onLangChange={setLang}
-          onJumpTo={jumpTo}
-          onToggleCollapsed={handleToggleCollapsed}
-        />
+        <span className="mr-1 hidden text-[11px] font-extrabold uppercase tracking-[.13em] text-[#a8c3aa] sm:inline">
+          Met films
+        </span>
+        <button
+          type="button"
+          onClick={() => selectClip('quick-draft')}
+          aria-pressed={clip === 'quick-draft'}
+          className={`rounded-full px-3.5 py-2 text-[11px] font-bold transition-colors ${
+            clip === 'quick-draft'
+              ? 'bg-[#3dcc44] text-[#173b2d]'
+              : 'bg-white/8 text-white/70 hover:bg-white/15 hover:text-white'
+          }`}
+        >
+          01&nbsp; Quick Draft
+        </button>
+        <button
+          type="button"
+          onClick={() => selectClip('invite-plan')}
+          aria-pressed={clip === 'invite-plan'}
+          className={`rounded-full px-3.5 py-2 text-[11px] font-bold transition-colors ${
+            clip === 'invite-plan'
+              ? 'bg-[#3dcc44] text-[#173b2d]'
+              : 'bg-white/8 text-white/70 hover:bg-white/15 hover:text-white'
+          }`}
+        >
+          03&nbsp; Plan invite
+        </button>
+        <button
+          type="button"
+          onClick={() => selectClip('venue-showcase')}
+          aria-pressed={clip === 'venue-showcase'}
+          className={`rounded-full px-3.5 py-2 text-[11px] font-bold transition-colors ${
+            clip === 'venue-showcase'
+              ? 'bg-[#3dcc44] text-[#173b2d]'
+              : 'bg-white/8 text-white/70 hover:bg-white/15 hover:text-white'
+          }`}
+        >
+          05&nbsp; For venues
+        </button>
+        {clip === 'venue-showcase' && (
+          <>
+            <button
+              type="button"
+              onClick={() => setMuted((value) => !value)}
+              aria-pressed={muted}
+              aria-label={muted ? 'Unmute film audio' : 'Mute film audio'}
+              title={muted ? 'Unmute film audio' : 'Mute film audio'}
+              className="flex h-[34px] w-[36px] shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/8 text-white/85 transition-colors hover:bg-white/15 hover:text-white"
+            >
+              <svg viewBox="0 0 20 20" className="h-4 w-4" aria-hidden="true" fill="none">
+                <path d="M3 8v4h3l4 3V5L6 8H3Z" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.4" />
+                {muted ? (
+                  <path d="m13 8 4 4m0-4-4 4" stroke="currentColor" strokeLinecap="round" strokeWidth="1.5" />
+                ) : (
+                  <path d="M13 7a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10" stroke="currentColor" strokeLinecap="round" strokeWidth="1.3" />
+                )}
+              </svg>
+            </button>
+            <a
+              href={`${import.meta.env.BASE_URL}videos/venue-showcase-tiktok.mp4`}
+              download="met-venue-showcase-tiktok.mp4"
+              aria-label="Download the Met venue showcase as an MP4"
+              title="Download the venue showcase MP4"
+              className="flex h-[34px] w-[36px] shrink-0 items-center justify-center rounded-full border border-[#3dcc44]/60 bg-[#173b2d] text-[#baf5af] transition-colors hover:bg-[#27513a] hover:text-white sm:w-auto sm:gap-2 sm:px-3.5"
+            >
+              <svg viewBox="0 0 20 20" className="h-4 w-4" aria-hidden="true" fill="none">
+                <path d="M10 2.5v9m0 0 3.4-3.4M10 11.5 6.6 8.1M3.5 13.2v2.3c0 1 .8 1.8 1.8 1.8h9.4c1 0 1.8-.8 1.8-1.8v-2.3" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.7" />
+              </svg>
+              <span className="hidden text-[11px] font-bold sm:inline">Download MP4</span>
+            </a>
+          </>
+        )}
+      </nav>
+      <div className="min-h-0 flex-1">
+        <VideoTemplate key={clip} muted={muted} />
       </div>
-    </div>
+    </main>
   );
 }

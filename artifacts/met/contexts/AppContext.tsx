@@ -19,9 +19,12 @@ import { clearReferrals, initReferrals } from "@/lib/referrals";
 import {
   buildSeedEncounters,
   buildStoreDemoEncounters,
-  buildStoreDemoProfile,
 } from "@/lib/seed";
-import { isStoreDemoEnabled } from "@/lib/storeDemo";
+import {
+  buildStoreDemoCurrentProfile,
+  getStoreDemoAuthedUid,
+  isStoreDemoEnabled,
+} from "@/lib/storeDemo";
 import {
   api,
   ApiError,
@@ -291,13 +294,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (isStoreDemoEnabled()) {
       // Ignore any persisted profile/encounters in screenshot mode so the
       // browser can never expose the tester's real account data.
-      setProfileState(buildStoreDemoProfile());
+      setProfileState(buildStoreDemoCurrentProfile());
       setAllEncounters(buildStoreDemoEncounters());
       setPermissionsCompletedState(true);
       setPreferencesState(DEFAULT_PREFERENCES);
+      // The optional demo identity only unlocks authenticated screen states for
+      // local captures. It is not a Firebase identity, and the capture sandbox
+      // keeps the app inert while all API requests are intercepted by the
+      // recorder.
       authUidRef.current = null;
       setVisibilityReconciledUid(null);
-      setAuthedUid(null);
+      setAuthedUid(getStoreDemoAuthedUid());
       setAccountLifecycle({
         status: "signed_out",
         accountId: null,
@@ -692,7 +699,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const resetAll = useCallback(async () => {
     if (isStoreDemoEnabled()) {
-      setProfileState(buildStoreDemoProfile());
+      setProfileState(buildStoreDemoCurrentProfile());
       setAllEncounters(buildStoreDemoEncounters());
       setPermissionsCompletedState(true);
       setPreferencesState(DEFAULT_PREFERENCES);
@@ -933,7 +940,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   upsertProximityRef.current = upsertEncounterFromProximity;
   useEffect(() => {
     if (isStoreDemoEnabled()) {
-      setAuthedUid(null);
+      setAuthedUid(getStoreDemoAuthedUid());
       setRevenueCatIdentity({ status: "signed_out", uid: null, accountId: null });
       return;
     }
@@ -986,6 +993,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // also the authoritative acknowledgement that the server mirror is ready.
   useEffect(() => {
     if (
+      isStoreDemoEnabled() ||
       !ready ||
       !authedUid ||
       !profile ||

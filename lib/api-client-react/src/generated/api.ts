@@ -76,6 +76,7 @@ import type {
   CreateRevealRequest,
   CreateVenueGuestbookEntryInput,
   DatingBlockInput,
+  DatingBlocksResponse,
   DatingCandidatesResponse,
   DatingMatchesResponse,
   DatingProfileInput,
@@ -85,6 +86,8 @@ import type {
   DatingStatusInput,
   DatingSwipeInput,
   DatingSwipeResult,
+  DatingUndoPassInput,
+  DatingUndoPassResult,
   DeleteAdminVenueResult,
   DeleteAnnouncement200,
   DeleteLocalEventReminderPayload,
@@ -2880,6 +2883,94 @@ export const useSwipeDatingCandidate = <TError = ErrorType<Error>,
       return useMutation(getSwipeDatingCandidateMutationOptions(options), queryClient);
     }
 
+export const getUndoLatestDatingPassUrl = () => {
+
+
+
+
+  return `/api/dating/swipes/undo`
+}
+
+/**
+ * @summary Undo the authenticated user's latest pass
+ */
+export const undoLatestDatingPass = async (datingUndoPassInput: DatingUndoPassInput, options?: Parameters<typeof customFetch>[1]): Promise<DatingUndoPassResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<DatingUndoPassResult>(getUndoLatestDatingPassUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(datingUndoPassInput)
+  }
+);}
+
+
+
+
+
+export const getUndoLatestDatingPassMutationKey = () => ['undoLatestDatingPass'] as const;
+
+export const getUndoLatestDatingPassMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoLatestDatingPass>>, TError,UndoLatestDatingPassMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof undoLatestDatingPass>>, TError,UndoLatestDatingPassMutationVariables, TContext> => {
+
+const mutationKey = getUndoLatestDatingPassMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof undoLatestDatingPass>>, UndoLatestDatingPassMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  undoLatestDatingPass(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UndoLatestDatingPassMutationResult = NonNullable<Awaited<ReturnType<typeof undoLatestDatingPass>>>
+    export type UndoLatestDatingPassMutationBody = BodyType<DatingUndoPassInput>
+    export type UndoLatestDatingPassMutationError = ErrorType<Error>
+    export type UndoLatestDatingPassMutationVariables = {data: BodyType<DatingUndoPassInput>}
+
+    /**
+ * @summary Undo the authenticated user's latest pass
+ */
+export const useUndoLatestDatingPass = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoLatestDatingPass>>, TError,UndoLatestDatingPassMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof undoLatestDatingPass>>,
+        TError,
+        UndoLatestDatingPassMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUndoLatestDatingPassMutationOptions(options), queryClient);
+    }
+
 export const getGetDatingMatchesUrl = () => {
 
 
@@ -2981,6 +3072,181 @@ export function useGetDatingMatches<TData = Awaited<ReturnType<typeof getDatingM
 
 
 
+export const getUnmatchDatingUserUrl = (peerUid: string,) => {
+
+
+
+
+  return `/api/dating/matches/${peerUid}`
+}
+
+/**
+ * @summary End a Dating match without blocking
+ */
+export const unmatchDatingUser = async (peerUid: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getUnmatchDatingUserUrl(peerUid),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getUnmatchDatingUserMutationKey = () => ['unmatchDatingUser'] as const;
+
+export const getUnmatchDatingUserMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unmatchDatingUser>>, TError,UnmatchDatingUserMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unmatchDatingUser>>, TError,UnmatchDatingUserMutationVariables, TContext> => {
+
+const mutationKey = getUnmatchDatingUserMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unmatchDatingUser>>, UnmatchDatingUserMutationVariables> = (props) => {
+          const {peerUid} = props ?? {};
+
+          return  unmatchDatingUser(peerUid,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnmatchDatingUserMutationResult = NonNullable<Awaited<ReturnType<typeof unmatchDatingUser>>>
+
+    export type UnmatchDatingUserMutationError = ErrorType<Error>
+    export type UnmatchDatingUserMutationVariables = {peerUid: string}
+
+    /**
+ * @summary End a Dating match without blocking
+ */
+export const useUnmatchDatingUser = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unmatchDatingUser>>, TError,UnmatchDatingUserMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unmatchDatingUser>>,
+        TError,
+        UnmatchDatingUserMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUnmatchDatingUserMutationOptions(options), queryClient);
+    }
+
+export const getGetDatingBlocksUrl = () => {
+
+
+
+
+  return `/api/dating/blocks`
+}
+
+/**
+ * @summary List Dating profiles blocked by the authenticated user
+ */
+export const getDatingBlocks = async ( options?: Parameters<typeof customFetch>[1]): Promise<DatingBlocksResponse> => {
+
+  return customFetch<DatingBlocksResponse>(getGetDatingBlocksUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDatingBlocksQueryKey = () => {
+    return [
+    `/api/dating/blocks`
+    ] as const;
+    }
+
+
+export const getGetDatingBlocksQueryOptions = <TData = Awaited<ReturnType<typeof getDatingBlocks>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingBlocks>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDatingBlocksQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDatingBlocks>>> = ({ signal }) => getDatingBlocks({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDatingBlocks>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDatingBlocksQueryResult = NonNullable<Awaited<ReturnType<typeof getDatingBlocks>>>
+export type GetDatingBlocksQueryError = ErrorType<unknown>
+
+
+export function useGetDatingBlocks<TData = Awaited<ReturnType<typeof getDatingBlocks>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingBlocks>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDatingBlocks>>,
+          TError,
+          Awaited<ReturnType<typeof getDatingBlocks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDatingBlocks<TData = Awaited<ReturnType<typeof getDatingBlocks>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingBlocks>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDatingBlocks>>,
+          TError,
+          Awaited<ReturnType<typeof getDatingBlocks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDatingBlocks<TData = Awaited<ReturnType<typeof getDatingBlocks>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingBlocks>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Dating profiles blocked by the authenticated user
+ */
+
+export function useGetDatingBlocks<TData = Awaited<ReturnType<typeof getDatingBlocks>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingBlocks>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDatingBlocksQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getBlockDatingUserUrl = () => {
 
 
@@ -3067,6 +3333,80 @@ export const useBlockDatingUser = <TError = ErrorType<Error>,
         TContext
       > => {
       return useMutation(getBlockDatingUserMutationOptions(options), queryClient);
+    }
+
+export const getRemoveDatingBlockUrl = (targetUid: string,) => {
+
+
+
+
+  return `/api/dating/blocks/${targetUid}`
+}
+
+/**
+ * @summary Remove a Dating block created by the authenticated user
+ */
+export const removeDatingBlock = async (targetUid: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getRemoveDatingBlockUrl(targetUid),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemoveDatingBlockMutationKey = () => ['removeDatingBlock'] as const;
+
+export const getRemoveDatingBlockMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeDatingBlock>>, TError,RemoveDatingBlockMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeDatingBlock>>, TError,RemoveDatingBlockMutationVariables, TContext> => {
+
+const mutationKey = getRemoveDatingBlockMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeDatingBlock>>, RemoveDatingBlockMutationVariables> = (props) => {
+          const {targetUid} = props ?? {};
+
+          return  removeDatingBlock(targetUid,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveDatingBlockMutationResult = NonNullable<Awaited<ReturnType<typeof removeDatingBlock>>>
+
+    export type RemoveDatingBlockMutationError = ErrorType<Error>
+    export type RemoveDatingBlockMutationVariables = {targetUid: string}
+
+    /**
+ * @summary Remove a Dating block created by the authenticated user
+ */
+export const useRemoveDatingBlock = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeDatingBlock>>, TError,RemoveDatingBlockMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeDatingBlock>>,
+        TError,
+        RemoveDatingBlockMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRemoveDatingBlockMutationOptions(options), queryClient);
     }
 
 export const getReportDatingUserUrl = () => {

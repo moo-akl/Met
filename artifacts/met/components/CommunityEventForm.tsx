@@ -2,6 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Asset } from "expo-asset";
 import {
   Alert,
   ActivityIndicator,
@@ -44,6 +45,7 @@ import {
   getInitialCommunityEventWebsiteUrl,
   normalizeCommunityEventWebsiteUrl,
 } from "@/lib/communityEventWebsite";
+import { isStoreDemoPlanCoverEnabled } from "@/lib/storeDemo";
 import {
   dateOnlyFromLocalDate,
   dateOnlyInTimeZone,
@@ -143,13 +145,20 @@ export default function CommunityEventForm({
   const [welcomeNoteStyle, setWelcomeNoteStyle] = useState<EventWelcomeNoteStyle>(
     () => resolveEventWelcomeNoteStyle(initial?.welcomeNoteStyle),
   );
-  const [imageUrl, setImageUrl] = useState(initial?.imageUrl ?? "");
+  const demoPlanCoverUri = isStoreDemoPlanCoverEnabled()
+    ? Asset.fromModule(require("../assets/images/sunroom-cafe-cover.jpg")).uri
+    : null;
+  const [imageUrl, setImageUrl] = useState(
+    initial?.imageUrl ?? demoPlanCoverUri ?? "",
+  );
   const initialGalleryUrls =
     initial?.galleryPhotos?.length
       ? initial.galleryPhotos
       : initial?.imageUrl
         ? [initial.imageUrl]
-        : [];
+        : demoPlanCoverUri
+          ? [demoPlanCoverUri]
+          : [];
   const photoUploads = useVenueEventPhotoUploads(authedUid, initialGalleryUrls);
   const galleryPhotos = photoUploads.uploadedUrls;
   const [showOptionalDetails, setShowOptionalDetails] = useState(

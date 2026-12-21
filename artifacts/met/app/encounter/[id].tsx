@@ -107,6 +107,10 @@ function EncounterDetail() {
     | { status: "available"; encounter: import("@/lib/types").Encounter }
   >({ status: "idle" });
   const [notificationRetry, setNotificationRetry] = useState(0);
+  const localEncounter = useMemo(
+    () => allEncounters.find((e) => e.id === id),
+    [allEncounters, id],
+  );
 
   useEffect(() => {
     if (!fromNotification) {
@@ -119,7 +123,7 @@ function EncounterDetail() {
     }
     let cancelled = false;
     setNotificationEncounterState({ status: "loading" });
-    void loadNotificationEncounter(authedUid, id)
+    void loadNotificationEncounter(authedUid, id, localEncounter)
       .then((result) => {
         if (cancelled) return;
         setNotificationEncounterState(result);
@@ -132,7 +136,14 @@ function EncounterDetail() {
     return () => {
       cancelled = true;
     };
-  }, [fromNotification, ready, authedUid, id, notificationRetry]);
+  }, [
+    fromNotification,
+    ready,
+    authedUid,
+    id,
+    localEncounter,
+    notificationRetry,
+  ]);
 
   useEffect(() => {
     if (storeDemo) {
@@ -149,10 +160,6 @@ function EncounterDetail() {
     };
   }, [storeDemo]);
 
-  const localEncounter = useMemo(
-    () => allEncounters.find((e) => e.id === id),
-    [allEncounters, id],
-  );
   const encounter = useMemo(() => {
     if (!fromNotification) return localEncounter;
     if (notificationEncounterState.status !== "available") return undefined;

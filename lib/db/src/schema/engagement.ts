@@ -224,8 +224,8 @@ export type MonthlyChampion = typeof monthlyChampionsTable.$inferSelect;
 // ---------------------------------------------------------------------------
 // user_reports
 // Postgres mirror of abuse/safety reports (primary copy is in Firestore).
-// Storing in Postgres lets us efficiently count reports per reported user
-// and trigger automated trust-score penalties server-side.
+// Storing in Postgres supports reporting queries and one-report-per-pair
+// deduplication. Open reports do not directly change Trust Score.
 // ---------------------------------------------------------------------------
 export const userReportsTable = pgTable(
   "user_reports",

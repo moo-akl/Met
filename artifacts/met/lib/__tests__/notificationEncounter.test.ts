@@ -1,5 +1,9 @@
 jest.mock("../api/client", () => ({
-  api: { getProfile: jest.fn() },
+  api: {
+    getProfile: jest.fn(),
+    listInboundReveals: jest.fn(),
+    listOutboundReveals: jest.fn(),
+  },
 }));
 
 jest.mock("../firestore/encounters", () => ({
@@ -15,8 +19,23 @@ import {
 import { loadNotificationEncounter } from "../notificationEncounter";
 
 const getProfileMock = api.getProfile as jest.Mock;
+const listInboundRevealsMock = api.listInboundReveals as jest.Mock;
+const listOutboundRevealsMock = api.listOutboundReveals as jest.Mock;
 const getMetPersonMock = getMetPerson as jest.Mock;
 const getPeerRequestStateMock = getPeerRequestState as jest.Mock;
+const savedEncounter = {
+  id: "peer",
+  realName: "Cached Alex",
+  photoUri: "https://example.test/cached.jpg",
+  bio: "Saved hello",
+  socials: {},
+  encounterCount: 3,
+  firstSeenAt: 1000,
+  lastSeenAt: 1234,
+  lastDistanceM: 8,
+  lastLocation: "Near the café",
+  status: "encounter" as const,
+};
 
 const profile = {
   displayName: "Alex",
@@ -39,6 +58,8 @@ describe("loadNotificationEncounter", () => {
     });
     getPeerRequestStateMock.mockResolvedValue(null);
     getProfileMock.mockResolvedValue(profile);
+    listInboundRevealsMock.mockResolvedValue([]);
+    listOutboundRevealsMock.mockResolvedValue([]);
   });
 
   it("builds a current encounter only after server and profile verification", async () => {
@@ -72,6 +93,95 @@ describe("loadNotificationEncounter", () => {
     if (result.status === "available") {
       expect(result.encounter.status).toBe("connected");
     }
+  });
+
+  it("uses the saved encounter when its Firestore mirror is missing", async () => {
+    getMetPersonMock.mockResolvedValue(null);
+
+    const result = await loadNotificationEncounter(
+      "viewer",
+      "peer",
+      savedEncounter,
+    );
+
+    expect(result).toEqual({
+      status: "available",
+      encounter: expect.objectContaining({
+        id: "peer",
+        realName: "Alex",
+        photoUri: profile.photoUrl,
+        bio: profile.bio,
+        encounterCount: 3,
+        firstSeenAt: 1000,
+        lastSeenAt: 1234,
+        status: "encounter",
+      }),
+    });
+  });
+
+  it("opens an accepted connection when the encounter mirror was cleared", async () => {
+    getMetPersonMock.mockResolvedValue(null);
+    getProfileMock.mockResolvedValue({ ...profile, isVisible: false });
+    listInboundRevealsMock.mockResolvedValue([
+      {
+        senderUid: "peer",
+        recipientUid: "viewer",
+        status: "accepted",
+      },
+    ]);
+
+    const result = await loadNotificationEncounter("viewer", "peer");
+
+    expect(result).toEqual({
+      status: "available",
+      encounter: expect.objectContaining({
+        id: "peer",
+        status: "connected",
+      }),
+    });
+  });
+
+  it("finds accepted connections from either reveal direction", async () => {
+    getMetPersonMock.mockResolvedValue(null);
+    getProfileMock.mockResolvedValue({ ...profile, isVisible: false });
+    listOutboundRevealsMock.mockResolvedValue([
+      {
+        senderUid: "viewer",
+        recipientUid: "peer",
+        status: "accepted",
+      },
+    ]);
+
+    const result = await loadNotificationEncounter("viewer", "peer");
+
+    expect(result).toEqual({
+      status: "available",
+      encounter: expect.objectContaining({ status: "connected" }),
+    });
+  });
+
+  it("uses current server state instead of a stale cached connection status", async () => {
+    getMetPersonMock.mockResolvedValue(null);
+    const cachedConnection = { ...savedEncounter, status: "connected" as const };
+
+    const result = await loadNotificationEncounter(
+      "viewer",
+      "peer",
+      cachedConnection,
+    );
+
+    expect(result).toEqual({
+      status: "available",
+      encounter: expect.objectContaining({ status: "encounter" }),
+    });
+  });
+
+  it("does not use a saved nearby encounter after the profile is hidden", async () => {
+    getProfileMock.mockResolvedValue({ ...profile, isVisible: false });
+
+    await expect(
+      loadNotificationEncounter("viewer", "peer", savedEncounter),
+    ).resolves.toEqual({ status: "unavailable" });
   });
 
   it("reports removed encounter records as unavailable without fetching a profile", async () => {

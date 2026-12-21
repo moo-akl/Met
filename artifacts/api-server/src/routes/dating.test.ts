@@ -9,7 +9,16 @@ const mocks = vi.hoisted(() => {
   return {
     chain,
     swipes: new Map<string, { direction: string; id: number }>(),
-    matches: new Map<string, { status: string; matchedAt: Date }>(),
+    matches: new Map<
+      string,
+      { status: string; matchedAt: Date; endedAt?: Date | null }
+    >(),
+    matchProfiles: [] as Array<{
+      uid: string;
+      pushToken: string | null;
+      notificationPrefs: { notifyChat?: boolean } | null;
+    }>,
+    sendPushWithStatus: vi.fn(),
     actorUid: "dating-test-uid",
     targetUid: "",
     db: {
@@ -51,9 +60,18 @@ vi.mock("../lib/datingMirror", () => ({
   removeDatingMatchMirror: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { datingMatchesTable, datingSwipesTable } from "@workspace/db";
+vi.mock("../lib/push", () => ({
+  sendPushWithStatus: mocks.sendPushWithStatus,
+}));
+
+import {
+  datingMatchesTable,
+  datingSwipesTable,
+} from "@workspace/db";
 import request from "supertest";
 import app from "../app";
+import { removeDatingMatchMirror } from "../lib/datingMirror";
+import { logger } from "../lib/logger";
 
 beforeAll(() => {
   delete process.env["REDIS_URL"];
@@ -63,10 +81,12 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.chain.from.mockReturnThis();
   mocks.chain.where.mockReturnThis();
-  mocks.chain.limit.mockResolvedValue([]);
+  mocks.chain.limit.mockImplementation(async () => mocks.matchProfiles);
   mocks.db.select.mockReturnValue(mocks.chain);
   mocks.swipes.clear();
   mocks.matches.clear();
+  mocks.matchProfiles = [];
+  mocks.sendPushWithStatus.mockResolvedValue({ sent: true });
   mocks.actorUid = "dating-test-uid";
   mocks.targetUid = "";
   mocks.db.transaction.mockImplementation(async (callback) => {
@@ -93,8 +113,11 @@ beforeEach(() => {
           results = swipe ? [{ direction: swipe.direction }] : [];
         } else if (selectCount === 3) {
           const reverse = mocks.swipes.get(`${mocks.targetUid}>${mocks.actorUid}`);
-          results = reverse?.direction === "like" ? [{ id: reverse.id }] : [];
-        } else if (selectCount === 4) {
+          results =
+            reverse?.direction === "like"
+              ? [{ id: reverse.id, createdAt: new Date("2026-12-21T00:00:00.000Z") }]
+              : [];
+        } else if (selectCount === 4 || selectCount === 5) {
           const uidA = [mocks.actorUid, mocks.targetUid].sort()[0]!;
           const uidB = [mocks.actorUid, mocks.targetUid].sort()[1]!;
           const match = mocks.matches.get(`${uidA}|${uidB}`);
@@ -107,9 +130,15 @@ beforeEach(() => {
         };
         return query;
       }),
+      update: vi.fn(() => ({
+        set: vi.fn(() => ({
+          where: vi.fn().mockResolvedValue(undefined),
+        })),
+      })),
       insert: vi.fn((table: unknown) => ({
-        values: (value: Record<string, unknown>) => ({
-          onConflictDoNothing: vi.fn(async () => {
+        values: (value: Record<string, unknown>) => {
+          const writeMatch = (allowReactivate: boolean) => {
+            let createdMatch = false;
             if (table === datingSwipesTable) {
               const key = `${value.actorUid}>${value.targetUid}`;
               if (!mocks.swipes.has(key)) {
@@ -123,20 +152,79 @@ beforeEach(() => {
               const uidA = String(value.uidA);
               const uidB = String(value.uidB);
               const key = `${uidA}|${uidB}`;
-              if (!mocks.matches.has(key)) {
+              const existing = mocks.matches.get(key);
+              if (!existing || (allowReactivate && existing.status === "ended")) {
                 mocks.matches.set(key, {
                   status: "active",
                   matchedAt: new Date("2026-12-21T00:00:00.000Z"),
+                  endedAt: null,
                 });
+                createdMatch = true;
               }
             }
-          }),
-        }),
+            return {
+              returning: vi.fn(async () =>
+                createdMatch ? [{ uidA: value.uidA }] : [],
+              ),
+            };
+          };
+          return {
+            onConflictDoNothing: () => writeMatch(false),
+            onConflictDoUpdate: () => ({
+              setWhere: () => ({
+                returning: vi.fn(async () => {
+                  const result = writeMatch(true);
+                  return result.returning();
+                }),
+              }),
+              returning: vi.fn(async () => {
+                const result = writeMatch(true);
+                return result.returning();
+              }),
+            }),
+          };
+        },
       })),
     };
     return callback(tx);
   });
 });
+
+function configureDatingDiscoveryDb(options: {
+  presence?: {
+    lat: number;
+    lng: number;
+    updatedAt: Date;
+    expiresAt: Date;
+  };
+  candidateRows?: Array<Record<string, unknown>>;
+}) {
+  const selectedRows = [
+    [{ uid: "dating-location-test", isActive: true }],
+    options.presence ? [options.presence] : [],
+  ];
+  mocks.db.select.mockImplementation(
+    () =>
+      ({
+        from: vi.fn().mockReturnThis(),
+        where: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockResolvedValue(selectedRows.shift() ?? []),
+      }) as never,
+  );
+  mocks.db.delete.mockReturnValue({
+    where: vi.fn().mockResolvedValue(undefined),
+  } as never);
+  mocks.db.insert.mockImplementation(
+    () => ({
+      values: vi.fn(() => ({
+        onConflictDoUpdate: vi.fn().mockResolvedValue(undefined),
+      })),
+    }) as never,
+  );
+  mocks.db.execute.mockResolvedValue({
+    rows: options.candidateRows ?? [],
+  } as never);
+}
 
 describe("Dating API safety checks", () => {
   it("returns a private empty profile state before opt-in", async () => {
@@ -176,6 +264,107 @@ describe("Dating API safety checks", () => {
     expect(mocks.db.insert).not.toHaveBeenCalled();
   });
 
+  it("limits repeated Dating discovery queries by authenticated user", async () => {
+    const originalLogLevel = logger.level;
+    logger.level = "silent";
+    try {
+      const headersFor = (index: number) => ({
+        "x-met-uid": "dating-location-rate-test",
+        "x-forwarded-for": `198.51.100.${index + 1}`,
+      });
+      let allowedResponse;
+      for (let index = 0; index < 120; index += 1) {
+        allowedResponse = await request(app)
+          .get("/api/dating/candidates")
+          .set(headersFor(index))
+          .query({ lat: "invalid", lng: "0" });
+      }
+      expect(allowedResponse?.status).toBe(400);
+
+      const limitedResponse = await request(app)
+        .get("/api/dating/candidates")
+        .set(headersFor(120))
+        .query({ lat: "invalid", lng: "0" });
+      expect(limitedResponse.status).toBe(429);
+      expect(limitedResponse.headers["retry-after"]).toBeDefined();
+    } finally {
+      logger.level = originalLogLevel;
+    }
+  });
+
+  it("stores only coarse coordinates and returns approximate distances", async () => {
+    configureDatingDiscoveryDb({
+      candidateRows: [
+        {
+          uid: "dating-candidate",
+          display_name: "Candidate",
+          photo_url: null,
+          bio: null,
+          interests: [],
+          age: 31,
+          distance_m: 1_500,
+        },
+      ],
+    });
+    const insertedValues = vi.fn();
+    mocks.db.insert.mockImplementation(
+      () => ({
+        values: (value: Record<string, unknown>) => {
+          insertedValues(value);
+          return {
+            onConflictDoUpdate: vi.fn().mockResolvedValue(undefined),
+          };
+        },
+      }) as never,
+    );
+
+    const response = await request(app)
+      .get("/api/dating/candidates")
+      .set("x-met-uid", "dating-location-test")
+      .query({ lat: "13.756331", lng: "100.501762" });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual([
+      expect.objectContaining({
+        uid: "dating-candidate",
+        approximateDistanceKm: 2,
+      }),
+    ]);
+    expect(response.body[0]).not.toHaveProperty("lat");
+    expect(response.body[0]).not.toHaveProperty("lng");
+    expect(insertedValues).toHaveBeenCalledWith(
+      expect.objectContaining({
+        uid: "dating-location-test",
+        lat: 13.76,
+        lng: 100.5,
+      }),
+    );
+    expect(JSON.stringify(insertedValues.mock.calls)).not.toContain("13.756331");
+    expect(JSON.stringify(insertedValues.mock.calls)).not.toContain("100.501762");
+  });
+
+  it("rejects rapid jumps between distant location cells without updating presence", async () => {
+    const now = new Date();
+    configureDatingDiscoveryDb({
+      presence: {
+        lat: 13.75,
+        lng: 100.5,
+        updatedAt: new Date(now.getTime() - 60_000),
+        expiresAt: new Date(now.getTime() + 10 * 60_000),
+      },
+    });
+
+    const response = await request(app)
+      .get("/api/dating/candidates")
+      .set("x-met-uid", "dating-location-test")
+      .query({ lat: "40.71", lng: "-74" });
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toContain("changed too quickly");
+    expect(mocks.db.insert).not.toHaveBeenCalled();
+    expect(mocks.db.execute).not.toHaveBeenCalled();
+  });
+
   it("does not allow swiping on the signed-in user's own profile", async () => {
     const response = await request(app)
       .post("/api/dating/swipes")
@@ -194,6 +383,12 @@ describe("Dating API safety checks", () => {
     expect(firstLike.status).toBe(200);
     expect(firstLike.body).toEqual({ peerUid: "dating-user-b", matched: false });
     expect(mocks.matches.size).toBe(0);
+    expect(mocks.sendPushWithStatus).not.toHaveBeenCalled();
+
+    mocks.matchProfiles = [
+      { uid: "dating-user-a", pushToken: "token-a", notificationPrefs: null },
+      { uid: "dating-user-b", pushToken: "token-b", notificationPrefs: null },
+    ];
 
     const reciprocalLike = await request(app)
       .post("/api/dating/swipes")
@@ -203,6 +398,21 @@ describe("Dating API safety checks", () => {
     expect(reciprocalLike.status).toBe(200);
     expect(reciprocalLike.body).toEqual({ peerUid: "dating-user-a", matched: true });
     expect(mocks.matches.size).toBe(1);
+    expect(mocks.sendPushWithStatus).toHaveBeenCalledTimes(2);
+    expect(mocks.sendPushWithStatus).toHaveBeenCalledWith(
+      "token-a",
+      expect.objectContaining({
+        title: "It's a match!",
+        data: { type: "dating_match", chatPeerUid: "dating-user-b" },
+      }),
+    );
+    expect(mocks.sendPushWithStatus).toHaveBeenCalledWith(
+      "token-b",
+      expect.objectContaining({
+        title: "It's a match!",
+        data: { type: "dating_match", chatPeerUid: "dating-user-a" },
+      }),
+    );
   });
 
   it("keeps reciprocal match creation idempotent", async () => {
@@ -212,6 +422,10 @@ describe("Dating API safety checks", () => {
       status: "active",
       matchedAt: new Date("2026-12-21T00:00:00.000Z"),
     });
+    mocks.matchProfiles = [
+      { uid: "dating-user-a", pushToken: "token-a", notificationPrefs: null },
+      { uid: "dating-user-b", pushToken: "token-b", notificationPrefs: null },
+    ];
 
     const response = await request(app)
       .post("/api/dating/swipes")
@@ -221,6 +435,85 @@ describe("Dating API safety checks", () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ peerUid: "dating-user-a", matched: true });
     expect(mocks.matches.size).toBe(1);
+    expect(mocks.sendPushWithStatus).not.toHaveBeenCalled();
+  });
+
+  it("respects chat-notification preferences and keeps the swipe successful on push failure", async () => {
+    mocks.swipes.set("dating-user-a>dating-user-b", { direction: "like", id: 1 });
+    mocks.swipes.set("dating-user-b>dating-user-a", { direction: "like", id: 2 });
+    mocks.matchProfiles = [
+      {
+        uid: "dating-user-a",
+        pushToken: "token-a",
+        notificationPrefs: { notifyChat: false },
+      },
+      {
+        uid: "dating-user-b",
+        pushToken: "token-b",
+        notificationPrefs: { notifyChat: true },
+      },
+    ];
+    mocks.sendPushWithStatus.mockResolvedValue({
+      sent: false,
+      reason: "provider_error",
+    });
+
+    const response = await request(app)
+      .post("/api/dating/swipes")
+      .set("x-met-uid", "dating-user-b")
+      .send({ targetUid: "dating-user-a", direction: "like" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.matched).toBe(true);
+    expect(mocks.sendPushWithStatus).toHaveBeenCalledTimes(1);
+    expect(mocks.sendPushWithStatus).toHaveBeenCalledWith(
+      "token-b",
+      expect.any(Object),
+    );
+  });
+
+  it("ends an existing Dating match without creating a block", async () => {
+    mocks.chain.limit.mockResolvedValue([{ status: "active" }]);
+    const updateWhere = vi.fn().mockResolvedValue(undefined);
+    const updateSet = vi.fn(() => ({ where: updateWhere }));
+    mocks.db.update.mockReturnValue({ set: updateSet } as never);
+
+    const response = await request(app)
+      .delete("/api/dating/matches/dating-peer-uid");
+
+    expect(response.status).toBe(204);
+    expect(updateSet).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "ended", endedAt: expect.any(Date) }),
+    );
+    expect(removeDatingMatchMirror).toHaveBeenCalledWith(
+      "dating-peer-uid",
+      "dating-test-uid",
+    );
+    expect(mocks.db.insert).not.toHaveBeenCalled();
+  });
+
+  it("retries Dating mirror cleanup for an already-ended match", async () => {
+    mocks.chain.limit.mockResolvedValue([{ status: "ended" }]);
+    const response = await request(app)
+      .delete("/api/dating/matches/dating-peer-uid");
+
+    expect(response.status).toBe(204);
+    expect(mocks.db.update).not.toHaveBeenCalled();
+    expect(removeDatingMatchMirror).toHaveBeenCalledWith(
+      "dating-peer-uid",
+      "dating-test-uid",
+    );
+  });
+
+  it("treats a missing match as a no-op and rejects self-unmatching", async () => {
+    const missing = await request(app)
+      .delete("/api/dating/matches/dating-peer-uid");
+    const self = await request(app)
+      .delete("/api/dating/matches/dating-test-uid");
+
+    expect(missing.status).toBe(204);
+    expect(self.status).toBe(400);
+    expect(removeDatingMatchMirror).not.toHaveBeenCalled();
   });
 
   it("does not allow blocking or reporting the signed-in user", async () => {

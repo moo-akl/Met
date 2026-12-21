@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { z } from "zod";
 import { createHash } from "crypto";
-import { and, eq, count, or, sql } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 import { requireUid } from "../middlewares/requireUid";
 import { createUserRateLimiter } from "../middlewares/rateLimit";
 import { adminDb } from "../lib/firebaseAdmin";
@@ -10,7 +10,6 @@ import {
   communityEventsTable,
   db,
   userReportsTable,
-  userStatsTable,
   reviewsTable,
   venueContentReportsTable,
 } from "@workspace/db";
@@ -79,8 +78,8 @@ router.post(
 // report into a `reports` Firestore collection that the team can
 // monitor with a saved query / dashboard.
 //
-// We also mirror to Postgres so we can efficiently count per-user and
-// trigger automated trust-score penalties.
+// We also mirror to Postgres for reporting queries and duplicate prevention.
+// Open reports are not moderation decisions and must not lower Trust Score.
 const ReportBody = z.object({
   encounterId: z.string().min(1).max(128),
   // The reported user's uid, when known. Optional because legacy
@@ -97,10 +96,6 @@ const ReportBody = z.object({
   // context without having to query a second collection.
   revealMessage: z.string().max(2000).optional().nullable(),
 });
-
-// Trust-score penalty applied each time the count crosses a multiple of THRESHOLD.
-const TRUST_PENALTY = 50;
-const PENALTY_THRESHOLD = 3;
 
 router.post("/reports", requireUid, userReportLimit, async (req, res) => {
   const reporterUid = req.uid!;
@@ -137,7 +132,7 @@ router.post("/reports", requireUid, userReportLimit, async (req, res) => {
     return;
   }
 
-  // ── 2. Mirror to Postgres & apply trust-score penalty when needed ─────────
+  // ── 2. Mirror to Postgres without changing Trust Score ────────────────────
   if (body.reportedUid) {
     const reportedUid = body.reportedUid;
     try {
@@ -151,38 +146,6 @@ router.post("/reports", requireUid, userReportLimit, async (req, res) => {
           firestoreId,
         })
         .onConflictDoNothing();
-
-      // Count distinct reporters for this reported user.
-      const [{ total }] = await db
-        .select({ total: count() })
-        .from(userReportsTable)
-        .where(eq(userReportsTable.reportedUid, reportedUid));
-
-      const reportCount = Number(total);
-
-      // Apply penalty each time count crosses a multiple of PENALTY_THRESHOLD.
-      if (reportCount > 0 && reportCount % PENALTY_THRESHOLD === 0) {
-        const now = new Date();
-        await db
-          .insert(userStatsTable)
-          .values({
-            userUid: reportedUid,
-            trustScore: Math.max(0, 100 - TRUST_PENALTY),
-            updatedAt: now,
-          })
-          .onConflictDoUpdate({
-            target: userStatsTable.userUid,
-            set: {
-              trustScore: sql`GREATEST(0, ${userStatsTable.trustScore} - ${TRUST_PENALTY})`,
-              updatedAt: now,
-            },
-          });
-
-        req.log?.info?.(
-          { reportedUid, reportCount, penalty: TRUST_PENALTY },
-          "trust_score penalised",
-        );
-      }
 
       // Remove reviews in both directions between reporter and reported user.
       // Without this, a rating written before the report continues to

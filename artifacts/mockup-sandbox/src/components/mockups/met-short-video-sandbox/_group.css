@@ -1,0 +1,27 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap");
+
+.met-demo {
+  --paper: #f6f4eb;
+  --paper-deep: #ebe9dc;
+  --forest: #1d392b;
+  --forest-soft: #294a37;
+  --ink: #20352a;
+  --muted: #778176;
+  --line: #dedfd3;
+  --green: #3dcc44;
+  --green-wash: #e7f6e5;
+  color: var(--ink);
+  font-family: "DM Sans", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.met-demo * { box-sizing: border-box; }
+.met-demo button, .met-demo input, .met-demo textarea { font: inherit; }
+.met-demo button { cursor: pointer; }
+.met-demo .met-heading { font-family: "Manrope", sans-serif; }
+
+@keyframes met-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.met-demo .met-enter { animation: met-rise 260ms ease-out both; }

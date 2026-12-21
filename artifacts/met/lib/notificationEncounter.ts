@@ -15,56 +15,138 @@ export type NotificationEncounterResult =
   | { status: "available"; encounter: Encounter }
   | { status: "unavailable" };
 
+type RemoteRevealState =
+  | "connected"
+  | "request_sent"
+  | "request_received"
+  | null;
+
+async function getRemoteRevealState(
+  uid: string,
+  peerUid: string,
+): Promise<RemoteRevealState | undefined> {
+  try {
+    const [inbound, outbound] = await Promise.all([
+      api.listInboundReveals({ uid }),
+      api.listOutboundReveals({ uid }),
+    ]);
+    const incoming = inbound.find(
+      (request) => request.senderUid === peerUid,
+    );
+    const outgoing = outbound.find(
+      (request) => request.recipientUid === peerUid,
+    );
+
+    if (incoming?.status === "accepted" || outgoing?.status === "accepted") {
+      return "connected";
+    }
+    if (incoming?.status === "pending") return "request_received";
+    if (outgoing?.status === "pending") return "request_sent";
+    return null;
+  } catch {
+    // Firestore and the authenticated API are separate sources. The caller
+    // can still use a saved encounter if either service is temporarily down.
+    return undefined;
+  }
+}
+
 /**
- * Resolve a nearby notification against current Firestore encounter state
- * and the authenticated profile API before showing its detail screen.
+ * Resolve a notification against current relationship state and the
+ * authenticated profile API. The saved encounter is a recovery path when a
+ * Firestore mirror is missing or temporarily unavailable.
  */
 export async function loadNotificationEncounter(
   uid: string,
   peerUid: string,
+  savedEncounter?: Encounter,
 ): Promise<NotificationEncounterResult> {
   if (!uid || !peerUid || peerUid.includes("/")) {
     return { status: "unavailable" };
   }
 
-  const metPerson = await getMetPerson(uid, peerUid);
-  if (!metPerson) return { status: "unavailable" };
+  const cached =
+    savedEncounter?.id === peerUid ? savedEncounter : undefined;
+  let metPerson: Awaited<ReturnType<typeof getMetPerson>> = null;
+  let request: Awaited<ReturnType<typeof getPeerRequestState>> = null;
+  let metPersonError: unknown;
 
-  const [profile, request] = await Promise.all([
-    api.getProfile({ uid }, peerUid).catch((error: unknown) => {
-      if (isNotFoundError(error)) return null;
-      throw error;
+  [metPerson, request] = await Promise.all([
+    getMetPerson(uid, peerUid).catch((error: unknown) => {
+      metPersonError = error;
+      return null;
     }),
-    getPeerRequestState(uid, peerUid),
+    getPeerRequestState(uid, peerUid).catch(() => null),
   ]);
-  if (!profile || !profile.isVisible) return { status: "unavailable" };
 
-  const lastMet = metPerson.lastMet || Date.now();
-  const status =
+  const remoteRevealState =
     request?.status === "accepted"
       ? "connected"
-      : request?.status === "pending"
-        ? request.direction === "outbound"
-          ? "request_sent"
-          : "request_received"
-        : "encounter";
+      : await getRemoteRevealState(uid, peerUid);
+  const isConnected =
+    remoteRevealState === "connected" ||
+    (remoteRevealState === undefined && cached?.status === "connected");
+
+  if (!metPerson && !cached && !remoteRevealState) {
+    if (metPersonError) throw metPersonError;
+    return { status: "unavailable" };
+  }
+
+  let profile: Awaited<ReturnType<typeof api.getProfile>> | null;
+  try {
+    profile = await api.getProfile({ uid }, peerUid);
+  } catch (error: unknown) {
+    if (isNotFoundError(error)) return { status: "unavailable" };
+    if (cached) return { status: "available", encounter: cached };
+    throw error;
+  }
+
+  // Hidden profiles remain available only when the server confirms an
+  // existing relationship. A nearby encounter alone never bypasses privacy.
+  if (!profile.isVisible && !isConnected) {
+    return { status: "unavailable" };
+  }
+
+  // New-encounter notifications should resolve to a saved encounter. A
+  // connection is also a valid destination even if its proximity mirror has
+  // already been cleared (for example, after the user hides their profile).
+  if (!metPerson && !cached && !isConnected) {
+    return { status: "unavailable" };
+  }
+
+  const lastMet = metPerson?.lastMet ?? cached?.lastSeenAt ?? Date.now();
+  const status =
+    isConnected
+      ? "connected"
+      : remoteRevealState ??
+        (remoteRevealState === undefined && request?.status === "pending"
+          ? request.direction === "outbound"
+            ? "request_sent"
+            : "request_received"
+          : undefined) ??
+        (remoteRevealState === undefined ? cached?.status : undefined) ??
+        "encounter";
 
   return {
     status: "available",
     encounter: {
       id: peerUid,
-      realName: profile.displayName || "Met user",
-      photoUri: profile.photoUrl ?? "",
-      bio: profile.bio ?? "",
-      socials: profile.socials ?? {},
-      interests: profile.interests ?? undefined,
-      encounterCount: metPerson.metCount,
-      firstSeenAt: lastMet,
+      realName: profile.displayName || cached?.realName || "Met user",
+      photoUri: profile.photoUrl ?? cached?.photoUri ?? "",
+      bio: profile.bio ?? cached?.bio ?? "",
+      socials: profile.socials ?? cached?.socials ?? {},
+      interests: profile.interests ?? cached?.interests,
+      encounterCount: metPerson?.metCount ?? cached?.encounterCount ?? 1,
+      firstSeenAt: cached?.firstSeenAt ?? lastMet,
       lastSeenAt: lastMet,
-      lastDistanceM: 0,
-      lastLocation: "",
+      lastDistanceM: cached?.lastDistanceM ?? 0,
+      lastLocation: cached?.lastLocation ?? "",
       status,
-      tier: metPerson.tier,
+      tier: metPerson?.tier ?? cached?.tier,
+      note: cached?.note,
+      tags: cached?.tags,
+      openingMessage: cached?.openingMessage,
+      revealMessage: cached?.revealMessage,
+      blocked: cached?.blocked,
     },
   };
 }

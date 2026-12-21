@@ -12,6 +12,7 @@ import router from "./routes";
 import legalRouter from "./routes/legal";
 import { logger } from "./lib/logger";
 import { createIpRateLimiter } from "./middlewares/rateLimit";
+import { requestLogUrl } from "./lib/requestLogUrl";
 
 const app: Express = express();
 
@@ -35,7 +36,7 @@ app.use(
         return {
           id: req.id,
           method: req.method,
-          url: req.url?.split("?")[0],
+          url: requestLogUrl(req.url),
         };
       },
       res(res) {

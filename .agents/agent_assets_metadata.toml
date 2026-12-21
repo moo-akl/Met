@@ -499,3 +499,101 @@ mtime_ms = 1796746984163
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:6af4c78c-ed33-4099-89ad-3023553b0294/58623fa4-31c4-4b4d-8b3d-a96b743f7edb/59a68076-a4af-43ba-aa84-34a735a56ea2"
 storage_version_token = "1796747074393960"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "NjsmzFicuz4kInVHDy96X"
+uri = "file://generated-artifacts/met-marketing/quick-draft.mp4"
+type = "video"
+title = "Quick Draft — Coffee with Maya"
+description = "18-second vertical screen recording of the current Met app creating a hangout draft, parsing tomorrow at 9 PM, and returning a nearby location suggestion."
+logical_id = "4a32bbd9-dc45-405a-8179-3c4d61adbf45"
+content_hash = "sha256:6a564559dfa97e03ef175518076c11b160f7da715f9ff7db0b334df22c7e6281"
+size = 624409
+mtime_ms = 1797227360901
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:6af4c78c-ed33-4099-89ad-3023553b0294/4a32bbd9-dc45-405a-8179-3c4d61adbf45/27fc594b-a278-4a71-8dfc-e0c33014a332"
+storage_version_token = "1797227686672295"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "4o3KC4SnBqFm8vxX8st6M"
+uri = "file://generated-artifacts/met-marketing/invitation.mp4"
+type = "video"
+title = "Plan Invitation — Join the Sunroom"
+description = "18-second vertical screen recording of the current Met app showing the invitation, sign-in entry, accepted plan, and host welcome note."
+logical_id = "4642e454-7b22-4681-a637-02f683a3cd16"
+content_hash = "sha256:d25efb1cc3a860bddda1bc373626f4c70c8fa214f61bfed0bd1302291a4567a3"
+size = 1173375
+mtime_ms = 1797227494147
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:6af4c78c-ed33-4099-89ad-3023553b0294/4642e454-7b22-4681-a637-02f683a3cd16/35f38454-8678-4150-8dc6-919ccefea53a"
+storage_version_token = "1797227688000674"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "xKjlJBYOJZsz1G2nFFNu5"
+uri = "file://generated-artifacts/met-marketing/full-plan-invitation-flow.mp4"
+type = "video"
+title = "Met birthday invitation video"
+description = "A 39.7-second 1080×1920 portrait video, recaptured at 2× device pixel density. It follows Alex creating a personal birthday plan, showing share destinations and a WhatsApp invitation preview, then Jamie joining the plan chat and details. The share panel and WhatsApp screen are sandbox demonstrations using the app's real share payload; no message was sent. All app writes were intercepted."
+logical_id = "ec797886-40ab-43a6-ad6b-a862e9808414"
+content_hash = "sha256:3ef94a9330612d6f475fd15699785e4ba6ea65541a2ef1b9966b83ceec626353"
+size = 3197050
+mtime_ms = 1797243064991
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:6af4c78c-ed33-4099-89ad-3023553b0294/ec797886-40ab-43a6-ad6b-a862e9808414/553fb180-32ef-4d9f-9cb2-96e5e10cb659"
+storage_version_token = "1797243173131834"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "oD5lGI7mrSau-FhhPlIhs"
+uri = "file://generated-artifacts/met-marketing/party-connections.mp4"
+type = "video"
+title = "Met Party Connections Video"
+description = "24-second 1080×1920 phone-frame video showing a real Met demo encounter, connection request acceptance, chat, and social links."
+logical_id = "cc6b5cb3-044c-4710-83c7-cb485c5bd31b"
+content_hash = "sha256:f44c386bc10e9780d648ce3a53b9906007fd1922877f5a7ddee2fe08674bafbf"
+size = 1212847
+mtime_ms = 1797254464083
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:6af4c78c-ed33-4099-89ad-3023553b0294/cc6b5cb3-044c-4710-83c7-cb485c5bd31b/afaa2759-5dc6-45f2-b3be-eb4e7d235c49"
+storage_version_token = "1797254551362667"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "anwWsfpGPT7TWrOpcT_E7"
+uri = "file://artifacts/met-promo-video/public/videos/venue-showcase-tiktok.mp4"
+type = "video"
+title = "Met Venue Showcase Video"
+description = "The current venue feature video. The outreach admin flow also offers this MP4 for manual attachment to each personalized email draft."
+logical_id = "be7d66e4-f893-4e2d-be7c-cf6704b74b7a"
+content_hash = "sha256:1971abd4ce048543ae6db42e0337bb6816e3f59ee9a53c4e551849dd16e4321f"
+size = 15642907
+mtime_ms = 1797579552025
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:6af4c78c-ed33-4099-89ad-3023553b0294/be7d66e4-f893-4e2d-be7c-cf6704b74b7a/07ad1223-96a2-4cac-942e-b72df00c300b"
+storage_version_token = "1797595303444880"
+content_type = "video/mp4"
+
+[[outputs]]
+id = "RAlX92R_-_03VS-ECs3ss"
+uri = "file://.local/outputs/Met-Venue-Introduction.pdf"
+type = "pdf"
+title = "Met Venue Introduction (PDF)"
+description = "Updated bilingual venue presentation with a preview from the current venue showcase video. The MP4 remains a separate file for manual email attachment."
+logical_id = "9927ab0c-6a8f-4b0d-b375-165bbe31553c"
+content_hash = "sha256:edee6eb9d42b4c797cdab811c56691cebc6149c0a59ab98c53ecda7514eda098"
+size = 2219454
+mtime_ms = 1797595242096
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:6af4c78c-ed33-4099-89ad-3023553b0294/9927ab0c-6a8f-4b0d-b375-165bbe31553c/1f3d9927-1044-4f7d-811a-b5e7db966012"
+storage_version_token = "1797595243941239"
+content_type = "application/pdf"
+
+[[outputs]]
+id = "xmIVnnMZDg0k7zYZ_hBjX"
+uri = "file://artifacts/met-venue-intro/public/email-template.html"
+type = "html"
+title = "Met Venue Update Email Draft"
+description = "Reusable email preview with the current product updates, App Store and Google Play links, and instructions to attach each venue’s tailored PDF plus the showcase MP4."
+logical_id = "853dac9e-9cbb-42d6-a96d-cece6a465b8b"
+content_hash = "sha256:fd73bca34e84671441a9bc06127add4fb6eaae04e15f41bdd3f792231bafa916"
+size = 3877
+mtime_ms = 1797597406166
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:6af4c78c-ed33-4099-89ad-3023553b0294/853dac9e-9cbb-42d6-a96d-cece6a465b8b/9fd1e8f4-0bb5-4af7-bf01-23f71b618014"
+storage_version_token = "1797597565738691"
+content_type = "text/html"

@@ -1,5 +1,5 @@
 /**
- * Real-PostgreSQL integration test for simultaneous reciprocal Dating likes.
+ * Real-PostgreSQL integration coverage for Dating matches, blocks, and reports.
  * The suite is skipped when DATABASE_URL is unavailable.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -14,6 +14,8 @@ import {
   datingSwipesTable,
   encountersTable,
   profilesTable,
+  userReportsTable,
+  userStatsTable,
 } from "@workspace/db";
 
 const firestoreState = vi.hoisted(() => {
@@ -21,6 +23,8 @@ const firestoreState = vi.hoisted(() => {
   const collectionNames: string[] = [];
   let batchCommitCount = 0;
   let chatDocumentCreateCount = 0;
+  let reportDocumentCreateCount = 0;
+  const sendPushWithStatus = vi.fn().mockResolvedValue({ sent: true });
 
   const documentRef = (path: string) => ({
     path,
@@ -42,6 +46,18 @@ const firestoreState = vi.hoisted(() => {
       return {
         doc(id: string) {
           return documentRef(`${name}/${id}`);
+        },
+        async add(value: Record<string, unknown>) {
+          reportDocumentCreateCount += 1;
+          const id = `report-${reportDocumentCreateCount}`;
+          const path = `${name}/${id}`;
+          documents.set(path, value);
+          return {
+            id,
+            async delete() {
+              documents.delete(path);
+            },
+          };
         },
       };
     },
@@ -100,11 +116,18 @@ const firestoreState = vi.hoisted(() => {
     get chatDocumentCreateCount() {
       return chatDocumentCreateCount;
     },
+    get reportDocumentCreateCount() {
+      return reportDocumentCreateCount;
+    },
+    sendPushWithStatus,
     reset() {
       documents.clear();
       collectionNames.length = 0;
       batchCommitCount = 0;
       chatDocumentCreateCount = 0;
+      reportDocumentCreateCount = 0;
+      sendPushWithStatus.mockClear();
+      sendPushWithStatus.mockResolvedValue({ sent: true });
     },
   };
 });
@@ -137,46 +160,96 @@ vi.mock("../lib/firebaseAdmin", async (importOriginal) => {
   return { ...actual, adminDb: () => firestoreState.firestore };
 });
 
+vi.mock("../lib/push", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../lib/push")>();
+  return { ...actual, sendPushWithStatus: firestoreState.sendPushWithStatus };
+});
+
 const hasDatabase = Boolean(process.env["DATABASE_URL"]);
 const prefix = `dating-race-${process.pid}-${Date.now()}`;
 const uidA = `${prefix}-a`;
 const uidB = `${prefix}-b`;
 const uids = [uidA, uidB];
 const chatId = [...uids].sort().join("_");
+const blockUidA = `${prefix}-block-a`;
+const blockUidB = `${prefix}-block-b`;
+const blockUids = [blockUidA, blockUidB];
+const blockChatId = [...blockUids].sort().join("_");
+const allUids = [...uids, ...blockUids];
 
 async function cleanup() {
   await db
     .delete(datingBlocksTable)
-    .where(or(eq(datingBlocksTable.blockerUid, uidA), eq(datingBlocksTable.blockerUid, uidB)));
+    .where(
+      or(
+        inArray(datingBlocksTable.blockerUid, allUids),
+        inArray(datingBlocksTable.blockedUid, allUids),
+      ),
+    );
+  await db
+    .delete(userReportsTable)
+    .where(
+      or(
+        inArray(userReportsTable.reporterUid, allUids),
+        inArray(userReportsTable.reportedUid, allUids),
+      ),
+    );
+  await db.delete(userStatsTable).where(inArray(userStatsTable.userUid, allUids));
   await db
     .delete(datingMatchesTable)
-    .where(or(eq(datingMatchesTable.uidA, uidA), eq(datingMatchesTable.uidB, uidA)));
+    .where(
+      or(
+        inArray(datingMatchesTable.uidA, allUids),
+        inArray(datingMatchesTable.uidB, allUids),
+      ),
+    );
   await db
     .delete(datingSwipesTable)
-    .where(or(inArray(datingSwipesTable.actorUid, uids), inArray(datingSwipesTable.targetUid, uids)));
-  await db.delete(datingPresenceTable).where(inArray(datingPresenceTable.uid, uids));
-  await db.delete(datingProfilesTable).where(inArray(datingProfilesTable.uid, uids));
+    .where(
+      or(
+        inArray(datingSwipesTable.actorUid, allUids),
+        inArray(datingSwipesTable.targetUid, allUids),
+      ),
+    );
+  await db.delete(datingPresenceTable).where(inArray(datingPresenceTable.uid, allUids));
+  await db.delete(datingProfilesTable).where(inArray(datingProfilesTable.uid, allUids));
   await db.delete(encountersTable).where(
     or(
-      inArray(encountersTable.observerUid, uids),
-      inArray(encountersTable.observedUid, uids),
+      inArray(encountersTable.observerUid, allUids),
+      inArray(encountersTable.observedUid, allUids),
     ),
   );
-  await db.delete(profilesTable).where(inArray(profilesTable.uid, uids));
+  await db.delete(profilesTable).where(inArray(profilesTable.uid, allUids));
   firestoreState.documents.delete(`chats/${chatId}`);
+  firestoreState.documents.delete(`chats/${blockChatId}`);
   firestoreState.documents.delete(`users/${uidA}/dating_matches/${uidB}`);
   firestoreState.documents.delete(`users/${uidB}/dating_matches/${uidA}`);
+  firestoreState.documents.delete(`users/${blockUidA}/dating_matches/${blockUidB}`);
+  firestoreState.documents.delete(`users/${blockUidB}/dating_matches/${blockUidA}`);
+  for (const path of firestoreState.documents.keys()) {
+    if (path.startsWith("reports/report-")) firestoreState.documents.delete(path);
+  }
 }
 
-describe.skipIf(!hasDatabase)("Dating simultaneous likes (real database)", async () => {
+describe.skipIf(!hasDatabase)("Dating API flows (real database)", async () => {
   const { default: app } = await import("../app");
   const api = () => request(app);
 
   beforeAll(async () => {
     await cleanup();
     await db.insert(profilesTable).values([
-      { uid: uidA, displayName: "Dating race A", photoUrl: "https://example.com/a.jpg" },
-      { uid: uidB, displayName: "Dating race B", photoUrl: "https://example.com/b.jpg" },
+      {
+        uid: uidA,
+        displayName: "Dating race A",
+        photoUrl: "https://example.com/a.jpg",
+        pushToken: "dating-race-token-a",
+      },
+      {
+        uid: uidB,
+        displayName: "Dating race B",
+        photoUrl: "https://example.com/b.jpg",
+        pushToken: "dating-race-token-b",
+      },
     ]);
     const commonPreferences = {
       birthDate: "1995-01-01",
@@ -269,5 +342,889 @@ describe.skipIf(!hasDatabase)("Dating simultaneous likes (real database)", async
     expect(firestoreState.documents.has(`chats/${chatId}`)).toBe(true);
     expect(firestoreState.chatDocumentCreateCount).toBe(1);
     expect(firestoreState.collectionNames).not.toContain("encounters");
+  });
+
+  it("undoes only a recent pass and makes the candidate discoverable again", async () => {
+    const [pairUidA, pairUidB] = [...uids].sort();
+    await db
+      .delete(datingSwipesTable)
+      .where(
+        or(
+          and(
+            eq(datingSwipesTable.actorUid, uidA),
+            eq(datingSwipesTable.targetUid, uidB),
+          ),
+          and(
+            eq(datingSwipesTable.actorUid, uidB),
+            eq(datingSwipesTable.targetUid, uidA),
+          ),
+        ),
+      );
+    await db
+      .delete(datingMatchesTable)
+      .where(
+        and(
+          eq(datingMatchesTable.uidA, pairUidA!),
+          eq(datingMatchesTable.uidB, pairUidB!),
+        ),
+      );
+
+    try {
+      await db.insert(datingMatchesTable).values({
+        uidA: pairUidA!,
+        uidB: pairUidB!,
+        status: "ended",
+        endedAt: new Date(),
+      });
+      await db.insert(datingSwipesTable).values({
+        actorUid: uidA,
+        targetUid: uidB,
+        direction: "pass",
+        createdAt: new Date(),
+      });
+
+      const undo = await api()
+        .post("/api/dating/swipes/undo")
+        .set("x-test-uid", uidA)
+        .send({ targetUid: uidB });
+      expect(undo.status).toBe(200);
+      expect(undo.body).toEqual({ peerUid: uidB });
+
+      const [undoneSwipe] = await db
+        .select({ direction: datingSwipesTable.direction })
+        .from(datingSwipesTable)
+        .where(
+          and(
+            eq(datingSwipesTable.actorUid, uidA),
+            eq(datingSwipesTable.targetUid, uidB),
+          ),
+        )
+        .limit(1);
+      expect(undoneSwipe?.direction).toBe("undone");
+
+      const candidates = await api()
+        .get("/api/dating/candidates")
+        .set("x-test-uid", uidA)
+        .query({ lat: "13.756331", lng: "100.501762" });
+      expect(candidates.status).toBe(200);
+      expect(candidates.body).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ uid: uidB, approximateDistanceKm: 2 }),
+        ]),
+      );
+      const [coarsePresence] = await db
+        .select({
+          lat: datingPresenceTable.lat,
+          lng: datingPresenceTable.lng,
+        })
+        .from(datingPresenceTable)
+        .where(eq(datingPresenceTable.uid, uidA))
+        .limit(1);
+      expect(coarsePresence).toMatchObject({ lat: 13.76, lng: 100.5 });
+
+      const teleport = await api()
+        .get("/api/dating/candidates")
+        .set("x-test-uid", uidA)
+        .query({ lat: "40.71", lng: "-74" });
+      expect(teleport.status).toBe(400);
+      const [unchangedPresence] = await db
+        .select({
+          lat: datingPresenceTable.lat,
+          lng: datingPresenceTable.lng,
+        })
+        .from(datingPresenceTable)
+        .where(eq(datingPresenceTable.uid, uidA))
+        .limit(1);
+      expect(unchangedPresence).toMatchObject({ lat: 13.76, lng: 100.5 });
+
+      const [endedMatch] = await db
+        .select({ status: datingMatchesTable.status })
+        .from(datingMatchesTable)
+        .where(
+          and(
+            eq(datingMatchesTable.uidA, pairUidA!),
+            eq(datingMatchesTable.uidB, pairUidB!),
+          ),
+        )
+        .limit(1);
+      expect(endedMatch?.status).toBe("ended");
+
+      const repeatedUndo = await api()
+        .post("/api/dating/swipes/undo")
+        .set("x-test-uid", uidA)
+        .send({ targetUid: uidB });
+      expect(repeatedUndo.status).toBe(409);
+
+      const otherUserUndo = await api()
+        .post("/api/dating/swipes/undo")
+        .set("x-test-uid", uidB)
+        .send({ targetUid: uidA });
+      expect(otherUserUndo.status).toBe(409);
+
+      await db.insert(datingSwipesTable).values({
+        actorUid: uidB,
+        targetUid: uidA,
+        direction: "pass",
+        createdAt: new Date(Date.now() - 10 * 60_000 - 1),
+      });
+      const expiredUndo = await api()
+        .post("/api/dating/swipes/undo")
+        .set("x-test-uid", uidB)
+        .send({ targetUid: uidA });
+      expect(expiredUndo.status).toBe(409);
+
+      const passAgain = await api()
+        .post("/api/dating/swipes")
+        .set("x-test-uid", uidA)
+        .send({ targetUid: uidB, direction: "pass" });
+      expect(passAgain.status).toBe(200);
+      const passedAgainCandidates = await api()
+        .get("/api/dating/candidates")
+        .set("x-test-uid", uidA)
+        .query({ lat: "13.75", lng: "100.5" });
+      expect(passedAgainCandidates.body).not.toEqual(
+        expect.arrayContaining([expect.objectContaining({ uid: uidB })]),
+      );
+    } finally {
+      await db
+        .delete(datingSwipesTable)
+        .where(
+          or(
+            and(
+              eq(datingSwipesTable.actorUid, uidA),
+              eq(datingSwipesTable.targetUid, uidB),
+            ),
+            and(
+              eq(datingSwipesTable.actorUid, uidB),
+              eq(datingSwipesTable.targetUid, uidA),
+            ),
+          ),
+        );
+      await db
+        .delete(datingMatchesTable)
+        .where(
+          and(
+            eq(datingMatchesTable.uidA, pairUidA!),
+            eq(datingMatchesTable.uidB, pairUidB!),
+          ),
+        );
+    }
+  });
+
+  it("creates one match and safely unmatches both users without changing their connection", async () => {
+    firestoreState.reset();
+
+    const [responseA, responseB] = await Promise.all([
+      api()
+        .post("/api/dating/swipes")
+        .set("x-test-uid", uidA)
+        .send({ targetUid: uidB, direction: "like" }),
+      api()
+        .post("/api/dating/swipes")
+        .set("x-test-uid", uidB)
+        .send({ targetUid: uidA, direction: "like" }),
+    ]);
+
+    expect([responseA.status, responseB.status]).toEqual([200, 200]);
+    expect([responseA.body.matched, responseB.body.matched].sort()).toEqual([false, true]);
+    expect(firestoreState.sendPushWithStatus).toHaveBeenCalledTimes(2);
+    expect(firestoreState.sendPushWithStatus).toHaveBeenCalledWith(
+      "dating-race-token-a",
+      expect.objectContaining({
+        data: { type: "dating_match", chatPeerUid: uidB },
+      }),
+    );
+    expect(firestoreState.sendPushWithStatus).toHaveBeenCalledWith(
+      "dating-race-token-b",
+      expect.objectContaining({
+        data: { type: "dating_match", chatPeerUid: uidA },
+      }),
+    );
+
+    const retryResponse = await api()
+      .post("/api/dating/swipes")
+      .set("x-test-uid", uidA)
+      .send({ targetUid: uidB, direction: "like" });
+    expect(retryResponse.status).toBe(200);
+    expect(firestoreState.sendPushWithStatus).toHaveBeenCalledTimes(2);
+
+    const [uidAFirst, uidBFirst] = [...uids].sort();
+    const matchRows = await db
+      .select()
+      .from(datingMatchesTable)
+      .where(
+        and(
+          eq(datingMatchesTable.uidA, uidAFirst!),
+          eq(datingMatchesTable.uidB, uidBFirst!),
+          eq(datingMatchesTable.status, "active"),
+        ),
+      );
+    expect(matchRows).toHaveLength(1);
+
+    expect(firestoreState.documents.has(`users/${uidA}/dating_matches/${uidB}`)).toBe(true);
+    expect(firestoreState.documents.has(`users/${uidB}/dating_matches/${uidA}`)).toBe(true);
+    expect(firestoreState.documents.get(`users/${uidA}/dating_matches/${uidB}`))
+      .toMatchObject({ peerUid: uidB, relationshipType: "dating" });
+    expect(firestoreState.documents.get(`users/${uidB}/dating_matches/${uidA}`))
+      .toMatchObject({ peerUid: uidA, relationshipType: "dating" });
+    expect(firestoreState.documents.has(`chats/${chatId}`)).toBe(true);
+    expect(firestoreState.chatDocumentCreateCount).toBe(1);
+
+    const [matchesA, matchesB] = await Promise.all([
+      api().get("/api/dating/matches").set("x-test-uid", uidA),
+      api().get("/api/dating/matches").set("x-test-uid", uidB),
+    ]);
+    expect(matchesA.status).toBe(200);
+    expect(matchesA.body).toMatchObject([{ uid: uidB, displayName: "Dating race B" }]);
+    expect(matchesB.status).toBe(200);
+    expect(matchesB.body).toMatchObject([{ uid: uidA, displayName: "Dating race A" }]);
+
+    const encounterRows = await db
+      .select()
+      .from(encountersTable)
+      .where(
+        or(
+          inArray(encountersTable.observerUid, uids),
+          inArray(encountersTable.observedUid, uids),
+        ),
+      );
+    expect(encounterRows).toHaveLength(0);
+    expect(firestoreState.documents.has(`chats/${chatId}`)).toBe(true);
+    expect(firestoreState.chatDocumentCreateCount).toBe(1);
+    expect(firestoreState.collectionNames).not.toContain("encounters");
+
+    await db.insert(encountersTable).values({
+      observerUid: uidA,
+      observedUid: uidB,
+      lastRssi: -42,
+    });
+    firestoreState.documents.set(`users/${uidA}/met_people/${uidB}`, {
+      peerUid: uidB,
+    });
+    firestoreState.documents.set(`users/${uidB}/met_people/${uidA}`, {
+      peerUid: uidA,
+    });
+    firestoreState.documents.set(`chats/${chatId}/messages/retained`, {
+      text: "Dating chat history remains stored",
+    });
+
+    const unmatchFromA = await api()
+      .delete(`/api/dating/matches/${encodeURIComponent(uidB)}`)
+      .set("x-test-uid", uidA);
+    const repeatedFromB = await api()
+      .delete(`/api/dating/matches/${encodeURIComponent(uidA)}`)
+      .set("x-test-uid", uidB);
+    expect(unmatchFromA.status).toBe(204);
+    expect(repeatedFromB.status).toBe(204);
+
+    const [matchesAfterA, matchesAfterB] = await Promise.all([
+      api().get("/api/dating/matches").set("x-test-uid", uidA),
+      api().get("/api/dating/matches").set("x-test-uid", uidB),
+    ]);
+    expect(matchesAfterA.status).toBe(200);
+    expect(matchesAfterA.body).toEqual([]);
+    expect(matchesAfterB.status).toBe(200);
+    expect(matchesAfterB.body).toEqual([]);
+
+    const endedRows = await db
+      .select()
+      .from(datingMatchesTable)
+      .where(
+        and(
+          eq(datingMatchesTable.uidA, uidAFirst!),
+          eq(datingMatchesTable.uidB, uidBFirst!),
+        ),
+      );
+    expect(endedRows).toHaveLength(1);
+    expect(endedRows[0]).toMatchObject({ status: "ended" });
+    expect(endedRows[0]?.endedAt).toBeInstanceOf(Date);
+
+    const blockRows = await db
+      .select()
+      .from(datingBlocksTable)
+      .where(
+        or(
+          eq(datingBlocksTable.blockerUid, uidA),
+          eq(datingBlocksTable.blockerUid, uidB),
+        ),
+      );
+    expect(blockRows).toHaveLength(0);
+
+    const preservedEncounter = await db
+      .select()
+      .from(encountersTable)
+      .where(
+        or(
+          inArray(encountersTable.observerUid, uids),
+          inArray(encountersTable.observedUid, uids),
+        ),
+      );
+    expect(preservedEncounter).toHaveLength(1);
+    expect(firestoreState.documents.has(`users/${uidA}/dating_matches/${uidB}`)).toBe(false);
+    expect(firestoreState.documents.has(`users/${uidB}/dating_matches/${uidA}`)).toBe(false);
+    expect(firestoreState.documents.has(`users/${uidA}/met_people/${uidB}`)).toBe(true);
+    expect(firestoreState.documents.has(`users/${uidB}/met_people/${uidA}`)).toBe(true);
+    expect(firestoreState.documents.has(`chats/${chatId}`)).toBe(true);
+    expect(firestoreState.documents.has(`chats/${chatId}/messages/retained`)).toBe(true);
+  });
+
+  it("blocks discovery and future swipes while preserving Met connections", async () => {
+    firestoreState.reset();
+    await db.insert(profilesTable).values([
+      {
+        uid: blockUidA,
+        displayName: "Dating block A",
+        photoUrl: "https://example.com/block-a.jpg",
+      },
+      {
+        uid: blockUidB,
+        displayName: "Dating block B",
+        photoUrl: "https://example.com/block-b.jpg",
+      },
+    ]);
+    const commonPreferences = {
+      birthDate: "1995-01-01",
+      minAge: 18,
+      maxAge: 99,
+      maxDistanceKm: 50,
+      isActive: true,
+    };
+    await db.insert(datingProfilesTable).values([
+      {
+        ...commonPreferences,
+        uid: blockUidA,
+        gender: "woman",
+        interestedIn: ["man"],
+      },
+      {
+        ...commonPreferences,
+        uid: blockUidB,
+        gender: "man",
+        interestedIn: ["woman"],
+      },
+    ]);
+    const presenceExpiresAt = new Date(Date.now() + 20 * 60_000);
+    await db.insert(datingPresenceTable).values([
+      { uid: blockUidA, lat: 13.75, lng: 100.5, expiresAt: presenceExpiresAt },
+      { uid: blockUidB, lat: 13.75, lng: 100.5, expiresAt: presenceExpiresAt },
+    ]);
+    await db.insert(datingMatchesTable).values({
+      uidA: blockUidA,
+      uidB: blockUidB,
+      matchedAt: new Date("2026-12-20T12:00:00.000Z"),
+    });
+    await db.insert(datingSwipesTable).values([
+      { actorUid: blockUidA, targetUid: blockUidB, direction: "like" },
+      { actorUid: blockUidB, targetUid: blockUidA, direction: "like" },
+    ]);
+    await db.insert(encountersTable).values({
+      observerUid: blockUidA,
+      observedUid: blockUidB,
+      lastRssi: -48,
+    });
+    firestoreState.documents.set(
+      `users/${blockUidA}/dating_matches/${blockUidB}`,
+      { peerUid: blockUidB, relationshipType: "dating" },
+    );
+    firestoreState.documents.set(
+      `users/${blockUidB}/dating_matches/${blockUidA}`,
+      { peerUid: blockUidA, relationshipType: "dating" },
+    );
+    firestoreState.documents.set(`chats/${blockChatId}`, {
+      participants: [...blockUids].sort(),
+      relationshipType: "dating",
+      lastMessage: "Existing private message",
+    });
+    firestoreState.documents.set(
+      `users/${blockUidA}/met_people/${blockUidB}`,
+      { peerUid: blockUidB },
+    );
+    firestoreState.documents.set(
+      `users/${blockUidB}/met_people/${blockUidA}`,
+      { peerUid: blockUidA },
+    );
+
+    const [matchesBeforeA, matchesBeforeB] = await Promise.all([
+      api().get("/api/dating/matches").set("x-test-uid", blockUidA),
+      api().get("/api/dating/matches").set("x-test-uid", blockUidB),
+    ]);
+    expect(matchesBeforeA.body).toMatchObject([{ uid: blockUidB }]);
+    expect(matchesBeforeB.body).toMatchObject([{ uid: blockUidA }]);
+
+    const response = await api()
+      .post("/api/dating/blocks")
+      .set("x-test-uid", blockUidA)
+      .send({ targetUid: blockUidB });
+    expect(response.status).toBe(204);
+
+    const [matchesAfterA, matchesAfterB] = await Promise.all([
+      api().get("/api/dating/matches").set("x-test-uid", blockUidA),
+      api().get("/api/dating/matches").set("x-test-uid", blockUidB),
+    ]);
+    expect(matchesAfterA.body).toEqual([]);
+    expect(matchesAfterB.body).toEqual([]);
+
+    const [endedMatch] = await db
+      .select()
+      .from(datingMatchesTable)
+      .where(
+        and(
+          eq(datingMatchesTable.uidA, blockUidA),
+          eq(datingMatchesTable.uidB, blockUidB),
+        ),
+      );
+    expect(endedMatch).toMatchObject({ status: "ended" });
+    expect(endedMatch?.endedAt).toBeInstanceOf(Date);
+
+    const blocks = await db
+      .select()
+      .from(datingBlocksTable)
+      .where(
+        and(
+          eq(datingBlocksTable.blockerUid, blockUidA),
+          eq(datingBlocksTable.blockedUid, blockUidB),
+        ),
+      );
+    expect(blocks).toHaveLength(1);
+    const remainingSwipes = await db
+      .select()
+      .from(datingSwipesTable)
+      .where(
+        or(
+          and(
+            eq(datingSwipesTable.actorUid, blockUidA),
+            eq(datingSwipesTable.targetUid, blockUidB),
+          ),
+          and(
+            eq(datingSwipesTable.actorUid, blockUidB),
+            eq(datingSwipesTable.targetUid, blockUidA),
+          ),
+        ),
+      );
+    expect(remainingSwipes).toHaveLength(0);
+
+    const preservedEncounters = await db
+      .select()
+      .from(encountersTable)
+      .where(
+        or(
+          inArray(encountersTable.observerUid, blockUids),
+          inArray(encountersTable.observedUid, blockUids),
+        ),
+      );
+    expect(preservedEncounters).toHaveLength(1);
+    expect(firestoreState.documents.has(
+      `users/${blockUidA}/dating_matches/${blockUidB}`,
+    )).toBe(false);
+    expect(firestoreState.documents.has(
+      `users/${blockUidB}/dating_matches/${blockUidA}`,
+    )).toBe(false);
+    expect(firestoreState.documents.has(`users/${blockUidA}/met_people/${blockUidB}`))
+      .toBe(true);
+    expect(firestoreState.documents.has(`users/${blockUidB}/met_people/${blockUidA}`))
+      .toBe(true);
+    expect(firestoreState.documents.has(`chats/${blockChatId}`)).toBe(true);
+
+    const [candidatesA, candidatesB] = await Promise.all([
+      api()
+        .get("/api/dating/candidates")
+        .query({ lat: 13.75, lng: 100.5 })
+        .set("x-test-uid", blockUidA),
+      api()
+        .get("/api/dating/candidates")
+        .query({ lat: 13.75, lng: 100.5 })
+        .set("x-test-uid", blockUidB),
+    ]);
+    expect(candidatesA.status).toBe(200);
+    expect(candidatesA.body).not.toContainEqual(
+      expect.objectContaining({ uid: blockUidB }),
+    );
+    expect(candidatesB.status).toBe(200);
+    expect(candidatesB.body).not.toContainEqual(
+      expect.objectContaining({ uid: blockUidA }),
+    );
+
+    const [swipeA, swipeB] = await Promise.all([
+      api()
+        .post("/api/dating/swipes")
+        .set("x-test-uid", blockUidA)
+        .send({ targetUid: blockUidB, direction: "like" }),
+      api()
+        .post("/api/dating/swipes")
+        .set("x-test-uid", blockUidB)
+        .send({ targetUid: blockUidA, direction: "like" }),
+    ]);
+    expect(swipeA.status).toBe(404);
+    expect(swipeB.status).toBe(404);
+
+    const swipesAfterAttempts = await db
+      .select()
+      .from(datingSwipesTable)
+      .where(
+        or(
+          and(
+            eq(datingSwipesTable.actorUid, blockUidA),
+            eq(datingSwipesTable.targetUid, blockUidB),
+          ),
+          and(
+            eq(datingSwipesTable.actorUid, blockUidB),
+            eq(datingSwipesTable.targetUid, blockUidA),
+          ),
+        ),
+      );
+    expect(swipesAfterAttempts).toHaveLength(0);
+    const [matchAfterAttempts] = await db
+      .select()
+      .from(datingMatchesTable)
+      .where(
+        and(
+          eq(datingMatchesTable.uidA, blockUidA),
+          eq(datingMatchesTable.uidB, blockUidB),
+        ),
+      );
+    expect(matchAfterAttempts).toMatchObject({ status: "ended" });
+    expect(firestoreState.documents.has(
+      `users/${blockUidA}/dating_matches/${blockUidB}`,
+    )).toBe(false);
+    expect(firestoreState.documents.has(
+      `users/${blockUidB}/dating_matches/${blockUidA}`,
+    )).toBe(false);
+    expect(firestoreState.documents.has(`users/${blockUidA}/met_people/${blockUidB}`))
+      .toBe(true);
+    expect(firestoreState.documents.has(`users/${blockUidB}/met_people/${blockUidA}`))
+      .toBe(true);
+    const encountersAfterAttempts = await db
+      .select()
+      .from(encountersTable)
+      .where(
+        or(
+          inArray(encountersTable.observerUid, blockUids),
+          inArray(encountersTable.observedUid, blockUids),
+        ),
+      );
+    expect(encountersAfterAttempts).toHaveLength(1);
+
+    for (const profile of [
+      {
+        uid: blockUidB,
+        targetUid: blockUidA,
+        gender: "man",
+        interestedIn: ["woman"],
+      },
+      {
+        uid: blockUidA,
+        targetUid: blockUidB,
+        gender: "woman",
+        interestedIn: ["man"],
+      },
+    ] as const) {
+      const deleted = await api()
+        .delete("/api/dating/profile")
+        .set("x-test-uid", profile.uid);
+      expect(deleted.status).toBe(204);
+      const [deletedDatingProfile] = await db
+        .select()
+        .from(datingProfilesTable)
+        .where(eq(datingProfilesTable.uid, profile.uid));
+      expect(deletedDatingProfile).toBeUndefined();
+      if (profile.uid === blockUidB) {
+        const blocksAfterDatingProfileDelete = await api()
+          .get("/api/dating/blocks")
+          .set("x-test-uid", blockUidA);
+        expect(blocksAfterDatingProfileDelete.status).toBe(200);
+        expect(blocksAfterDatingProfileDelete.body.blocks).toMatchObject([
+          {
+            uid: blockUidB,
+            displayName: "Dating block B",
+            photoUrl: "https://example.com/block-b.jpg",
+          },
+        ]);
+      }
+
+      const recreated = await api()
+        .put("/api/dating/profile")
+        .set("x-test-uid", profile.uid)
+        .send({
+          birthDate: "1995-01-01",
+          gender: profile.gender,
+          interestedIn: profile.interestedIn,
+          minAge: 18,
+          maxAge: 99,
+          maxDistanceKm: 50,
+          confirmAdult: true,
+        });
+      expect(recreated.status).toBe(200);
+
+      const [retainedBlock] = await db
+        .select()
+        .from(datingBlocksTable)
+        .where(
+          and(
+            eq(datingBlocksTable.blockerUid, blockUidA),
+            eq(datingBlocksTable.blockedUid, blockUidB),
+          ),
+        );
+      expect(retainedBlock).toBeDefined();
+
+      const expiresAt = new Date(Date.now() + 20 * 60_000);
+      await db
+        .insert(datingPresenceTable)
+        .values([
+          { uid: blockUidA, lat: 13.75, lng: 100.5, expiresAt },
+          { uid: blockUidB, lat: 13.75, lng: 100.5, expiresAt },
+        ])
+        .onConflictDoUpdate({
+          target: datingPresenceTable.uid,
+          set: { lat: 13.75, lng: 100.5, updatedAt: new Date(), expiresAt },
+        });
+
+      const [candidatesA, candidatesB] = await Promise.all([
+        api()
+          .get("/api/dating/candidates")
+          .query({ lat: 13.75, lng: 100.5 })
+          .set("x-test-uid", blockUidA),
+        api()
+          .get("/api/dating/candidates")
+          .query({ lat: 13.75, lng: 100.5 })
+          .set("x-test-uid", blockUidB),
+      ]);
+      expect(candidatesA.status).toBe(200);
+      expect(candidatesA.body).not.toContainEqual(
+        expect.objectContaining({ uid: blockUidB }),
+      );
+      expect(candidatesB.status).toBe(200);
+      expect(candidatesB.body).not.toContainEqual(
+        expect.objectContaining({ uid: blockUidA }),
+      );
+
+      const [swipeA, swipeB] = await Promise.all([
+        api()
+          .post("/api/dating/swipes")
+          .set("x-test-uid", blockUidA)
+          .send({ targetUid: blockUidB, direction: "like" }),
+        api()
+          .post("/api/dating/swipes")
+          .set("x-test-uid", blockUidB)
+          .send({ targetUid: blockUidA, direction: "like" }),
+      ]);
+      expect(swipeA.status).toBe(404);
+      expect(swipeB.status).toBe(404);
+
+      const [matchAfterRejoin] = await db
+        .select()
+        .from(datingMatchesTable)
+        .where(
+          and(
+            eq(datingMatchesTable.uidA, blockUidA),
+            eq(datingMatchesTable.uidB, blockUidB),
+          ),
+        );
+      expect(matchAfterRejoin).toMatchObject({ status: "ended" });
+      const swipesAfterRejoin = await db
+        .select()
+        .from(datingSwipesTable)
+        .where(
+          or(
+            and(
+              eq(datingSwipesTable.actorUid, blockUidA),
+              eq(datingSwipesTable.targetUid, blockUidB),
+            ),
+            and(
+              eq(datingSwipesTable.actorUid, blockUidB),
+              eq(datingSwipesTable.targetUid, blockUidA),
+            ),
+          ),
+        );
+      expect(swipesAfterRejoin).toHaveLength(0);
+      expect(firestoreState.documents.has(
+        `users/${blockUidA}/dating_matches/${blockUidB}`,
+      )).toBe(false);
+      expect(firestoreState.documents.has(
+        `users/${blockUidB}/dating_matches/${blockUidA}`,
+      )).toBe(false);
+      expect(firestoreState.documents.has(
+        `users/${blockUidA}/met_people/${blockUidB}`,
+      )).toBe(true);
+      expect(firestoreState.documents.has(
+        `users/${blockUidB}/met_people/${blockUidA}`,
+      )).toBe(true);
+      const encountersAfterRejoin = await db
+        .select()
+        .from(encountersTable)
+        .where(
+          or(
+            inArray(encountersTable.observerUid, blockUids),
+            inArray(encountersTable.observedUid, blockUids),
+          ),
+        );
+      expect(encountersAfterRejoin).toHaveLength(1);
+    }
+
+    const missingAuth = await api().get("/api/dating/blocks");
+    expect(missingAuth.status).toBe(401);
+
+    const [blocksForA, blocksForB] = await Promise.all([
+      api().get("/api/dating/blocks").set("x-test-uid", blockUidA),
+      api().get("/api/dating/blocks").set("x-test-uid", blockUidB),
+    ]);
+    expect(blocksForA.body.blocks).toMatchObject([
+      {
+        uid: blockUidB,
+        displayName: "Dating block B",
+        photoUrl: "https://example.com/block-b.jpg",
+      },
+    ]);
+    expect(blocksForB.body.blocks).toEqual([]);
+
+    const reverseBlock = await api()
+      .post("/api/dating/blocks")
+      .set("x-test-uid", blockUidB)
+      .send({ targetUid: blockUidA });
+    expect(reverseBlock.status).toBe(204);
+    const [bothBlockListsA, bothBlockListsB] = await Promise.all([
+      api().get("/api/dating/blocks").set("x-test-uid", blockUidA),
+      api().get("/api/dating/blocks").set("x-test-uid", blockUidB),
+    ]);
+    expect(bothBlockListsA.body.blocks).toMatchObject([{ uid: blockUidB }]);
+    expect(bothBlockListsB.body.blocks).toMatchObject([{ uid: blockUidA }]);
+
+    const unblockOwn = await api()
+      .delete(`/api/dating/blocks/${encodeURIComponent(blockUidB)}`)
+      .set("x-test-uid", blockUidA);
+    expect(unblockOwn.status).toBe(204);
+    const [listAAfterUnblock, listBAfterUnblock] = await Promise.all([
+      api().get("/api/dating/blocks").set("x-test-uid", blockUidA),
+      api().get("/api/dating/blocks").set("x-test-uid", blockUidB),
+    ]);
+    expect(listAAfterUnblock.body.blocks).toEqual([]);
+    expect(listBAfterUnblock.body.blocks).toMatchObject([{ uid: blockUidA }]);
+
+    const blockFromB = await db
+      .select()
+      .from(datingBlocksTable)
+      .where(
+        and(
+          eq(datingBlocksTable.blockerUid, blockUidB),
+          eq(datingBlocksTable.blockedUid, blockUidA),
+        ),
+      );
+    expect(blockFromB).toHaveLength(1);
+
+    const unblockB = await api()
+      .delete(`/api/dating/blocks/${encodeURIComponent(blockUidA)}`)
+      .set("x-test-uid", blockUidB);
+    expect(unblockB.status).toBe(204);
+
+    const [matchesAfterBothUnblockA, matchesAfterBothUnblockB] =
+      await Promise.all([
+        api().get("/api/dating/matches").set("x-test-uid", blockUidA),
+        api().get("/api/dating/matches").set("x-test-uid", blockUidB),
+      ]);
+    expect(matchesAfterBothUnblockA.body).toEqual([]);
+    expect(matchesAfterBothUnblockB.body).toEqual([]);
+    expect(
+      firestoreState.documents.has(
+        `users/${blockUidA}/dating_matches/${blockUidB}`,
+      ),
+    ).toBe(false);
+    expect(
+      firestoreState.documents.has(
+        `users/${blockUidB}/dating_matches/${blockUidA}`,
+      ),
+    ).toBe(false);
+    const swipesAfterBothUnblock = await db
+      .select()
+      .from(datingSwipesTable)
+      .where(
+        or(
+          and(
+            eq(datingSwipesTable.actorUid, blockUidA),
+            eq(datingSwipesTable.targetUid, blockUidB),
+          ),
+          and(
+            eq(datingSwipesTable.actorUid, blockUidB),
+            eq(datingSwipesTable.targetUid, blockUidA),
+          ),
+        ),
+      );
+    expect(swipesAfterBothUnblock).toHaveLength(0);
+
+    const firstFreshLike = await api()
+      .post("/api/dating/swipes")
+      .set("x-test-uid", blockUidA)
+      .send({ targetUid: blockUidB, direction: "like" });
+    expect(firstFreshLike.body).toMatchObject({ matched: false });
+    const matchBeforeMutualLike = await api()
+      .get("/api/dating/matches")
+      .set("x-test-uid", blockUidA);
+    expect(matchBeforeMutualLike.body).toEqual([]);
+
+    const secondFreshLike = await api()
+      .post("/api/dating/swipes")
+      .set("x-test-uid", blockUidB)
+      .send({ targetUid: blockUidA, direction: "like" });
+    expect(secondFreshLike.body).toMatchObject({ matched: true });
+    const [matchesAfterFreshLikesA, matchesAfterFreshLikesB] =
+      await Promise.all([
+        api().get("/api/dating/matches").set("x-test-uid", blockUidA),
+        api().get("/api/dating/matches").set("x-test-uid", blockUidB),
+      ]);
+    expect(matchesAfterFreshLikesA.body).toMatchObject([{ uid: blockUidB }]);
+    expect(matchesAfterFreshLikesB.body).toMatchObject([{ uid: blockUidA }]);
+  });
+
+  it("stores a Dating report once and leaves Trust Score unchanged while it is open", async () => {
+    firestoreState.reset();
+    await db.insert(userReportsTable).values([
+      { reporterUid: `${prefix}-prior-reporter-a`, reportedUid: uidB, reason: "spam" },
+      { reporterUid: `${prefix}-prior-reporter-b`, reportedUid: uidB, reason: "spam" },
+    ]);
+    await db.insert(userStatsTable).values({
+      userUid: uidB,
+      trustScore: 73,
+    });
+
+    const submit = () =>
+      api()
+        .post("/api/dating/reports")
+        .set("x-test-uid", uidA)
+        .send({
+          targetUid: uidB,
+          reason: "harassment",
+          details: "  Repeated unwanted messages  ",
+        });
+
+    const first = await submit();
+    const duplicate = await submit();
+
+    expect(first.status).toBe(201);
+    expect(duplicate.status).toBe(200);
+    expect(duplicate.body.id).toBe(first.body.id);
+    expect(firestoreState.reportDocumentCreateCount).toBe(1);
+    expect(firestoreState.documents.get(`reports/${first.body.id}`)).toMatchObject({
+      kind: "dating_profile_report",
+      reporterUid: uidA,
+      reportedUid: uidB,
+      reason: "harassment",
+      details: "Repeated unwanted messages",
+      status: "open",
+    });
+
+    const reporterRows = await db
+      .select()
+      .from(userReportsTable)
+      .where(
+        and(
+          eq(userReportsTable.reporterUid, uidA),
+          eq(userReportsTable.reportedUid, uidB),
+        ),
+      );
+    expect(reporterRows).toHaveLength(1);
+
+    const [stats] = await db
+      .select()
+      .from(userStatsTable)
+      .where(eq(userStatsTable.userUid, uidB));
+    expect(stats?.trustScore).toBe(73);
   });
 });

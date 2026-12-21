@@ -166,6 +166,7 @@ export type NotifData = {
     | "crown_defense"
     | "weekly_recap"
     | "chat_message"
+    | "dating_match"
     | "venue_owner_approved"
     | "venue_owner_rejected"
     | "venue_owner_changes_requested"
@@ -234,10 +235,10 @@ export function routeNotifTap(data: NotifData, router: NotifRouter): boolean {
     router.push("/venue-owner");
     return true;
   }
-  if (data.type === "chat_message") {
+  if (data.type === "dating_match" || data.type === "chat_message") {
     if (!data.chatPeerUid) return false;
     router.push(
-      data.chatType === "dating"
+      data.type === "dating_match" || data.chatType === "dating"
         ? `/dating-chat/${encodeURIComponent(data.chatPeerUid)}`
         : `/chat/${encodeURIComponent(data.chatPeerUid)}`,
     );

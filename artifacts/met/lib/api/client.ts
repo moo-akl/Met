@@ -680,6 +680,13 @@ export interface AccountLifecycleStatus {
 
 export interface AccountDeletionRequestResult extends AccountLifecycleStatus {}
 
+export interface DatingBlockSummary {
+  uid: string;
+  displayName: string;
+  photoUrl: string | null;
+  blockedAt: string;
+}
+
 export type VenueGuestbookReportReason =
   | "inappropriate"
   | "offensive_image"
@@ -706,6 +713,18 @@ export const api = {
   /** Starts the 30-day account recovery window. */
   deleteMe: (opts: ApiOptions, body?: { deleteVenueProfile?: boolean }) =>
     request<AccountDeletionRequestResult>("DELETE", "/api/profiles/me", opts, body),
+  getDatingBlocks: (opts: ApiOptions) =>
+    request<{ blocks: DatingBlockSummary[] }>(
+      "GET",
+      "/api/dating/blocks",
+      opts,
+    ),
+  removeDatingBlock: (opts: ApiOptions, targetUid: string) =>
+    request<void>(
+      "DELETE",
+      `/api/dating/blocks/${encodeURIComponent(targetUid)}`,
+      opts,
+    ),
   /**
    * Upload a profile photo as raw base64 (no `data:` prefix). Server
    * stores it in Firebase Storage at `profile-photos/{uid}.{ext}` and

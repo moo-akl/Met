@@ -6,6 +6,7 @@ import {
   areDatingPreferencesCompatible,
   distanceMeters,
   isAdultBirthDate,
+  isPlausibleDatingLocationChange,
   roundDatingCoordinate,
   type DatingPreferences,
 } from "./datingMatching";
@@ -64,5 +65,29 @@ describe("Dating eligibility and distance helpers", () => {
     expect(approximateDistanceKm(1_500)).toBe(2);
     expect(approximateDistanceKm(3_000)).toBe(5);
     expect(approximateDistanceKm(12_000)).toBe(15);
+  });
+
+  it("allows a nearby updated cell but rejects implausible rapid relocations", () => {
+    const now = new Date("2026-12-21T12:00:00.000Z");
+    const previous = {
+      lat: 13.75,
+      lng: 100.5,
+      updatedAt: new Date(now.getTime() - 60_000),
+    };
+
+    expect(
+      isPlausibleDatingLocationChange(
+        previous,
+        { lat: 13.76, lng: 100.5 },
+        now,
+      ),
+    ).toBe(true);
+    expect(
+      isPlausibleDatingLocationChange(
+        previous,
+        { lat: 40.71, lng: -74 },
+        now,
+      ),
+    ).toBe(false);
   });
 });

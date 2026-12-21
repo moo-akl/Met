@@ -698,6 +698,22 @@ export const SwipeDatingCandidateResponse = zod.object({
 
 
 /**
+ * @summary Undo the authenticated user's latest pass
+ */
+export const undoLatestDatingPassBodyTargetUidMax = 128;
+
+
+
+export const UndoLatestDatingPassBody = zod.object({
+  "targetUid": zod.string().min(1).max(undoLatestDatingPassBodyTargetUidMax)
+})
+
+export const UndoLatestDatingPassResponse = zod.object({
+  "peerUid": zod.string()
+})
+
+
+/**
  * @summary List the authenticated user's mutual Dating matches
  */
 export const getDatingMatchesResponseAgeMin = 18;
@@ -716,6 +732,32 @@ export const GetDatingMatchesResponse = zod.array(GetDatingMatchesResponseItem)
 
 
 /**
+ * @summary End a Dating match without blocking
+ */
+
+
+
+export const UnmatchDatingUserParams = zod.object({
+  "peerUid": zod.coerce.string().min(1)
+})
+
+export const UnmatchDatingUserResponse = zod.void()
+
+
+/**
+ * @summary List Dating profiles blocked by the authenticated user
+ */
+export const GetDatingBlocksResponse = zod.object({
+  "blocks": zod.array(zod.object({
+  "uid": zod.string(),
+  "displayName": zod.string(),
+  "photoUrl": zod.string().nullable(),
+  "blockedAt": zod.coerce.date()
+}))
+})
+
+
+/**
  * @summary Block a Dating user and end their match
  */
 export const blockDatingUserBodyTargetUidMax = 128;
@@ -727,6 +769,20 @@ export const BlockDatingUserBody = zod.object({
 })
 
 export const BlockDatingUserResponse = zod.void()
+
+
+/**
+ * @summary Remove a Dating block created by the authenticated user
+ */
+export const removeDatingBlockPathTargetUidMax = 128;
+
+
+
+export const RemoveDatingBlockParams = zod.object({
+  "targetUid": zod.coerce.string().min(1).max(removeDatingBlockPathTargetUidMax)
+})
+
+export const RemoveDatingBlockResponse = zod.void()
 
 
 /**

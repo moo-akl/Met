@@ -81,6 +81,7 @@ import {
   setPendingEventDetailsRoute,
 } from "@/lib/pendingEventInvite";
 import { parseQrIntentFromUrl, saveQrIntent } from "@/lib/qrIntent";
+import { isStoreDemoAuthenticated } from "@/lib/storeDemo";
 import {
   getVenueOwnerDestination,
   isVenueOwnerPathAllowed,
@@ -625,6 +626,7 @@ function RootLayoutNav() {
   }
   if (
     authedUid &&
+    !isStoreDemoAuthenticated() &&
     accountLifecycle.status !== "active" &&
     accountLifecycle.status !== "pending_deletion"
   ) {

@@ -1,6 +1,11 @@
 import { Feather } from "@expo/vector-icons";
-import { getDatingMatches, getGetDatingMatchesQueryKey } from "@workspace/api-client-react";
-import { useQuery } from "@tanstack/react-query";
+import {
+  getDatingMatches,
+  getGetDatingMatchesQueryKey,
+  unmatchDatingUser,
+  type DatingMatchItem,
+} from "@workspace/api-client-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -18,9 +23,14 @@ import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Avatar } from "@/components/Avatar";
+import { DatingQueryError } from "@/components/DatingQueryError";
 import { useApp } from "@/contexts/AppContext";
 import { useColors } from "@/hooks/useColors";
 import { useT } from "@/lib/i18n";
+import { runDatingUnmatchFlow } from "@/lib/datingUnmatch";
+import { refreshDatingQueries } from "@/lib/datingQueries";
+import { getDatingChatMatchState } from "@/lib/datingQueryState";
+import { subscribeToDatingMatchMirrors } from "@/lib/firestore/dating";
 import {
   markChatRead,
   sendMessage,
@@ -36,6 +46,7 @@ export default function DatingChatScreen() {
   const router = useRouter();
   const { t } = useT();
   const { authedUid } = useApp();
+  const queryClient = useQueryClient();
   const params = useLocalSearchParams<{ id: string | string[] }>();
   const peerUid = Array.isArray(params.id) ? params.id[0] : params.id;
   const matchesQuery = useQuery({
@@ -48,9 +59,15 @@ export default function DatingChatScreen() {
     () => matchesQuery.data?.find((item) => item.uid === peerUid),
     [matchesQuery.data, peerUid],
   );
+  const matchState = getDatingChatMatchState({
+    isLoading: matchesQuery.isPending,
+    isError: matchesQuery.isError,
+    hasMatch: !!match,
+  });
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState("");
   const [isSending, setIsSending] = useState(false);
+  const [isUnmatching, setIsUnmatching] = useState(false);
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const myUid = authedUid ?? "";
 
@@ -73,6 +90,27 @@ export default function DatingChatScreen() {
   }, [myUid, peerUid, match]);
 
   useEffect(() => {
+    if (!myUid || !peerUid || !match) return;
+    let cancelled = false;
+    let handledMissingMatch = false;
+    let unsubscribe: (() => void) | null = null;
+    void subscribeToDatingMatchMirrors(myUid, (peerUids) => {
+      if (cancelled || handledMissingMatch || peerUids.includes(peerUid)) return;
+      handledMissingMatch = true;
+      setMessages([]);
+      void refreshDatingQueries(queryClient);
+      router.replace("/(tabs)/dating" as never);
+    }).then((stop) => {
+      if (cancelled) stop();
+      else unsubscribe = stop;
+    });
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
+  }, [myUid, peerUid, match?.uid, queryClient, router]);
+
+  useEffect(() => {
     if (messages.length > 0) {
       requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
     }
@@ -80,7 +118,7 @@ export default function DatingChatScreen() {
 
   const handleSend = async () => {
     const trimmed = text.trim();
-    if (!trimmed || !myUid || !peerUid || !match || isSending) return;
+    if (!trimmed || !myUid || !peerUid || !match || isSending || isUnmatching) return;
     setIsSending(true);
     const error = await sendMessage(myUid, peerUid, trimmed);
     setIsSending(false);
@@ -91,7 +129,42 @@ export default function DatingChatScreen() {
     setText("");
   };
 
-  if (matchesQuery.isLoading) {
+  const handleUnmatch = () => {
+    if (!peerUid || !match || isUnmatching) return;
+    Alert.alert(t("dating.unmatchTitle"), t("dating.unmatchBody"), [
+      { text: t("common.cancel"), style: "cancel" },
+      {
+        text: t("dating.unmatch"),
+        style: "destructive",
+        onPress: async () => {
+          setIsUnmatching(true);
+          try {
+            await runDatingUnmatchFlow(
+              peerUid,
+              unmatchDatingUser,
+              () => {
+                queryClient.setQueryData<DatingMatchItem[]>(
+                  getGetDatingMatchesQueryKey(),
+                  (current) => current?.filter((item) => item.uid !== peerUid),
+                );
+                void refreshDatingQueries(queryClient);
+              },
+              () => {
+                setMessages([]);
+                router.replace("/(tabs)/dating" as never);
+              },
+            );
+          } catch {
+            Alert.alert(t("common.error"), t("common.tryAgain"));
+          } finally {
+            setIsUnmatching(false);
+          }
+        },
+      },
+    ]);
+  };
+
+  if (matchState === "loading") {
     return (
       <View style={[styles.screen, styles.center, { backgroundColor: colors.background }]}>
         <Stack.Screen options={{ headerShown: false }} />
@@ -100,7 +173,27 @@ export default function DatingChatScreen() {
     );
   }
 
-  if (!match) {
+  if (matchState === "error") {
+    return (
+      <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: insets.top + 20 }]}>
+        <Stack.Screen options={{ headerShown: false }} />
+        <Pressable onPress={() => router.back()} style={styles.backButton}>
+          <Feather name="arrow-left" size={22} color={colors.foreground} />
+          <Text style={[styles.backLabel, { color: colors.foreground }]}>{t("common.back")}</Text>
+        </Pressable>
+        <View style={styles.center}>
+          <DatingQueryError
+            message={t("dating.loadError")}
+            retryLabel={t("common.retry")}
+            onRetry={() => void matchesQuery.refetch()}
+            testID="dating-chat-match"
+          />
+        </View>
+      </View>
+    );
+  }
+
+  if (matchState === "missing" || !match) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: insets.top + 20 }]}>
         <Stack.Screen options={{ headerShown: false }} />
@@ -153,6 +246,19 @@ export default function DatingChatScreen() {
           accessibilityLabel={t("tabs.connections")}
         >
           <Feather name="users" size={20} color={colors.mutedForeground} />
+        </Pressable>
+        <Pressable
+          onPress={handleUnmatch}
+          disabled={isUnmatching}
+          style={styles.headerButton}
+          accessibilityRole="button"
+          accessibilityLabel={t("dating.unmatch")}
+        >
+          {isUnmatching ? (
+            <ActivityIndicator color={colors.destructive} size="small" />
+          ) : (
+            <Feather name="x-circle" size={20} color={colors.destructive} />
+          )}
         </Pressable>
       </View>
 
@@ -225,7 +331,7 @@ export default function DatingChatScreen() {
         />
         <Pressable
           onPress={() => void handleSend()}
-          disabled={!text.trim() || isSending}
+          disabled={!text.trim() || isSending || isUnmatching}
           accessibilityLabel={t("common.send")}
           style={[
             styles.sendButton,
