@@ -37,10 +37,16 @@ export interface DatingProfileState {
      */
   maxAge: number;
   /**
+     * Legacy setting retained for compatibility; no longer filters Dating results.
      * @minimum 1
      * @maximum 100
      */
   maxDistanceKm: number;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  bio: string | null;
   /** @maxItems 3 */
   prompts: DatingPromptAnswer[];
   photos: DatingProfilePhoto[];

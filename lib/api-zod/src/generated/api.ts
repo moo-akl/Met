@@ -538,6 +538,8 @@ export const getDatingProfileResponseMaxAgeMax = 100;
 
 export const getDatingProfileResponseMaxDistanceKmMax = 100;
 
+export const getDatingProfileResponseBioMax = 500;
+
 export const getDatingProfileResponsePromptsItemAnswerMax = 240;
 
 export const getDatingProfileResponsePromptsMax = 3;
@@ -565,7 +567,8 @@ export const GetDatingProfileResponse = zod.object({
   "interestedIn": zod.array(zod.enum(['woman', 'man', 'nonbinary', 'another'])),
   "minAge": zod.number().int().min(getDatingProfileResponseMinAgeMin).max(getDatingProfileResponseMinAgeMax),
   "maxAge": zod.number().int().min(getDatingProfileResponseMaxAgeMin).max(getDatingProfileResponseMaxAgeMax),
-  "maxDistanceKm": zod.number().int().min(1).max(getDatingProfileResponseMaxDistanceKmMax),
+  "maxDistanceKm": zod.number().int().min(1).max(getDatingProfileResponseMaxDistanceKmMax).describe('Legacy setting retained for compatibility; no longer filters Dating results.'),
+  "bio": zod.string().max(getDatingProfileResponseBioMax).nullable(),
   "prompts": zod.array(zod.object({
   "questionId": zod.enum(['lookingFor', 'aboutMe', 'perfectDay', 'smallJoy', 'greenFlag', 'askMeAbout']),
   "answer": zod.string().min(1).max(getDatingProfileResponsePromptsItemAnswerMax)
@@ -599,6 +602,8 @@ export const saveDatingProfileBodyMaxAgeMax = 100;
 
 export const saveDatingProfileBodyMaxDistanceKmMax = 100;
 
+export const saveDatingProfileBodyBioMax = 500;
+
 export const saveDatingProfileBodyPromptsItemAnswerMax = 240;
 
 export const saveDatingProfileBodyPromptsMax = 3;
@@ -611,7 +616,8 @@ export const SaveDatingProfileBody = zod.object({
   "interestedIn": zod.array(zod.enum(['woman', 'man', 'nonbinary', 'another'])).min(1),
   "minAge": zod.number().int().min(saveDatingProfileBodyMinAgeMin).max(saveDatingProfileBodyMinAgeMax),
   "maxAge": zod.number().int().min(saveDatingProfileBodyMaxAgeMin).max(saveDatingProfileBodyMaxAgeMax),
-  "maxDistanceKm": zod.number().int().min(1).max(saveDatingProfileBodyMaxDistanceKmMax),
+  "maxDistanceKm": zod.number().int().min(1).max(saveDatingProfileBodyMaxDistanceKmMax).describe('Legacy setting retained for compatibility; no longer filters Dating results.'),
+  "bio": zod.string().max(saveDatingProfileBodyBioMax).nullish().describe('Optional Dating-only bio, separate from the user\'s general profile bio.'),
   "confirmAdult": zod.boolean().describe('User confirms they are at least 18 years old.'),
   "prompts": zod.array(zod.object({
   "questionId": zod.enum(['lookingFor', 'aboutMe', 'perfectDay', 'smallJoy', 'greenFlag', 'askMeAbout']),
@@ -629,6 +635,8 @@ export const saveDatingProfileResponseMaxAgeMin = 18;
 export const saveDatingProfileResponseMaxAgeMax = 100;
 
 export const saveDatingProfileResponseMaxDistanceKmMax = 100;
+
+export const saveDatingProfileResponseBioMax = 500;
 
 export const saveDatingProfileResponsePromptsItemAnswerMax = 240;
 
@@ -657,7 +665,8 @@ export const SaveDatingProfileResponse = zod.object({
   "interestedIn": zod.array(zod.enum(['woman', 'man', 'nonbinary', 'another'])),
   "minAge": zod.number().int().min(saveDatingProfileResponseMinAgeMin).max(saveDatingProfileResponseMinAgeMax),
   "maxAge": zod.number().int().min(saveDatingProfileResponseMaxAgeMin).max(saveDatingProfileResponseMaxAgeMax),
-  "maxDistanceKm": zod.number().int().min(1).max(saveDatingProfileResponseMaxDistanceKmMax),
+  "maxDistanceKm": zod.number().int().min(1).max(saveDatingProfileResponseMaxDistanceKmMax).describe('Legacy setting retained for compatibility; no longer filters Dating results.'),
+  "bio": zod.string().max(saveDatingProfileResponseBioMax).nullable(),
   "prompts": zod.array(zod.object({
   "questionId": zod.enum(['lookingFor', 'aboutMe', 'perfectDay', 'smallJoy', 'greenFlag', 'askMeAbout']),
   "answer": zod.string().min(1).max(saveDatingProfileResponsePromptsItemAnswerMax)
@@ -697,6 +706,8 @@ export const updateDatingStatusResponseMaxAgeMax = 100;
 
 export const updateDatingStatusResponseMaxDistanceKmMax = 100;
 
+export const updateDatingStatusResponseBioMax = 500;
+
 export const updateDatingStatusResponsePromptsItemAnswerMax = 240;
 
 export const updateDatingStatusResponsePromptsMax = 3;
@@ -724,7 +735,8 @@ export const UpdateDatingStatusResponse = zod.object({
   "interestedIn": zod.array(zod.enum(['woman', 'man', 'nonbinary', 'another'])),
   "minAge": zod.number().int().min(updateDatingStatusResponseMinAgeMin).max(updateDatingStatusResponseMinAgeMax),
   "maxAge": zod.number().int().min(updateDatingStatusResponseMaxAgeMin).max(updateDatingStatusResponseMaxAgeMax),
-  "maxDistanceKm": zod.number().int().min(1).max(updateDatingStatusResponseMaxDistanceKmMax),
+  "maxDistanceKm": zod.number().int().min(1).max(updateDatingStatusResponseMaxDistanceKmMax).describe('Legacy setting retained for compatibility; no longer filters Dating results.'),
+  "bio": zod.string().max(updateDatingStatusResponseBioMax).nullable(),
   "prompts": zod.array(zod.object({
   "questionId": zod.enum(['lookingFor', 'aboutMe', 'perfectDay', 'smallJoy', 'greenFlag', 'askMeAbout']),
   "answer": zod.string().min(1).max(updateDatingStatusResponsePromptsItemAnswerMax)

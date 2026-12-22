@@ -182,10 +182,17 @@ export interface DatingProfileInput {
      */
   maxAge: number;
   /**
+     * Legacy setting retained for compatibility; no longer filters Dating results.
      * @minimum 1
      * @maximum 100
      */
   maxDistanceKm: number;
+  /**
+     * Optional Dating-only bio, separate from the user's general profile bio.
+     * @maxLength 500
+     * @nullable
+     */
+  bio?: string | null;
   /** User confirms they are at least 18 years old. */
   confirmAdult: boolean;
   /** @maxItems 3 */
@@ -247,10 +254,16 @@ export interface DatingProfileState {
      */
   maxAge: number;
   /**
+     * Legacy setting retained for compatibility; no longer filters Dating results.
      * @minimum 1
      * @maximum 100
      */
   maxDistanceKm: number;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  bio: string | null;
   /** @maxItems 3 */
   prompts: DatingPromptAnswer[];
   photos: DatingProfilePhoto[];

@@ -6847,7 +6847,15 @@ components:
             $ref: "#/components/schemas/DatingGender"
         minAge: { type: integer, minimum: 18, maximum: 99 }
         maxAge: { type: integer, minimum: 18, maximum: 100 }
-        maxDistanceKm: { type: integer, minimum: 1, maximum: 100 }
+        maxDistanceKm:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: Legacy setting retained for compatibility; no longer filters Dating results.
+        bio:
+          type: ["string", "null"]
+          maxLength: 500
+          description: Optional Dating-only bio, separate from the user's general profile bio.
         confirmAdult:
           type: boolean
           description: User confirms they are at least 18 years old.
@@ -6886,7 +6894,7 @@ components:
         isActive: { type: boolean }
     DatingProfileState:
       type: object
-      required: [hasProfile, isActive, birthDate, age, gender, interestedIn, minAge, maxAge, maxDistanceKm, prompts, photos, photoLimit, tier, likesUsed, likesLimit, likesRemaining, likesResetAt, passRewindsRemaining, spotlightExpiresAt, spotlightAvailableAt]
+      required: [hasProfile, isActive, birthDate, age, gender, interestedIn, minAge, maxAge, maxDistanceKm, bio, prompts, photos, photoLimit, tier, likesUsed, likesLimit, likesRemaining, likesResetAt, passRewindsRemaining, spotlightExpiresAt, spotlightAvailableAt]
       properties:
         hasProfile: { type: boolean }
         isActive: { type: boolean }
@@ -6905,7 +6913,14 @@ components:
             $ref: "#/components/schemas/DatingGender"
         minAge: { type: integer, minimum: 18, maximum: 99 }
         maxAge: { type: integer, minimum: 18, maximum: 100 }
-        maxDistanceKm: { type: integer, minimum: 1, maximum: 100 }
+        maxDistanceKm:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: Legacy setting retained for compatibility; no longer filters Dating results.
+        bio:
+          type: ["string", "null"]
+          maxLength: 500
         prompts:
           type: array
           maxItems: 3
