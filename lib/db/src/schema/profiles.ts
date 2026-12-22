@@ -53,6 +53,7 @@ export const profilesTable = pgTable(
       notifyWeeklyRecap?: boolean;
       notifyCrownDefense?: boolean;
       notifyRewardUpdates?: boolean;
+      notifyDatingActivity?: boolean;
     }>(),
     // Pioneer status — set to true for the first 500 users who register.
     // Grants 1.5× check-in multiplier and radar priority.

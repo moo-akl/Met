@@ -613,6 +613,92 @@ paths:
         "204":
           description: Dating profile removed
 
+  /dating/profile/photos:
+    post:
+      operationId: uploadDatingProfilePhoto
+      tags: [dating]
+      summary: Upload a moderated Dating profile photo
+      description: |
+        Free users may keep up to three Dating photos. Plus and Pro users have
+        no product cap. Photos are moderated, owned by the authenticated user,
+        and stored separately from the general profile photo.
+      security:
+        - MetUid: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DatingPhotoUploadInput"
+      responses:
+        "201":
+          description: Photo uploaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatingProfilePhoto"
+        "400":
+          description: Photo payload is invalid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Free Dating photo limit reached
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: Only supported image files are accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Photo did not pass safety checks
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    get:
+      operationId: getDatingProfilePhotos
+      tags: [dating]
+      summary: List the authenticated user's Dating profile photos
+      security:
+        - MetUid: []
+      responses:
+        "200":
+          description: Dating photos in display order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DatingProfilePhoto"
+
+  /dating/profile/photos/{photoId}:
+    delete:
+      operationId: deleteDatingProfilePhoto
+      tags: [dating]
+      summary: Delete one Dating profile photo owned by the authenticated user
+      security:
+        - MetUid: []
+      parameters:
+        - name: photoId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204":
+          description: Photo deleted
+        "404":
+          description: Photo was not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /dating/candidates:
     get:
       operationId: getDatingCandidates
@@ -6765,6 +6851,33 @@ components:
         confirmAdult:
           type: boolean
           description: User confirms they are at least 18 years old.
+        prompts:
+          type: array
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/DatingPromptAnswer"
+    DatingPromptAnswer:
+      type: object
+      additionalProperties: false
+      required: [questionId, answer]
+      properties:
+        questionId:
+          type: string
+          enum: [lookingFor, aboutMe, perfectDay, smallJoy, greenFlag, askMeAbout]
+        answer: { type: string, minLength: 1, maxLength: 240 }
+    DatingProfilePhoto:
+      type: object
+      required: [id, photoUrl, position]
+      properties:
+        id: { type: string, format: uuid }
+        photoUrl: { type: string, format: uri }
+        position: { type: integer, minimum: 0 }
+    DatingPhotoUploadInput:
+      type: object
+      additionalProperties: false
+      required: [base64]
+      properties:
+        base64: { type: string, minLength: 64, maxLength: 8388608 }
     DatingStatusInput:
       type: object
       additionalProperties: false
@@ -6773,7 +6886,7 @@ components:
         isActive: { type: boolean }
     DatingProfileState:
       type: object
-      required: [hasProfile, isActive, birthDate, age, gender, interestedIn, minAge, maxAge, maxDistanceKm, tier, likesUsed, likesLimit, likesRemaining, likesResetAt, passRewindsRemaining, spotlightExpiresAt, spotlightAvailableAt]
+      required: [hasProfile, isActive, birthDate, age, gender, interestedIn, minAge, maxAge, maxDistanceKm, prompts, photos, photoLimit, tier, likesUsed, likesLimit, likesRemaining, likesResetAt, passRewindsRemaining, spotlightExpiresAt, spotlightAvailableAt]
       properties:
         hasProfile: { type: boolean }
         isActive: { type: boolean }
@@ -6793,6 +6906,18 @@ components:
         minAge: { type: integer, minimum: 18, maximum: 99 }
         maxAge: { type: integer, minimum: 18, maximum: 100 }
         maxDistanceKm: { type: integer, minimum: 1, maximum: 100 }
+        prompts:
+          type: array
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/DatingPromptAnswer"
+        photos:
+          type: array
+          items:
+            $ref: "#/components/schemas/DatingProfilePhoto"
+        photoLimit:
+          type: ["integer", "null"]
+          minimum: 3
         tier:
           type: string
           enum: [free, plus, pro]
@@ -6815,12 +6940,20 @@ components:
           format: date-time
     DatingCandidate:
       type: object
-      required: [uid, displayName, photoUrl, bio, age, interests, approximateDistanceKm, isSpotlight]
+      required: [uid, displayName, photoUrl, photoUrls, bio, prompts, age, interests, approximateDistanceKm, isSpotlight]
       properties:
         uid: { type: string }
         displayName: { type: string }
         photoUrl: { type: ["string", "null"] }
+        photoUrls:
+          type: array
+          items: { type: string, format: uri }
         bio: { type: ["string", "null"] }
+        prompts:
+          type: array
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/DatingPromptAnswer"
         age: { type: integer, minimum: 18, maximum: 100 }
         interests:
           type: array

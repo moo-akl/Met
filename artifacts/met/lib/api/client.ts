@@ -595,6 +595,7 @@ export interface UpsertProfileInput {
     notifyWeeklyRecap?: boolean;
     notifyCrownDefense?: boolean;
     notifyRewardUpdates?: boolean;
+    notifyDatingActivity?: boolean;
   } | null;
 }
 
@@ -1244,6 +1245,7 @@ export const api = {
       notifyWeeklyRecap?: boolean;
       notifyCrownDefense?: boolean;
       notifyRewardUpdates?: boolean;
+      notifyDatingActivity?: boolean;
     },
   ) =>
     request<{ success: boolean }>(

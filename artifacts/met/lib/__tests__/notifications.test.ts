@@ -137,6 +137,15 @@ describe("routeNotifTap", () => {
     expect(push).toHaveBeenCalledWith("/dating-chat/user-abc");
   });
 
+  it.each(["dating_like", "dating_nearby"] as const)(
+    "routes %s notifications to Dating discovery",
+    (type) => {
+      const result = routeNotifTap({ type }, { push });
+      expect(result).toBe(true);
+      expect(push).toHaveBeenCalledWith("/(tabs)/dating");
+    },
+  );
+
   it("routes account removal reminders through sign-in without trusting account data", () => {
     const result = routeNotifTap({
       type: "account_deletion_reminder",

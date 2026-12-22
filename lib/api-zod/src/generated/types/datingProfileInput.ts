@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { DatingGender } from './datingGender';
+import type { DatingPromptAnswer } from './datingPromptAnswer';
 
 export interface DatingProfileInput {
   /** Private date used only for age eligibility and filters. */
@@ -30,4 +31,6 @@ export interface DatingProfileInput {
   maxDistanceKm: number;
   /** User confirms they are at least 18 years old. */
   confirmAdult: boolean;
+  /** @maxItems 3 */
+  prompts?: DatingPromptAnswer[];
 }

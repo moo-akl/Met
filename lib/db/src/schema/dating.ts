@@ -2,6 +2,7 @@ import {
   boolean,
   date,
   doublePrecision,
+  jsonb,
   index,
   integer,
   pgTable,
@@ -27,6 +28,10 @@ export const datingProfilesTable = pgTable(
     minAge: integer("min_age").notNull().default(18),
     maxAge: integer("max_age").notNull().default(99),
     maxDistanceKm: integer("max_distance_km").notNull().default(50),
+    prompts: jsonb("prompts")
+      .$type<Array<{ questionId: string; answer: string }>>()
+      .notNull()
+      .default([]),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
@@ -57,6 +62,54 @@ export const datingPresenceTable = pgTable(
   },
   (table) => ({
     expiresIdx: index("dating_presence_expires_idx").on(table.expiresAt),
+  }),
+);
+
+/**
+ * Dating-only image gallery. Files are stored in Firebase Storage; rows keep
+ * the owner, public URL, storage path for deletion, and display order.
+ */
+export const datingProfilePhotosTable = pgTable(
+  "dating_profile_photos",
+  {
+    id: text("id").primaryKey(),
+    uid: text("uid").notNull(),
+    photoUrl: text("photo_url").notNull(),
+    objectPath: text("object_path").notNull(),
+    position: integer("position").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => ({
+    uidIdx: index("dating_profile_photos_uid_idx").on(table.uid),
+    uidPositionUniq: uniqueIndex("dating_profile_photos_uid_position_uniq").on(
+      table.uid,
+      table.position,
+    ),
+  }),
+);
+
+/**
+ * Prevents repeated "someone nearby" pushes for the same compatible pair
+ * within 24 hours. It stores no location data.
+ */
+export const datingNearbyNoticesTable = pgTable(
+  "dating_nearby_notices",
+  {
+    uidA: text("uid_a").notNull(),
+    uidB: text("uid_b").notNull(),
+    lastSentAt: timestamp("last_sent_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => ({
+    pairUniq: uniqueIndex("dating_nearby_notices_pair_uniq").on(
+      table.uidA,
+      table.uidB,
+    ),
+    uidAIdx: index("dating_nearby_notices_uid_a_idx").on(table.uidA),
+    uidBIdx: index("dating_nearby_notices_uid_b_idx").on(table.uidB),
   }),
 );
 
@@ -165,6 +218,8 @@ export const insertDatingProfileSchema = createInsertSchema(
 
 export type InsertDatingProfile = z.infer<typeof insertDatingProfileSchema>;
 export type DatingProfile = typeof datingProfilesTable.$inferSelect;
+export type DatingProfilePhoto = typeof datingProfilePhotosTable.$inferSelect;
+export type DatingNearbyNotice = typeof datingNearbyNoticesTable.$inferSelect;
 export type DatingPresence = typeof datingPresenceTable.$inferSelect;
 export type DatingSwipe = typeof datingSwipesTable.$inferSelect;
 export type DatingEntitlementEvent = typeof datingEntitlementEventsTable.$inferSelect;

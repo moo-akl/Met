@@ -10,7 +10,9 @@ import {
   datingBlocksTable,
   datingEntitlementEventsTable,
   datingMatchesTable,
+  datingNearbyNoticesTable,
   datingPresenceTable,
+  datingProfilePhotosTable,
   datingProfilesTable,
   datingSwipesTable,
   encountersTable,
@@ -232,6 +234,17 @@ async function cleanup() {
       ),
     );
   await db.delete(userStatsTable).where(inArray(userStatsTable.userUid, allUids));
+  await db
+    .delete(datingNearbyNoticesTable)
+    .where(
+      or(
+        inArray(datingNearbyNoticesTable.uidA, allUids),
+        inArray(datingNearbyNoticesTable.uidB, allUids),
+      ),
+    );
+  await db
+    .delete(datingProfilePhotosTable)
+    .where(inArray(datingProfilePhotosTable.uid, allUids));
   await db
     .delete(datingMatchesTable)
     .where(
@@ -760,7 +773,13 @@ describe.skipIf(!hasDatabase)("Dating API flows (real database)", async () => {
 
     expect([responseA.status, responseB.status]).toEqual([200, 200]);
     expect([responseA.body.matched, responseB.body.matched].sort()).toEqual([false, true]);
-    expect(firestoreState.sendPushWithStatus).toHaveBeenCalledTimes(2);
+    expect(firestoreState.sendPushWithStatus).toHaveBeenCalledTimes(3);
+    expect(firestoreState.sendPushWithStatus).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        data: { type: "dating_like" },
+      }),
+    );
     expect(firestoreState.sendPushWithStatus).toHaveBeenCalledWith(
       "dating-race-token-a",
       expect.objectContaining({
@@ -779,7 +798,7 @@ describe.skipIf(!hasDatabase)("Dating API flows (real database)", async () => {
       .set("x-test-uid", uidA)
       .send({ targetUid: uidB, direction: "like" });
     expect(retryResponse.status).toBe(200);
-    expect(firestoreState.sendPushWithStatus).toHaveBeenCalledTimes(2);
+    expect(firestoreState.sendPushWithStatus).toHaveBeenCalledTimes(3);
 
     const [uidAFirst, uidBFirst] = [...uids].sort();
     const matchRows = await db

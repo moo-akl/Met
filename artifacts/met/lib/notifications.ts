@@ -167,6 +167,8 @@ export type NotifData = {
     | "weekly_recap"
     | "chat_message"
     | "dating_match"
+    | "dating_like"
+    | "dating_nearby"
     | "venue_owner_approved"
     | "venue_owner_rejected"
     | "venue_owner_changes_requested"
@@ -233,6 +235,10 @@ export function routeNotifTap(data: NotifData, router: NotifRouter): boolean {
     // signed-in account is allowed to see now. The lifecycle route loads the
     // authoritative status after authentication and redirects safely.
     router.push("/venue-owner");
+    return true;
+  }
+  if (data.type === "dating_like" || data.type === "dating_nearby") {
+    router.push("/(tabs)/dating");
     return true;
   }
   if (data.type === "dating_match" || data.type === "chat_message") {

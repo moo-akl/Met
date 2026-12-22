@@ -15,6 +15,13 @@
       "when": 1791917816347,
       "tag": "0001_jittery_the_spike",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797911392159,
+      "tag": "0002_dating_profile_updates",
+      "breakpoints": true
     }
   ]
 }

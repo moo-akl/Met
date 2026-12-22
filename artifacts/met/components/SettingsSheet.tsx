@@ -18,6 +18,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { ActionSheet } from "@/components/ActionSheet";
 import { Avatar } from "@/components/Avatar";
@@ -28,7 +29,12 @@ import { TierBadge } from "@/components/TierBadge";
 import { useApp } from "@/contexts/AppContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { api, type DatingBlockSummary } from "@/lib/api/client";
-import { submitAppFeedback } from "@workspace/api-client-react";
+import {
+  deleteDatingProfile,
+  submitAppFeedback,
+  useGetDatingProfile,
+} from "@workspace/api-client-react";
+import { refreshDatingQueries } from "@/lib/datingQueries";
 import { useColors } from "@/hooks/useColors";
 import { useVisibility } from "@/hooks/useVisibility";
 import { useVenueOwner } from "@/hooks/useVenueOwner";
@@ -276,6 +282,7 @@ export function SettingsSheet({ visible, onClose }: Props) {
   const colors = useColors();
   const { theme, toggleTheme, isDark } = useTheme();
   const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
   const webBot = Platform.OS === "web" ? 34 : 0;
   const { t, lang } = useT();
   const {
@@ -290,6 +297,10 @@ export function SettingsSheet({ visible, onClose }: Props) {
     updatePreferences,
     markPhotoVerified,
   } = useApp();
+  const datingProfileQuery = useGetDatingProfile({
+    query: { enabled: visible },
+  });
+  const [leavingDating, setLeavingDating] = useState(false);
 
   // Keep notification toggles on the shared preference path. AppContext syncs
   // the hydrated values to the server so existing opt-outs apply to pushes.
@@ -305,6 +316,7 @@ export function SettingsSheet({ visible, onClose }: Props) {
         | "notifyEventUpdates"
         | "notifyCrownDefense"
         | "notifyRewardUpdates"
+        | "notifyDatingActivity"
       >
     >,
   ) => {
@@ -424,6 +436,36 @@ export function SettingsSheet({ visible, onClose }: Props) {
       cancelled = true;
     };
   }, [visible]);
+
+  const requestLeaveDating = () => {
+    if (leavingDating) return;
+    Alert.alert(
+      t("settings.leaveDating"),
+      t("settings.leaveDatingConfirmBody"),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        {
+          text: t("settings.leaveDatingConfirmAction"),
+          style: "destructive",
+          onPress: () => {
+            void (async () => {
+              setLeavingDating(true);
+              try {
+                await deleteDatingProfile();
+                await refreshDatingQueries(queryClient, { profile: true });
+                setView("menu");
+                Alert.alert(t("settings.datingProfileRemoved"));
+              } catch {
+                Alert.alert(t("settings.datingProfileRemoveFailed"));
+              } finally {
+                setLeavingDating(false);
+              }
+            })();
+          },
+        },
+      ],
+    );
+  };
 
   // Map the provider tag to its localized display label. Brand names
   // (Apple, Google) stay verbatim across all languages.
@@ -776,7 +818,8 @@ export function SettingsSheet({ visible, onClose }: Props) {
                   preferences.notifyChat ||
                   preferences.notifyEventUpdates ||
                   preferences.notifyCrownDefense ||
-                  preferences.notifyRewardUpdates
+                  preferences.notifyRewardUpdates ||
+                  preferences.notifyDatingActivity
                     ? t("settings.notificationsOn")
                     : t("settings.notificationsOff")
                 }
@@ -911,6 +954,16 @@ export function SettingsSheet({ visible, onClose }: Props) {
                 }}
                 colors={colors}
               />
+
+              {datingProfileQuery.data?.hasProfile ? (
+                <NavRow
+                  icon="heart"
+                  label={t("settings.leaveDating")}
+                  sub={t("settings.leaveDatingSub")}
+                  onPress={requestLeaveDating}
+                  colors={colors}
+                />
+              ) : null}
 
               {!venueOwnerLoading && !venueOwnerError ? (
                 <Pressable
@@ -1630,6 +1683,16 @@ export function SettingsSheet({ visible, onClose }: Props) {
                 value={preferences.notifyRewardUpdates}
                 onValueChange={(v) =>
                   updateNotifPrefs({ notifyRewardUpdates: v })
+                }
+                colors={colors}
+              />
+              <ToggleRow
+                icon="heart"
+                label={t("settings.notifyDatingActivity")}
+                sub={t("settings.notifyDatingActivitySub")}
+                value={preferences.notifyDatingActivity}
+                onValueChange={(v) =>
+                  updateNotifPrefs({ notifyDatingActivity: v })
                 }
                 colors={colors}
               />

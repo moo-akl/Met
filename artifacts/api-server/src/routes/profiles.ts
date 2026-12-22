@@ -71,6 +71,7 @@ function serialize(p: Profile) {
       notifyWeeklyRecap?: boolean;
       notifyCrownDefense?: boolean;
       notifyRewardUpdates?: boolean;
+      notifyDatingActivity?: boolean;
     } | null,
     createdAt: p.createdAt.toISOString(),
     updatedAt: p.updatedAt.toISOString(),
@@ -238,6 +239,9 @@ router.put("/profiles/me", requireUid, profileMutationLimit, async (req, res) =>
                 : {}),
               ...(typeof (rawNotifPrefs as Record<string, unknown>)["notifyRewardUpdates"] === "boolean"
                 ? { notifyRewardUpdates: (rawNotifPrefs as Record<string, unknown>)["notifyRewardUpdates"] as boolean }
+                : {}),
+              ...(typeof (rawNotifPrefs as Record<string, unknown>)["notifyDatingActivity"] === "boolean"
+                ? { notifyDatingActivity: (rawNotifPrefs as Record<string, unknown>)["notifyDatingActivity"] as boolean }
                 : {}),
             }
           : undefined;
@@ -632,6 +636,7 @@ router.patch("/profiles/me/notification-prefs", requireUid, profileMutationLimit
     "notifyWeeklyRecap",
     "notifyCrownDefense",
     "notifyRewardUpdates",
+    "notifyDatingActivity",
   ] as const;
   for (const key of knownKeys) {
     if (typeof body[key] === "boolean") prefs[key] = body[key] as boolean;

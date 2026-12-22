@@ -538,6 +538,14 @@ export const getDatingProfileResponseMaxAgeMax = 100;
 
 export const getDatingProfileResponseMaxDistanceKmMax = 100;
 
+export const getDatingProfileResponsePromptsItemAnswerMax = 240;
+
+export const getDatingProfileResponsePromptsMax = 3;
+
+export const getDatingProfileResponsePhotosItemPositionMin = 0;
+
+export const getDatingProfileResponsePhotoLimitMin = 3;
+
 export const getDatingProfileResponseLikesUsedMin = 0;
 
 
@@ -558,6 +566,16 @@ export const GetDatingProfileResponse = zod.object({
   "minAge": zod.number().int().min(getDatingProfileResponseMinAgeMin).max(getDatingProfileResponseMinAgeMax),
   "maxAge": zod.number().int().min(getDatingProfileResponseMaxAgeMin).max(getDatingProfileResponseMaxAgeMax),
   "maxDistanceKm": zod.number().int().min(1).max(getDatingProfileResponseMaxDistanceKmMax),
+  "prompts": zod.array(zod.object({
+  "questionId": zod.enum(['lookingFor', 'aboutMe', 'perfectDay', 'smallJoy', 'greenFlag', 'askMeAbout']),
+  "answer": zod.string().min(1).max(getDatingProfileResponsePromptsItemAnswerMax)
+})).max(getDatingProfileResponsePromptsMax),
+  "photos": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "photoUrl": zod.string().url(),
+  "position": zod.number().int().min(getDatingProfileResponsePhotosItemPositionMin)
+})),
+  "photoLimit": zod.number().int().min(getDatingProfileResponsePhotoLimitMin).nullable(),
   "tier": zod.enum(['free', 'plus', 'pro']),
   "likesUsed": zod.number().int().min(getDatingProfileResponseLikesUsedMin),
   "likesLimit": zod.number().int().min(1).nullable(),
@@ -581,6 +599,10 @@ export const saveDatingProfileBodyMaxAgeMax = 100;
 
 export const saveDatingProfileBodyMaxDistanceKmMax = 100;
 
+export const saveDatingProfileBodyPromptsItemAnswerMax = 240;
+
+export const saveDatingProfileBodyPromptsMax = 3;
+
 
 
 export const SaveDatingProfileBody = zod.object({
@@ -590,7 +612,11 @@ export const SaveDatingProfileBody = zod.object({
   "minAge": zod.number().int().min(saveDatingProfileBodyMinAgeMin).max(saveDatingProfileBodyMinAgeMax),
   "maxAge": zod.number().int().min(saveDatingProfileBodyMaxAgeMin).max(saveDatingProfileBodyMaxAgeMax),
   "maxDistanceKm": zod.number().int().min(1).max(saveDatingProfileBodyMaxDistanceKmMax),
-  "confirmAdult": zod.boolean().describe('User confirms they are at least 18 years old.')
+  "confirmAdult": zod.boolean().describe('User confirms they are at least 18 years old.'),
+  "prompts": zod.array(zod.object({
+  "questionId": zod.enum(['lookingFor', 'aboutMe', 'perfectDay', 'smallJoy', 'greenFlag', 'askMeAbout']),
+  "answer": zod.string().min(1).max(saveDatingProfileBodyPromptsItemAnswerMax)
+})).max(saveDatingProfileBodyPromptsMax).optional()
 })
 
 export const saveDatingProfileResponseAgeMin = 18;
@@ -603,6 +629,14 @@ export const saveDatingProfileResponseMaxAgeMin = 18;
 export const saveDatingProfileResponseMaxAgeMax = 100;
 
 export const saveDatingProfileResponseMaxDistanceKmMax = 100;
+
+export const saveDatingProfileResponsePromptsItemAnswerMax = 240;
+
+export const saveDatingProfileResponsePromptsMax = 3;
+
+export const saveDatingProfileResponsePhotosItemPositionMin = 0;
+
+export const saveDatingProfileResponsePhotoLimitMin = 3;
 
 export const saveDatingProfileResponseLikesUsedMin = 0;
 
@@ -624,6 +658,16 @@ export const SaveDatingProfileResponse = zod.object({
   "minAge": zod.number().int().min(saveDatingProfileResponseMinAgeMin).max(saveDatingProfileResponseMinAgeMax),
   "maxAge": zod.number().int().min(saveDatingProfileResponseMaxAgeMin).max(saveDatingProfileResponseMaxAgeMax),
   "maxDistanceKm": zod.number().int().min(1).max(saveDatingProfileResponseMaxDistanceKmMax),
+  "prompts": zod.array(zod.object({
+  "questionId": zod.enum(['lookingFor', 'aboutMe', 'perfectDay', 'smallJoy', 'greenFlag', 'askMeAbout']),
+  "answer": zod.string().min(1).max(saveDatingProfileResponsePromptsItemAnswerMax)
+})).max(saveDatingProfileResponsePromptsMax),
+  "photos": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "photoUrl": zod.string().url(),
+  "position": zod.number().int().min(saveDatingProfileResponsePhotosItemPositionMin)
+})),
+  "photoLimit": zod.number().int().min(saveDatingProfileResponsePhotoLimitMin).nullable(),
   "tier": zod.enum(['free', 'plus', 'pro']),
   "likesUsed": zod.number().int().min(saveDatingProfileResponseLikesUsedMin),
   "likesLimit": zod.number().int().min(1).nullable(),
@@ -653,6 +697,14 @@ export const updateDatingStatusResponseMaxAgeMax = 100;
 
 export const updateDatingStatusResponseMaxDistanceKmMax = 100;
 
+export const updateDatingStatusResponsePromptsItemAnswerMax = 240;
+
+export const updateDatingStatusResponsePromptsMax = 3;
+
+export const updateDatingStatusResponsePhotosItemPositionMin = 0;
+
+export const updateDatingStatusResponsePhotoLimitMin = 3;
+
 export const updateDatingStatusResponseLikesUsedMin = 0;
 
 
@@ -673,6 +725,16 @@ export const UpdateDatingStatusResponse = zod.object({
   "minAge": zod.number().int().min(updateDatingStatusResponseMinAgeMin).max(updateDatingStatusResponseMinAgeMax),
   "maxAge": zod.number().int().min(updateDatingStatusResponseMaxAgeMin).max(updateDatingStatusResponseMaxAgeMax),
   "maxDistanceKm": zod.number().int().min(1).max(updateDatingStatusResponseMaxDistanceKmMax),
+  "prompts": zod.array(zod.object({
+  "questionId": zod.enum(['lookingFor', 'aboutMe', 'perfectDay', 'smallJoy', 'greenFlag', 'askMeAbout']),
+  "answer": zod.string().min(1).max(updateDatingStatusResponsePromptsItemAnswerMax)
+})).max(updateDatingStatusResponsePromptsMax),
+  "photos": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "photoUrl": zod.string().url(),
+  "position": zod.number().int().min(updateDatingStatusResponsePhotosItemPositionMin)
+})),
+  "photoLimit": zod.number().int().min(updateDatingStatusResponsePhotoLimitMin).nullable(),
   "tier": zod.enum(['free', 'plus', 'pro']),
   "likesUsed": zod.number().int().min(updateDatingStatusResponseLikesUsedMin),
   "likesLimit": zod.number().int().min(1).nullable(),
@@ -688,6 +750,57 @@ export const UpdateDatingStatusResponse = zod.object({
  * @summary Leave Dating and remove its profile and matches
  */
 export const DeleteDatingProfileResponse = zod.void()
+
+
+/**
+ * Free users may keep up to three Dating photos. Plus and Pro users have
+ * no product cap. Photos are moderated, owned by the authenticated user,
+ * and stored separately from the general profile photo.
+ * @summary Upload a moderated Dating profile photo
+ */
+export const uploadDatingProfilePhotoBodyBase64Min = 64;
+export const uploadDatingProfilePhotoBodyBase64Max = 8388608;
+
+
+
+export const UploadDatingProfilePhotoBody = zod.object({
+  "base64": zod.string().min(uploadDatingProfilePhotoBodyBase64Min).max(uploadDatingProfilePhotoBodyBase64Max)
+})
+
+export const uploadDatingProfilePhotoResponsePositionMin = 0;
+
+
+
+export const UploadDatingProfilePhotoResponse = zod.object({
+  "id": zod.string().uuid(),
+  "photoUrl": zod.string().url(),
+  "position": zod.number().int().min(uploadDatingProfilePhotoResponsePositionMin)
+})
+
+
+/**
+ * @summary List the authenticated user's Dating profile photos
+ */
+export const getDatingProfilePhotosResponsePositionMin = 0;
+
+
+
+export const GetDatingProfilePhotosResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "photoUrl": zod.string().url(),
+  "position": zod.number().int().min(getDatingProfilePhotosResponsePositionMin)
+})
+export const GetDatingProfilePhotosResponse = zod.array(GetDatingProfilePhotosResponseItem)
+
+
+/**
+ * @summary Delete one Dating profile photo owned by the authenticated user
+ */
+export const DeleteDatingProfilePhotoParams = zod.object({
+  "photoId": zod.coerce.string().uuid()
+})
+
+export const DeleteDatingProfilePhotoResponse = zod.void()
 
 
 /**
@@ -709,6 +822,10 @@ export const GetDatingCandidatesQueryParams = zod.object({
   "lng": zod.coerce.number().min(getDatingCandidatesQueryLngMin).max(getDatingCandidatesQueryLngMax)
 })
 
+export const getDatingCandidatesResponsePromptsItemAnswerMax = 240;
+
+export const getDatingCandidatesResponsePromptsMax = 3;
+
 export const getDatingCandidatesResponseAgeMin = 18;
 export const getDatingCandidatesResponseAgeMax = 100;
 
@@ -719,7 +836,12 @@ export const GetDatingCandidatesResponseItem = zod.object({
   "uid": zod.string(),
   "displayName": zod.string(),
   "photoUrl": zod.string().nullable(),
+  "photoUrls": zod.array(zod.string().url()),
   "bio": zod.string().nullable(),
+  "prompts": zod.array(zod.object({
+  "questionId": zod.enum(['lookingFor', 'aboutMe', 'perfectDay', 'smallJoy', 'greenFlag', 'askMeAbout']),
+  "answer": zod.string().min(1).max(getDatingCandidatesResponsePromptsItemAnswerMax)
+})).max(getDatingCandidatesResponsePromptsMax),
   "age": zod.number().int().min(getDatingCandidatesResponseAgeMin).max(getDatingCandidatesResponseAgeMax),
   "interests": zod.array(zod.string()),
   "approximateDistanceKm": zod.number().int().min(1).describe('Coarse display bucket, not exact distance.'),
@@ -734,6 +856,10 @@ export const GetDatingCandidatesResponse = zod.array(GetDatingCandidatesResponse
  * A mutual match still requires the user to like the profile back.
  * @summary List active profiles that liked the authenticated Pro user
  */
+export const getDatingLikesResponsePromptsItemAnswerMax = 240;
+
+export const getDatingLikesResponsePromptsMax = 3;
+
 export const getDatingLikesResponseAgeMin = 18;
 export const getDatingLikesResponseAgeMax = 100;
 
@@ -744,7 +870,12 @@ export const GetDatingLikesResponseItem = zod.object({
   "uid": zod.string(),
   "displayName": zod.string(),
   "photoUrl": zod.string().nullable(),
+  "photoUrls": zod.array(zod.string().url()),
   "bio": zod.string().nullable(),
+  "prompts": zod.array(zod.object({
+  "questionId": zod.enum(['lookingFor', 'aboutMe', 'perfectDay', 'smallJoy', 'greenFlag', 'askMeAbout']),
+  "answer": zod.string().min(1).max(getDatingLikesResponsePromptsItemAnswerMax)
+})).max(getDatingLikesResponsePromptsMax),
   "age": zod.number().int().min(getDatingLikesResponseAgeMin).max(getDatingLikesResponseAgeMax),
   "interests": zod.array(zod.string()),
   "approximateDistanceKm": zod.number().int().min(1).describe('Coarse display bucket, not exact distance.'),
@@ -756,6 +887,10 @@ export const GetDatingLikesResponse = zod.array(GetDatingLikesResponseItem)
 /**
  * @summary List eligible recently passed profiles for Plus and Pro users
  */
+export const getDatingRecentPassesResponsePromptsItemAnswerMax = 240;
+
+export const getDatingRecentPassesResponsePromptsMax = 3;
+
 export const getDatingRecentPassesResponseAgeMin = 18;
 export const getDatingRecentPassesResponseAgeMax = 100;
 
@@ -766,7 +901,12 @@ export const GetDatingRecentPassesResponseItem = zod.object({
   "uid": zod.string(),
   "displayName": zod.string(),
   "photoUrl": zod.string().nullable(),
+  "photoUrls": zod.array(zod.string().url()),
   "bio": zod.string().nullable(),
+  "prompts": zod.array(zod.object({
+  "questionId": zod.enum(['lookingFor', 'aboutMe', 'perfectDay', 'smallJoy', 'greenFlag', 'askMeAbout']),
+  "answer": zod.string().min(1).max(getDatingRecentPassesResponsePromptsItemAnswerMax)
+})).max(getDatingRecentPassesResponsePromptsMax),
   "age": zod.number().int().min(getDatingRecentPassesResponseAgeMin).max(getDatingRecentPassesResponseAgeMax),
   "interests": zod.array(zod.string()),
   "approximateDistanceKm": zod.number().int().min(1).describe('Coarse display bucket, not exact distance.'),

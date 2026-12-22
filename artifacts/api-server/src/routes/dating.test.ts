@@ -5,6 +5,8 @@ const mocks = vi.hoisted(() => {
     from: vi.fn(),
     where: vi.fn().mockReturnThis(),
     limit: vi.fn().mockResolvedValue([]),
+    orderBy: vi.fn(),
+    then: vi.fn(),
   };
   return {
     chain,
@@ -26,7 +28,10 @@ const mocks = vi.hoisted(() => {
     matchProfiles: [] as Array<{
       uid: string;
       pushToken: string | null;
-      notificationPrefs: { notifyChat?: boolean } | null;
+    notificationPrefs: {
+      notifyChat?: boolean;
+      notifyDatingActivity?: boolean;
+    } | null;
     }>,
     sendPushWithStatus: vi.fn(),
     actorUid: "dating-test-uid",
@@ -76,6 +81,8 @@ vi.mock("../lib/push", () => ({
 
 import {
   datingMatchesTable,
+  datingProfilePhotosTable,
+  datingProfilesTable,
   datingSwipesTable,
   subscriptionsTable,
 } from "@workspace/db";
@@ -98,11 +105,20 @@ beforeEach(() => {
     return mocks.chain;
   });
   mocks.chain.where.mockReturnThis();
+  mocks.chain.orderBy.mockResolvedValue([]);
   mocks.chain.limit.mockImplementation(async () =>
     mocks.selectedTable === subscriptionsTable
       ? mocks.subscriptionRows
       : mocks.matchProfiles,
   );
+  mocks.chain.then.mockImplementation((resolve, reject) => {
+    const rows =
+      mocks.selectedTable === datingProfilePhotosTable ||
+      mocks.selectedTable === datingProfilesTable
+        ? []
+        : mocks.matchProfiles;
+    return Promise.resolve(rows).then(resolve, reject);
+  });
   mocks.db.select.mockReturnValue(mocks.chain);
   mocks.db.execute.mockResolvedValue({ rows: [] });
   mocks.swipes.clear();
@@ -237,6 +253,10 @@ function configureDatingDiscoveryDb(options: {
         from: vi.fn().mockReturnThis(),
         where: vi.fn().mockReturnThis(),
         limit: vi.fn().mockResolvedValue(selectedRows.shift() ?? []),
+        orderBy: vi.fn().mockResolvedValue([]),
+        then: vi.fn((resolve, reject) =>
+          Promise.resolve(selectedRows.shift() ?? []).then(resolve, reject),
+        ),
       }) as never,
   );
   mocks.db.delete.mockReturnValue({
@@ -465,6 +485,9 @@ describe("Dating API safety checks", () => {
   });
 
   it("keeps a one-sided like private until the other user likes back", async () => {
+    mocks.matchProfiles = [
+      { uid: "dating-user-b", pushToken: "token-b", notificationPrefs: null },
+    ];
     const firstLike = await request(app)
       .post("/api/dating/swipes")
       .set("x-met-uid", "dating-user-a")
@@ -473,8 +496,15 @@ describe("Dating API safety checks", () => {
     expect(firstLike.status).toBe(200);
     expect(firstLike.body).toEqual({ peerUid: "dating-user-b", matched: false });
     expect(mocks.matches.size).toBe(0);
-    expect(mocks.sendPushWithStatus).not.toHaveBeenCalled();
+    expect(mocks.sendPushWithStatus).toHaveBeenCalledTimes(1);
+    expect(mocks.sendPushWithStatus).toHaveBeenCalledWith(
+      "token-b",
+      expect.objectContaining({
+        data: { type: "dating_like" },
+      }),
+    );
 
+    mocks.sendPushWithStatus.mockClear();
     mocks.matchProfiles = [
       { uid: "dating-user-a", pushToken: "token-a", notificationPrefs: null },
       { uid: "dating-user-b", pushToken: "token-b", notificationPrefs: null },
@@ -505,6 +535,38 @@ describe("Dating API safety checks", () => {
     );
   });
 
+  it("does not send Dating match alerts when Dating activity is disabled", async () => {
+    mocks.swipes.set("dating-user-a>dating-user-b", {
+      direction: "like",
+      id: 1,
+    });
+    mocks.swipes.set("dating-user-b>dating-user-a", {
+      direction: "like",
+      id: 2,
+    });
+    mocks.matchProfiles = [
+      {
+        uid: "dating-user-a",
+        pushToken: "token-a",
+        notificationPrefs: { notifyDatingActivity: false },
+      },
+      {
+        uid: "dating-user-b",
+        pushToken: "token-b",
+        notificationPrefs: { notifyDatingActivity: false },
+      },
+    ];
+
+    const response = await request(app)
+      .post("/api/dating/swipes")
+      .set("x-met-uid", "dating-user-b")
+      .send({ targetUid: "dating-user-a", direction: "like" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.matched).toBe(true);
+    expect(mocks.sendPushWithStatus).not.toHaveBeenCalled();
+  });
+
   it("keeps reciprocal match creation idempotent", async () => {
     mocks.swipes.set("dating-user-a>dating-user-b", { direction: "like", id: 1 });
     mocks.swipes.set("dating-user-b>dating-user-a", { direction: "like", id: 2 });
@@ -528,7 +590,7 @@ describe("Dating API safety checks", () => {
     expect(mocks.sendPushWithStatus).not.toHaveBeenCalled();
   });
 
-  it("respects chat-notification preferences and keeps the swipe successful on push failure", async () => {
+  it("respects Dating and chat notification preferences and keeps the swipe successful on push failure", async () => {
     mocks.swipes.set("dating-user-a>dating-user-b", { direction: "like", id: 1 });
     mocks.swipes.set("dating-user-b>dating-user-a", { direction: "like", id: 2 });
     mocks.matchProfiles = [

@@ -1,11 +1,10 @@
 import { Feather } from "@expo/vector-icons";
-import DateTimePicker from "@react-native-community/datetimepicker";
 import { Image } from "expo-image";
+import * as ImagePicker from "expo-image-picker";
 import {
   blockDatingUser,
-  deleteDatingProfile,
+  deleteDatingProfilePhoto,
   DatingCandidate,
-  DatingGender,
   DatingMatchItem,
   DatingProfileState,
   activateDatingSpotlight,
@@ -18,6 +17,7 @@ import {
   reportDatingUser,
   saveDatingProfile,
   swipeDatingCandidate,
+  uploadDatingProfilePhoto,
   undoLatestDatingPass,
   unmatchDatingUser,
   updateDatingStatus,
@@ -49,6 +49,7 @@ import { Avatar } from "@/components/Avatar";
 import { AppHeader } from "@/components/AppHeader";
 import { DatingQueryError } from "@/components/DatingQueryError";
 import { DatingUndoBar } from "@/components/DatingUndoBar";
+import DatingProfileSetup from "@/components/DatingProfileSetup";
 import { useApp } from "@/contexts/AppContext";
 import { useColors } from "@/hooks/useColors";
 import { useT } from "@/lib/i18n";
@@ -62,10 +63,6 @@ import {
 import { getDatingMatchListState } from "@/lib/datingQueryState";
 import { subscribeToDatingMatchMirrors } from "@/lib/firestore/dating";
 
-const GENDERS: DatingGender[] = ["woman", "man", "nonbinary", "another"];
-const DISTANCE_OPTIONS = [10, 25, 50, 100];
-const MIN_AGE = 18;
-const MAX_AGE = 100;
 const DATING_PASS_UNDO_WINDOW_MS = 10 * 60_000;
 type DatingReportReason = Parameters<typeof reportDatingUser>[0]["reason"];
 const REPORT_REASONS: DatingReportReason[] = [
@@ -75,22 +72,6 @@ const REPORT_REASONS: DatingReportReason[] = [
   "underage",
   "other",
 ];
-
-function toUtcDate(date: Date): Date {
-  return new Date(
-    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), 12),
-  );
-}
-
-function formatDate(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
-function fromDateOnly(value: string | null | undefined): Date | null {
-  if (!value) return null;
-  const [year, month, day] = value.split("-").map(Number);
-  return new Date(year, month - 1, day, 12);
-}
 
 function DatingScreen() {
   const colors = useColors();
@@ -102,14 +83,11 @@ function DatingScreen() {
   const [permission, requestPermission] = Location.useForegroundPermissions();
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [locationError, setLocationError] = useState<string | null>(null);
-  const [birthDate, setBirthDate] = useState<Date | null>(null);
-  const [birthPickerOpen, setBirthPickerOpen] = useState(false);
-  const [gender, setGender] = useState<DatingGender | null>(null);
-  const [interestedIn, setInterestedIn] = useState<DatingGender[]>([]);
-  const [minAge, setMinAge] = useState(18);
-  const [maxAge, setMaxAge] = useState(35);
-  const [maxDistanceKm, setMaxDistanceKm] = useState(25);
-  const [confirmAdult, setConfirmAdult] = useState(false);
+  const [isLocating, setIsLocating] = useState(false);
+  const [isPhotoBusy, setIsPhotoBusy] = useState(false);
+  const [activeOverlay, setActiveOverlay] = useState<"likes" | "passes" | null>(
+    null,
+  );
   const [matchedCandidate, setMatchedCandidate] = useState<DatingCandidate | null>(null);
   const [reportingCandidate, setReportingCandidate] = useState<DatingCandidate | null>(null);
   const [reportReason, setReportReason] = useState<DatingReportReason>("inappropriate");
@@ -123,6 +101,8 @@ function DatingScreen() {
   } | null>(null);
   const [isUndoingPass, setIsUndoingPass] = useState(false);
   const [unmatchingUid, setUnmatchingUid] = useState<string | null>(null);
+  const autoLocationAttemptedRef = useRef(false);
+  const locationInFlightRef = useRef(false);
 
   const profileQuery = useGetDatingProfile({
     query: {
@@ -138,25 +118,6 @@ function DatingScreen() {
       return undefined;
     }, [authedUid, profileQuery.refetch]),
   );
-
-  useEffect(() => {
-    if (!datingProfile?.hasProfile) return;
-    setConfirmAdult(true);
-    setBirthDate(fromDateOnly(datingProfile.birthDate));
-    setGender(datingProfile.gender);
-    setInterestedIn(datingProfile.interestedIn);
-    setMinAge(datingProfile.minAge);
-    setMaxAge(datingProfile.maxAge);
-    setMaxDistanceKm(datingProfile.maxDistanceKm);
-  }, [
-    datingProfile?.hasProfile,
-    datingProfile?.birthDate,
-    datingProfile?.gender,
-    datingProfile?.interestedIn,
-    datingProfile?.minAge,
-    datingProfile?.maxAge,
-    datingProfile?.maxDistanceKm,
-  ]);
 
   const candidatesQuery = useQuery({
     queryKey: [
@@ -226,34 +187,6 @@ function DatingScreen() {
     return () => clearTimeout(timeout);
   }, [lastPassedCandidate]);
 
-  useEffect(() => {
-    if (!authedUid) return;
-    let cancelled = false;
-    let unsubscribe: (() => void) | null = null;
-    void subscribeToDatingMatchMirrors(authedUid, (_peerUids, isInitial) => {
-      if (cancelled || isInitial) return;
-      void refreshDatingQueries(queryClient);
-    }).then((stop) => {
-      if (cancelled) stop();
-      else unsubscribe = stop;
-    });
-    return () => {
-      cancelled = true;
-      unsubscribe?.();
-    };
-  }, [authedUid, queryClient]);
-
-  useEffect(() => {
-    if (!lastPassedCandidate) return;
-    const remainingMs = lastPassedCandidate.expiresAt - Date.now();
-    if (remainingMs <= 0) {
-      setLastPassedCandidate(null);
-      return;
-    }
-    const timeout = setTimeout(() => setLastPassedCandidate(null), remainingMs);
-    return () => clearTimeout(timeout);
-  }, [lastPassedCandidate]);
-
   const saveMutation = useMutation({
     mutationFn: (input: Parameters<typeof saveDatingProfile>[0]) =>
       saveDatingProfile(input),
@@ -261,7 +194,6 @@ function DatingScreen() {
       setEditing(false);
       setCoords(null);
       await refreshDatingQueries(queryClient, { profile: true });
-      setConfirmAdult(false);
     },
   });
   const statusMutation = useMutation({
@@ -273,22 +205,11 @@ function DatingScreen() {
     },
     onError: () => Alert.alert(t("common.error"), t("common.tryAgain")),
   });
-  const deleteMutation = useMutation({
-    mutationFn: () => deleteDatingProfile(),
-    onSuccess: async () => {
-      setCoords(null);
-      setBirthDate(null);
-      setGender(null);
-      setInterestedIn([]);
-      setLastPassedCandidate(null);
-      setConfirmAdult(false);
-      await refreshDatingQueries(queryClient, { profile: true });
-    },
-    onError: () => Alert.alert(t("common.error"), t("common.tryAgain")),
-  });
-
   const loadLocation = useCallback(async () => {
+    if (locationInFlightRef.current) return;
+    locationInFlightRef.current = true;
     setLocationError(null);
+    setIsLocating(true);
     try {
       let granted = permission?.granted === true;
       if (!granted) {
@@ -312,40 +233,64 @@ function DatingScreen() {
       });
     } catch {
       setLocationError(t("common.tryAgain"));
+    } finally {
+      setIsLocating(false);
+      locationInFlightRef.current = false;
     }
   }, [permission, requestPermission, t]);
 
-  const toggleGenderInterest = (value: DatingGender) => {
-    setInterestedIn((current) =>
-      current.includes(value)
-        ? current.filter((item) => item !== value)
-        : [...current, value],
-    );
-  };
+  useFocusEffect(
+    useCallback(() => {
+      if (!datingProfile?.isActive) return undefined;
+      if (permission?.granted || !autoLocationAttemptedRef.current) {
+        autoLocationAttemptedRef.current = true;
+        void loadLocation();
+      }
+      return undefined;
+    }, [datingProfile?.isActive, permission?.granted, loadLocation]),
+  );
 
-  const handleSave = async () => {
-    if (!birthDate || !gender || interestedIn.length === 0 || !confirmAdult) {
-      Alert.alert(t("dating.setupTitle"), t("dating.setupBody"));
-      return;
-    }
-    if (minAge > maxAge) {
-      Alert.alert(t("dating.preferences"), t("dating.ageRangeError"));
-      return;
-    }
+  const addPhoto = useCallback(async () => {
+    if (isPhotoBusy) return;
+    setIsPhotoBusy(true);
     try {
-      await saveMutation.mutateAsync({
-        birthDate: toUtcDate(birthDate).toISOString(),
-        gender,
-        interestedIn,
-        minAge,
-        maxAge,
-        maxDistanceKm,
-        confirmAdult,
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [4, 5],
+        quality: 0.82,
+        base64: true,
       });
+      if (result.canceled) return;
+      const base64 = result.assets[0]?.base64;
+      if (!base64) {
+        Alert.alert(t("common.error"), t("dating.photoUploadFailed"));
+        return;
+      }
+      await uploadDatingProfilePhoto({ base64 });
+      await refreshDatingQueries(queryClient, { profile: true });
     } catch {
-      Alert.alert(t("common.error"), t("common.tryAgain"));
+      Alert.alert(t("common.error"), t("dating.photoUploadFailed"));
+    } finally {
+      setIsPhotoBusy(false);
     }
-  };
+  }, [isPhotoBusy, queryClient, t]);
+
+  const removePhoto = useCallback(
+    async (photoId: string) => {
+      if (isPhotoBusy) return;
+      setIsPhotoBusy(true);
+      try {
+        await deleteDatingProfilePhoto(photoId);
+        await refreshDatingQueries(queryClient, { profile: true });
+      } catch {
+        Alert.alert(t("common.error"), t("dating.photoRemoveFailed"));
+      } finally {
+        setIsPhotoBusy(false);
+      }
+    },
+    [isPhotoBusy, queryClient, t],
+  );
 
   const openPaywall = useCallback(() => {
     router.push("/paywall");
@@ -523,17 +468,6 @@ function DatingScreen() {
     statusMutation.mutate({ isActive: !datingProfile.isActive });
   };
 
-  const handleLeave = () => {
-    Alert.alert(t("dating.leaveTitle"), t("dating.leaveBody"), [
-      { text: t("common.cancel"), style: "cancel" },
-      {
-        text: t("dating.leave"),
-        style: "destructive",
-        onPress: () => deleteMutation.mutate(undefined),
-      },
-    ]);
-  };
-
   const handleBlock = (candidate: DatingCandidate) => {
     Alert.alert(t("dating.blockTitle"), t("dating.blockBody"), [
       { text: t("common.cancel"), style: "cancel" },
@@ -636,21 +570,19 @@ function DatingScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{ headerShown: false }} />
-      <AppHeader
-        compact
-        title={t("dating.title")}
-        actions={
-          datingProfile?.hasProfile
-            ? [
-                {
-                  icon: "sliders",
-                  onPress: () => setEditing(true),
-                  accessibilityLabel: t("dating.preferences"),
-                },
-              ]
-            : []
-        }
-      />
+      {datingProfile?.hasProfile && !editing ? (
+        <AppHeader
+          compact
+          title={t("dating.title")}
+          actions={[
+            {
+              icon: "sliders",
+              onPress: () => setEditing(true),
+              accessibilityLabel: t("dating.preferences"),
+            },
+          ]}
+        />
+      ) : null}
       {profileQuery.isLoading ? (
         <View style={styles.center}>
           <ActivityIndicator color={colors.primary} />
@@ -671,164 +603,25 @@ function DatingScreen() {
           </Pressable>
         </View>
       ) : !datingProfile?.hasProfile || editing ? (
-        <ScrollView
-          contentContainerStyle={[
-            styles.content,
-            { paddingBottom: insets.bottom + 32 },
-          ]}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={[styles.introCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={[styles.heartMark, { backgroundColor: `${colors.primary}18` }]}>
-              <Feather name="heart" size={22} color={colors.primary} />
-            </View>
-            <Text style={[styles.heading, { color: colors.foreground }]}>
-              {t("dating.setupTitle")}
-            </Text>
-            <Text style={[styles.body, { color: colors.mutedForeground }]}>
-              {t("dating.setupBody")}
-            </Text>
-          </View>
-          {datingProfile?.hasProfile ? (
-            <Pressable onPress={() => setEditing(false)} style={styles.editCancel}>
-              <Text style={[styles.secondaryButtonText, { color: colors.mutedForeground }]}>
-                {t("common.cancel")}
-              </Text>
-            </Pressable>
-          ) : null}
-
-          <Text style={[styles.fieldLabel, { color: colors.foreground }]}>
-            {t("dating.birthday")}
-          </Text>
-          <Pressable
-            onPress={() => setBirthPickerOpen(true)}
-            style={[styles.inputButton, { backgroundColor: colors.card, borderColor: colors.border }]}
-          >
-            <Feather name="calendar" size={18} color={colors.primary} />
-            <Text style={[styles.inputButtonText, { color: birthDate ? colors.foreground : colors.mutedForeground }]}>
-              {birthDate ? formatDate(birthDate) : t("dating.chooseBirthday")}
-            </Text>
-          </Pressable>
-          {birthPickerOpen ? (
-            <DateTimePicker
-              value={birthDate ?? new Date(new Date().getFullYear() - 18, 0, 1)}
-              mode="date"
-              maximumDate={new Date(new Date().getFullYear() - 18, new Date().getMonth(), new Date().getDate())}
-              minimumDate={new Date(1900, 0, 1)}
-              display={Platform.OS === "ios" ? "spinner" : "default"}
-              onChange={(event, selected) => {
-                if (Platform.OS !== "ios") setBirthPickerOpen(false);
-                if (event.type !== "dismissed" && selected) setBirthDate(selected);
-              }}
-            />
-          ) : null}
-
-          <Text style={[styles.fieldLabel, { color: colors.foreground }]}>
-            {t("dating.yourGender")}
-          </Text>
-          <View style={styles.chipWrap}>
-            {GENDERS.map((value) => (
-              <ChoiceChip
-                key={value}
-                label={t(`dating.gender.${value}`)}
-                selected={gender === value}
-                onPress={() => setGender(value)}
-                colors={colors}
-              />
-            ))}
-          </View>
-
-          <Text style={[styles.fieldLabel, { color: colors.foreground }]}>
-            {t("dating.lookingFor")}
-          </Text>
-          <View style={styles.chipWrap}>
-            {GENDERS.map((value) => (
-              <ChoiceChip
-                key={value}
-                label={t(`dating.gender.${value}`)}
-                selected={interestedIn.includes(value)}
-                onPress={() => toggleGenderInterest(value)}
-                colors={colors}
-              />
-            ))}
-          </View>
-
-          <Text style={[styles.fieldLabel, { color: colors.foreground }]}>
-            {t("dating.ageRange", { min: minAge, max: maxAge })}
-          </Text>
-          <View style={styles.ageControls}>
-            <AgeStepper
-              label={t("dating.fromAge")}
-              value={minAge}
-              min={MIN_AGE}
-              max={maxAge}
-              onChange={setMinAge}
-              colors={colors}
-              t={t}
-            />
-            <AgeStepper
-              label={t("dating.toAge")}
-              value={maxAge}
-              min={minAge}
-              max={MAX_AGE}
-              onChange={setMaxAge}
-              colors={colors}
-              t={t}
-            />
-          </View>
-
-          <Text style={[styles.fieldLabel, { color: colors.foreground }]}>
-            {t("dating.distance")}
-          </Text>
-          <View style={styles.chipWrap}>
-            {DISTANCE_OPTIONS.map((distance) => (
-              <ChoiceChip
-                key={distance}
-                label={t("dating.km", { count: distance })}
-                selected={maxDistanceKm === distance}
-                onPress={() => setMaxDistanceKm(distance)}
-                colors={colors}
-              />
-            ))}
-          </View>
-
-          <Pressable
-            onPress={() => setConfirmAdult((current) => !current)}
-            style={styles.consentRow}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: confirmAdult }}
-          >
-            <View
-              style={[
-                styles.checkbox,
-                {
-                  borderColor: confirmAdult ? colors.primary : colors.border,
-                  backgroundColor: confirmAdult ? colors.primary : "transparent",
-                },
-              ]}
-            >
-              {confirmAdult ? <Feather name="check" size={14} color="#fff" /> : null}
-            </View>
-            <Text style={[styles.consentText, { color: colors.foreground }]}>
-              {t("dating.adultConsent")}
-            </Text>
-          </Pressable>
-
-          <Pressable
-            disabled={saveMutation.isPending}
-            onPress={() => void handleSave()}
-            style={({ pressed }) => [
-              styles.primaryButton,
-              { backgroundColor: colors.primary, opacity: pressed || saveMutation.isPending ? 0.75 : 1 },
-            ]}
-          >
-            {saveMutation.isPending ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={styles.primaryButtonText}>{t("dating.start")}</Text>
-            )}
-          </Pressable>
-        </ScrollView>
+        <DatingProfileSetup
+          initialProfile={datingProfile}
+          photos={datingProfile?.photos ?? []}
+          photoLimit={
+            datingProfile?.photoLimit === undefined
+              ? 3
+              : datingProfile.photoLimit
+          }
+          isSubmitting={saveMutation.isPending}
+          isPhotoBusy={isPhotoBusy}
+          onSubmit={async (input) => {
+            await saveMutation.mutateAsync(input);
+          }}
+          onAddPhoto={addPhoto}
+          onRemovePhoto={removePhoto}
+          onCancel={
+            datingProfile?.hasProfile ? () => setEditing(false) : undefined
+          }
+        />
       ) : (
         <ScrollView
           contentContainerStyle={[
@@ -923,12 +716,19 @@ function DatingScreen() {
                       ) : null}
                     </>
                   ) : null}
-                  <Pressable
-                    onPress={() => void loadLocation()}
-                    style={[styles.primaryButton, { backgroundColor: colors.primary, marginTop: 16 }]}
-                  >
-                    <Text style={styles.primaryButtonText}>{t("dating.enableLocation")}</Text>
-                  </Pressable>
+                  {isLocating ? (
+                    <ActivityIndicator
+                      color={colors.primary}
+                      style={{ alignSelf: "center", marginTop: 16 }}
+                    />
+                  ) : (
+                    <Pressable
+                      onPress={() => void loadLocation()}
+                      style={[styles.primaryButton, { backgroundColor: colors.primary, marginTop: 16 }]}
+                    >
+                      <Text style={styles.primaryButtonText}>{t("dating.enableLocation")}</Text>
+                    </Pressable>
+                  )}
                 </View>
               ) : candidatesQuery.isLoading ? (
                 <View style={[styles.cardPlaceholder, { borderColor: colors.border }]}>
@@ -1012,49 +812,40 @@ function DatingScreen() {
 
           {datingProfile.isActive ? (
             <>
-              {datingProfile.tier === "pro" ? (
-                <LikesYouSection
-                  candidates={likesYouQuery.data ?? []}
-                  isLoading={likesYouQuery.isPending}
-                  isError={likesYouQuery.isError}
-                  disabled={isSubmittingSwipe}
-                  colors={colors}
-                  t={t}
-                  onLike={(candidate) => void submitSwipe(candidate, "like")}
-                  onPass={(candidate) => void submitSwipe(candidate, "pass")}
-                  onRetry={() => void likesYouQuery.refetch()}
-                />
-              ) : (
-                <LockedBenefitCard
-                  title={t("dating.likesYou")}
-                  body={t("dating.likesYouProHint")}
-                  colors={colors}
-                  t={t}
-                  onPress={openPaywall}
-                />
-              )}
-
-              {datingProfile.tier === "plus" || datingProfile.tier === "pro" ? (
-                <RecentPassesSection
-                  candidates={recentPassesQuery.data ?? []}
-                  rewindsRemaining={datingProfile.passRewindsRemaining}
-                  isLoading={recentPassesQuery.isPending}
-                  isError={recentPassesQuery.isError}
-                  isUndoing={isUndoingPass}
-                  colors={colors}
-                  t={t}
-                  onRewind={(candidate) => void handleRewindPass(candidate)}
-                  onRetry={() => void recentPassesQuery.refetch()}
-                />
-              ) : (
-                <LockedBenefitCard
-                  title={t("dating.recentPasses")}
-                  body={t("dating.recentPassesPlusHint")}
-                  colors={colors}
-                  t={t}
-                  onPress={openPaywall}
-                />
-              )}
+              <View style={styles.shortcutRow}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t("dating.likesYou")}
+                  testID="dating-likes-shortcut"
+                  onPress={() => setActiveOverlay("likes")}
+                  style={({ pressed }) => [
+                    styles.shortcutCircle,
+                    {
+                      backgroundColor: colors.card,
+                      borderColor: colors.border,
+                      opacity: pressed ? 0.75 : 1,
+                    },
+                  ]}
+                >
+                  <Feather name="heart" size={21} color={colors.primary} />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t("dating.recentPasses")}
+                  testID="dating-passes-shortcut"
+                  onPress={() => setActiveOverlay("passes")}
+                  style={({ pressed }) => [
+                    styles.shortcutCircle,
+                    {
+                      backgroundColor: colors.card,
+                      borderColor: colors.border,
+                      opacity: pressed ? 0.75 : 1,
+                    },
+                  ]}
+                >
+                  <Feather name="rotate-ccw" size={20} color={colors.primary} />
+                </Pressable>
+              </View>
 
               {datingProfile.tier === "pro" &&
               coords &&
@@ -1108,7 +899,9 @@ function DatingScreen() {
                   uid: match.uid,
                   displayName: match.displayName,
                   photoUrl: match.photoUrl,
+                  photoUrls: match.photoUrl ? [match.photoUrl] : [],
                   bio: null,
+                  prompts: [],
                   age: match.age,
                   interests: [],
                   approximateDistanceKm: 1,
@@ -1118,26 +911,99 @@ function DatingScreen() {
             ))
           )}
 
-          <Pressable
-            onPress={handleLeave}
-            style={[styles.leaveButton, { borderColor: colors.border }]}
-          >
-            <Text style={[styles.leaveText, { color: colors.destructive }]}>
-              {t("dating.leave")}
-            </Text>
-          </Pressable>
         </ScrollView>
       )}
 
-      {birthPickerOpen && Platform.OS === "ios" ? (
-        <View style={[styles.datePickerBar, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Pressable onPress={() => setBirthPickerOpen(false)}>
-            <Text style={[styles.secondaryButtonText, { color: colors.primary }]}>
-              {t("common.done")}
-            </Text>
-          </Pressable>
+      <Modal
+        visible={activeOverlay !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setActiveOverlay(null)}
+      >
+        <View style={styles.shortcutModalBackdrop}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            accessibilityRole="button"
+            accessibilityLabel={t("common.close")}
+            onPress={() => setActiveOverlay(null)}
+          />
+          <View
+            style={[
+              styles.modalSheet,
+              {
+                backgroundColor: colors.background,
+                borderColor: colors.border,
+                paddingBottom: Math.max(insets.bottom, 16),
+              },
+            ]}
+          >
+            <View style={styles.modalHeader}>
+              <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
+                {activeOverlay === "likes"
+                  ? t("dating.likesYou")
+                  : t("dating.recentPasses")}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t("common.close")}
+                onPress={() => setActiveOverlay(null)}
+                style={[styles.iconButton, { borderColor: colors.border }]}
+              >
+                <Feather name="x" size={19} color={colors.foreground} />
+              </Pressable>
+            </View>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ gap: 14, paddingBottom: 16 }}
+            >
+              {activeOverlay === "likes" ? (
+                datingProfile?.tier === "pro" ? (
+                  <LikesYouSection
+                    candidates={likesYouQuery.data ?? []}
+                    isLoading={likesYouQuery.isPending}
+                    isError={likesYouQuery.isError}
+                    disabled={isSubmittingSwipe}
+                    colors={colors}
+                    t={t}
+                    onLike={(candidate) => void submitSwipe(candidate, "like")}
+                    onPass={(candidate) => void submitSwipe(candidate, "pass")}
+                    onRetry={() => void likesYouQuery.refetch()}
+                  />
+                ) : (
+                  <LockedBenefitCard
+                    title={t("dating.likesYou")}
+                    body={t("dating.likesYouProHint")}
+                    colors={colors}
+                    t={t}
+                    onPress={openPaywall}
+                  />
+                )
+              ) : datingProfile?.tier === "plus" ||
+                datingProfile?.tier === "pro" ? (
+                <RecentPassesSection
+                  candidates={recentPassesQuery.data ?? []}
+                  rewindsRemaining={datingProfile.passRewindsRemaining}
+                  isLoading={recentPassesQuery.isPending}
+                  isError={recentPassesQuery.isError}
+                  isUndoing={isUndoingPass}
+                  colors={colors}
+                  t={t}
+                  onRewind={(candidate) => void handleRewindPass(candidate)}
+                  onRetry={() => void recentPassesQuery.refetch()}
+                />
+              ) : (
+                <LockedBenefitCard
+                  title={t("dating.recentPasses")}
+                  body={t("dating.recentPassesPlusHint")}
+                  colors={colors}
+                  t={t}
+                  onPress={openPaywall}
+                />
+              )}
+            </ScrollView>
+          </View>
         </View>
-      ) : null}
+      </Modal>
 
       {matchedCandidate ? (
         <MatchModal
@@ -1170,85 +1036,6 @@ function DatingScreen() {
         />
       ) : null}
 
-      {deleteMutation.isPending ? (
-        <View style={[styles.busyOverlay, { backgroundColor: `${colors.background}CC` }]}>
-          <ActivityIndicator color={colors.primary} />
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-function ChoiceChip({
-  label,
-  selected,
-  onPress,
-  colors,
-}: {
-  label: string;
-  selected: boolean;
-  onPress: () => void;
-  colors: ReturnType<typeof useColors>;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      style={[
-        styles.choiceChip,
-        {
-          backgroundColor: selected ? colors.primary : colors.card,
-          borderColor: selected ? colors.primary : colors.border,
-        },
-      ]}
-    >
-      <Text style={[styles.choiceText, { color: selected ? "#fff" : colors.foreground }]}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
-function AgeStepper({
-  label,
-  value,
-  min,
-  max,
-  onChange,
-  colors,
-  t,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  onChange: (value: number) => void;
-  colors: ReturnType<typeof useColors>;
-  t: (key: string, options?: Record<string, unknown>) => string;
-}) {
-  return (
-    <View style={[styles.ageStepper, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <Text style={[styles.ageLabel, { color: colors.mutedForeground }]}>{label}</Text>
-      <View style={styles.ageStepperRow}>
-        <Pressable
-          onPress={() => onChange(Math.max(min, value - 1))}
-          disabled={value <= min}
-          accessibilityLabel={t("dating.decreaseAge")}
-          style={styles.stepButton}
-        >
-          <Feather name="minus" size={16} color={colors.foreground} />
-        </Pressable>
-        <Text style={[styles.ageValue, { color: colors.foreground }]}>{value}</Text>
-        <Pressable
-          onPress={() => onChange(Math.min(max, value + 1))}
-          disabled={value >= max}
-          accessibilityLabel={t("dating.increaseAge")}
-          style={styles.stepButton}
-        >
-          <Feather name="plus" size={16} color={colors.foreground} />
-        </Pressable>
-      </View>
     </View>
   );
 }
@@ -1275,10 +1062,18 @@ function CandidateCard({
   disabled: boolean;
 }) {
   const pan = useRef(new Animated.ValueXY()).current;
+  const [photoIndex, setPhotoIndex] = useState(0);
+  const photoUrls =
+    candidate.photoUrls?.length > 0
+      ? candidate.photoUrls
+      : candidate.photoUrl
+        ? [candidate.photoUrl]
+        : [];
   const onSwipeRef = useRef(onSwipe);
   onSwipeRef.current = onSwipe;
   useEffect(() => {
     pan.setValue({ x: 0, y: 0 });
+    setPhotoIndex(0);
   }, [candidate.uid, pan]);
   const responder = useRef(
     PanResponder.create({
@@ -1338,9 +1133,9 @@ function CandidateCard({
           },
         ]}
       >
-        {candidate.photoUrl ? (
+        {photoUrls.length > 0 ? (
           <Image
-            source={{ uri: candidate.photoUrl }}
+            source={{ uri: photoUrls[photoIndex] }}
             style={styles.candidatePhoto}
             contentFit="cover"
             cachePolicy="memory-disk"
@@ -1350,6 +1145,33 @@ function CandidateCard({
             <Feather name="user" size={64} color={colors.mutedForeground} />
           </View>
         )}
+        {photoUrls.length > 1 ? (
+          <>
+            <View style={styles.photoPageDots} pointerEvents="none">
+              {photoUrls.map((_, index) => (
+                <View
+                  key={`${candidate.uid}-photo-dot-${index}`}
+                  style={[
+                    styles.photoPageDot,
+                    { opacity: index === photoIndex ? 1 : 0.45 },
+                  ]}
+                />
+              ))}
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("dating.nextPhoto", {
+                current: photoIndex + 1,
+                total: photoUrls.length,
+              })}
+              testID="dating-candidate-next-photo"
+              onPress={() => setPhotoIndex((index) => (index + 1) % photoUrls.length)}
+              style={styles.photoNextButton}
+            >
+              <Feather name="chevron-right" size={21} color="#fff" />
+            </Pressable>
+          </>
+        ) : null}
         {candidate.isSpotlight ? (
           <View style={[styles.candidateSpotlight, { backgroundColor: colors.primary }]}>
             <Feather name="star" size={12} color="#fff" />
@@ -1375,6 +1197,16 @@ function CandidateCard({
             <Text style={[styles.candidateBio, { color: colors.mutedForeground }]} numberOfLines={3}>
               {candidate.bio}
             </Text>
+          ) : null}
+          {candidate.prompts?.[0] ? (
+            <View style={[styles.candidatePrompt, { backgroundColor: colors.muted }]}>
+              <Text style={[styles.candidatePromptQuestion, { color: colors.primary }]}>
+                {t(`dating.prompts.${candidate.prompts[0].questionId}`)}
+              </Text>
+              <Text style={[styles.candidatePromptAnswer, { color: colors.foreground }]} numberOfLines={2}>
+                {candidate.prompts[0].answer}
+              </Text>
+            </View>
           ) : null}
           {candidate.interests.length > 0 ? (
             <View style={styles.interestRow}>
@@ -1523,6 +1355,7 @@ function LikesYouCard({
   onLike: () => void;
   onPass: () => void;
 }) {
+  const photoUrl = candidate.photoUrls?.[0] ?? candidate.photoUrl;
   return (
     <View
       style={[
@@ -1530,8 +1363,8 @@ function LikesYouCard({
         { backgroundColor: colors.card, borderColor: colors.border },
       ]}
     >
-      {candidate.photoUrl ? (
-        <Image source={{ uri: candidate.photoUrl }} style={styles.likesPhoto} contentFit="cover" />
+      {photoUrl ? (
+        <Image source={{ uri: photoUrl }} style={styles.likesPhoto} contentFit="cover" />
       ) : (
         <View style={[styles.likesPhoto, styles.likesPhotoPlaceholder, { backgroundColor: colors.muted }]}>
           <Feather name="user" size={32} color={colors.mutedForeground} />
@@ -1592,6 +1425,12 @@ function RecentPassesSection({
   onRetry: () => void;
 }) {
   if (!isLoading && !isError && candidates.length === 0) return null;
+  const firstPhotoByUid = new Map(
+    candidates.map((candidate) => [
+      candidate.uid,
+      candidate.photoUrls?.[0] ?? candidate.photoUrl,
+    ]),
+  );
   return (
     <View style={styles.benefitSection}>
       <View style={styles.matchesHeader}>
@@ -1625,8 +1464,8 @@ function RecentPassesSection({
               { backgroundColor: colors.card, borderColor: colors.border },
             ]}
           >
-            {candidate.photoUrl ? (
-              <Image source={{ uri: candidate.photoUrl }} style={styles.recentPassPhoto} contentFit="cover" />
+            {firstPhotoByUid.get(candidate.uid) ? (
+              <Image source={{ uri: firstPhotoByUid.get(candidate.uid)! }} style={styles.recentPassPhoto} contentFit="cover" />
             ) : (
               <View style={[styles.recentPassPhoto, styles.likesPhotoPlaceholder, { backgroundColor: colors.muted }]}>
                 <Feather name="user" size={18} color={colors.mutedForeground} />
@@ -2073,6 +1912,9 @@ const styles = StyleSheet.create({
   candidateCard: { borderRadius: 24, borderWidth: 1, padding: 12, overflow: "hidden" },
   candidatePhoto: { width: "100%", height: 270, borderRadius: 18 },
   candidatePhotoPlaceholder: { width: "100%", height: 270, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  photoPageDots: { position: "absolute", top: 258, alignSelf: "center", flexDirection: "row", gap: 5, zIndex: 3 },
+  photoPageDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#fff" },
+  photoNextButton: { position: "absolute", top: 128, right: 20, zIndex: 4, width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: "#0007" },
   candidateInfo: { paddingHorizontal: 6, paddingTop: 14, paddingBottom: 6, gap: 8 },
   candidateSpotlight: { position: "absolute", top: 20, right: 20, zIndex: 3, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6, flexDirection: "row", alignItems: "center", gap: 5 },
   candidateSpotlightText: { fontFamily: "Inter_600SemiBold", fontSize: 11, color: "#fff" },
@@ -2080,6 +1922,9 @@ const styles = StyleSheet.create({
   candidateName: { flex: 1, fontFamily: "Inter_700Bold", fontSize: 21 },
   distanceBadge: { fontFamily: "Inter_500Medium", fontSize: 12 },
   candidateBio: { fontFamily: "Inter_400Regular", fontSize: 14, lineHeight: 20 },
+  candidatePrompt: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 9, gap: 3 },
+  candidatePromptQuestion: { fontFamily: "Inter_600SemiBold", fontSize: 11 },
+  candidatePromptAnswer: { fontFamily: "Inter_500Medium", fontSize: 13, lineHeight: 18 },
   interestRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 2 },
   interestPill: { overflow: "hidden", borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5, fontFamily: "Inter_500Medium", fontSize: 12 },
   swipeStamp: { position: "absolute", top: 30, zIndex: 2, borderWidth: 3, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6 },
@@ -2115,6 +1960,8 @@ const styles = StyleSheet.create({
   smallAction: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   roundAction: { width: 56, height: 56, borderRadius: 28, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   likeAction: { width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center" },
+  shortcutRow: { flexDirection: "row", justifyContent: "center", gap: 18, marginTop: 14 },
+  shortcutCircle: { width: 52, height: 52, borderWidth: 1, borderRadius: 26, alignItems: "center", justifyContent: "center" },
   matchesHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 16 },
   matchQueryError: { minHeight: 120, padding: 0 },
   sectionTitle: { fontFamily: "Inter_700Bold", fontSize: 18 },
@@ -2123,9 +1970,10 @@ const styles = StyleSheet.create({
   matchName: { fontFamily: "Inter_600SemiBold", fontSize: 15 },
   matchIcon: { padding: 6 },
   matchChat: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center" },
-  leaveButton: { minHeight: 44, borderTopWidth: 1, marginTop: 12, alignItems: "center", justifyContent: "center" },
-  leaveText: { fontFamily: "Inter_600SemiBold", fontSize: 14 },
   modalBackdrop: { ...StyleSheet.absoluteFillObject, zIndex: 10, alignItems: "center", justifyContent: "center", padding: 24 },
+  shortcutModalBackdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "#0008" },
+  modalSheet: { width: "100%", maxWidth: 520, maxHeight: "82%", alignSelf: "center", borderWidth: 1, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 18, gap: 12 },
+  modalHeader: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   matchModal: { width: "100%", maxWidth: 360, borderRadius: 26, borderWidth: 1, padding: 24, alignItems: "center", gap: 14 },
   modalClose: { padding: 10 },
   reportBackdrop: { backgroundColor: "#0008" },
@@ -2143,7 +1991,5 @@ const styles = StyleSheet.create({
   reportActions: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 4 },
   reportCancel: { flex: 1, marginTop: 0 },
   reportSubmit: { flex: 1, marginTop: 0 },
-  datePickerBar: { position: "absolute", bottom: 0, left: 0, right: 0, alignItems: "flex-end", paddingHorizontal: 22, paddingVertical: 16, borderTopWidth: 1 },
-  editCancel: { alignSelf: "flex-end", paddingHorizontal: 8, paddingVertical: 2 },
   busyOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 9, alignItems: "center", justifyContent: "center" },
 });

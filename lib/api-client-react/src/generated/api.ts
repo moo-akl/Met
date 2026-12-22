@@ -79,7 +79,9 @@ import type {
   DatingBlocksResponse,
   DatingCandidatesResponse,
   DatingMatchesResponse,
+  DatingPhotoUploadInput,
   DatingProfileInput,
+  DatingProfilePhoto,
   DatingProfileState,
   DatingReportInput,
   DatingReportResult,
@@ -2683,6 +2685,272 @@ export const useDeleteDatingProfile = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getDeleteDatingProfileMutationOptions(options), queryClient);
+    }
+
+export const getUploadDatingProfilePhotoUrl = () => {
+
+
+
+
+  return `/api/dating/profile/photos`
+}
+
+/**
+ * Free users may keep up to three Dating photos. Plus and Pro users have
+ * no product cap. Photos are moderated, owned by the authenticated user,
+ * and stored separately from the general profile photo.
+ * @summary Upload a moderated Dating profile photo
+ */
+export const uploadDatingProfilePhoto = async (datingPhotoUploadInput: DatingPhotoUploadInput, options?: Parameters<typeof customFetch>[1]): Promise<DatingProfilePhoto> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<DatingProfilePhoto>(getUploadDatingProfilePhotoUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(datingPhotoUploadInput)
+  }
+);}
+
+
+
+
+
+export const getUploadDatingProfilePhotoMutationKey = () => ['uploadDatingProfilePhoto'] as const;
+
+export const getUploadDatingProfilePhotoMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadDatingProfilePhoto>>, TError,UploadDatingProfilePhotoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadDatingProfilePhoto>>, TError,UploadDatingProfilePhotoMutationVariables, TContext> => {
+
+const mutationKey = getUploadDatingProfilePhotoMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadDatingProfilePhoto>>, UploadDatingProfilePhotoMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  uploadDatingProfilePhoto(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadDatingProfilePhotoMutationResult = NonNullable<Awaited<ReturnType<typeof uploadDatingProfilePhoto>>>
+    export type UploadDatingProfilePhotoMutationBody = BodyType<DatingPhotoUploadInput>
+    export type UploadDatingProfilePhotoMutationError = ErrorType<Error>
+    export type UploadDatingProfilePhotoMutationVariables = {data: BodyType<DatingPhotoUploadInput>}
+
+    /**
+ * @summary Upload a moderated Dating profile photo
+ */
+export const useUploadDatingProfilePhoto = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadDatingProfilePhoto>>, TError,UploadDatingProfilePhotoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadDatingProfilePhoto>>,
+        TError,
+        UploadDatingProfilePhotoMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUploadDatingProfilePhotoMutationOptions(options), queryClient);
+    }
+
+export const getGetDatingProfilePhotosUrl = () => {
+
+
+
+
+  return `/api/dating/profile/photos`
+}
+
+/**
+ * @summary List the authenticated user's Dating profile photos
+ */
+export const getDatingProfilePhotos = async ( options?: Parameters<typeof customFetch>[1]): Promise<DatingProfilePhoto[]> => {
+
+  return customFetch<DatingProfilePhoto[]>(getGetDatingProfilePhotosUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDatingProfilePhotosQueryKey = () => {
+    return [
+    `/api/dating/profile/photos`
+    ] as const;
+    }
+
+
+export const getGetDatingProfilePhotosQueryOptions = <TData = Awaited<ReturnType<typeof getDatingProfilePhotos>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingProfilePhotos>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDatingProfilePhotosQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDatingProfilePhotos>>> = ({ signal }) => getDatingProfilePhotos({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDatingProfilePhotos>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDatingProfilePhotosQueryResult = NonNullable<Awaited<ReturnType<typeof getDatingProfilePhotos>>>
+export type GetDatingProfilePhotosQueryError = ErrorType<unknown>
+
+
+export function useGetDatingProfilePhotos<TData = Awaited<ReturnType<typeof getDatingProfilePhotos>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingProfilePhotos>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDatingProfilePhotos>>,
+          TError,
+          Awaited<ReturnType<typeof getDatingProfilePhotos>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDatingProfilePhotos<TData = Awaited<ReturnType<typeof getDatingProfilePhotos>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingProfilePhotos>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDatingProfilePhotos>>,
+          TError,
+          Awaited<ReturnType<typeof getDatingProfilePhotos>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDatingProfilePhotos<TData = Awaited<ReturnType<typeof getDatingProfilePhotos>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingProfilePhotos>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List the authenticated user's Dating profile photos
+ */
+
+export function useGetDatingProfilePhotos<TData = Awaited<ReturnType<typeof getDatingProfilePhotos>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingProfilePhotos>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDatingProfilePhotosQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDeleteDatingProfilePhotoUrl = (photoId: string,) => {
+
+
+
+
+  return `/api/dating/profile/photos/${photoId}`
+}
+
+/**
+ * @summary Delete one Dating profile photo owned by the authenticated user
+ */
+export const deleteDatingProfilePhoto = async (photoId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteDatingProfilePhotoUrl(photoId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteDatingProfilePhotoMutationKey = () => ['deleteDatingProfilePhoto'] as const;
+
+export const getDeleteDatingProfilePhotoMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteDatingProfilePhoto>>, TError,DeleteDatingProfilePhotoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteDatingProfilePhoto>>, TError,DeleteDatingProfilePhotoMutationVariables, TContext> => {
+
+const mutationKey = getDeleteDatingProfilePhotoMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteDatingProfilePhoto>>, DeleteDatingProfilePhotoMutationVariables> = (props) => {
+          const {photoId} = props ?? {};
+
+          return  deleteDatingProfilePhoto(photoId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteDatingProfilePhotoMutationResult = NonNullable<Awaited<ReturnType<typeof deleteDatingProfilePhoto>>>
+
+    export type DeleteDatingProfilePhotoMutationError = ErrorType<Error>
+    export type DeleteDatingProfilePhotoMutationVariables = {photoId: string}
+
+    /**
+ * @summary Delete one Dating profile photo owned by the authenticated user
+ */
+export const useDeleteDatingProfilePhoto = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteDatingProfilePhoto>>, TError,DeleteDatingProfilePhotoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteDatingProfilePhoto>>,
+        TError,
+        DeleteDatingProfilePhotoMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteDatingProfilePhotoMutationOptions(options), queryClient);
     }
 
 export const getGetDatingCandidatesUrl = (params: GetDatingCandidatesParams,) => {

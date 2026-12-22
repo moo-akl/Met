@@ -70,6 +70,7 @@ export type Preferences = {
   notifyEventUpdates: boolean;
   notifyCrownDefense: boolean;
   notifyRewardUpdates: boolean;
+  notifyDatingActivity: boolean;
   autoCleanupDays: AutoCleanupDays;
 };
 
@@ -83,6 +84,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   notifyEventUpdates: true,
   notifyCrownDefense: true,
   notifyRewardUpdates: true,
+  notifyDatingActivity: true,
   autoCleanupDays: 0,
 };
 
@@ -221,6 +223,10 @@ export async function loadPreferences(): Promise<Preferences> {
         typeof parsed.notifyRewardUpdates === "boolean"
           ? parsed.notifyRewardUpdates
           : DEFAULT_PREFERENCES.notifyRewardUpdates,
+      notifyDatingActivity:
+        typeof parsed.notifyDatingActivity === "boolean"
+          ? parsed.notifyDatingActivity
+          : DEFAULT_PREFERENCES.notifyDatingActivity,
       autoCleanupDays: cleanup,
     };
   } catch {

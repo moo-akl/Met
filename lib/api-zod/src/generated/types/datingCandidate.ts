@@ -5,14 +5,18 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { DatingPromptAnswer } from './datingPromptAnswer';
 
 export interface DatingCandidate {
   uid: string;
   displayName: string;
   /** @nullable */
   photoUrl: string | null;
+  photoUrls: string[];
   /** @nullable */
   bio: string | null;
+  /** @maxItems 3 */
+  prompts: DatingPromptAnswer[];
   /**
      * @minimum 18
      * @maximum 100

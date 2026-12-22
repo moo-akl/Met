@@ -409,6 +409,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         notifyWeeklyRecap: preferences.notifyWeeklyRecap,
         notifyCrownDefense: preferences.notifyCrownDefense,
         notifyRewardUpdates: preferences.notifyRewardUpdates,
+        notifyDatingActivity: preferences.notifyDatingActivity,
       })
       .catch(() => {});
   }, [
@@ -422,6 +423,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     preferences.notifyWeeklyRecap,
     preferences.notifyCrownDefense,
     preferences.notifyRewardUpdates,
+    preferences.notifyDatingActivity,
   ]);
 
   const refreshAccountLifecycle = useCallback(async (uidOverride?: string) => {

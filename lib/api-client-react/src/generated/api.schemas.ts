@@ -144,6 +144,27 @@ export const DatingGender = {
   another: 'another',
 } as const;
 
+export type DatingPromptAnswerQuestionId = typeof DatingPromptAnswerQuestionId[keyof typeof DatingPromptAnswerQuestionId];
+
+
+export const DatingPromptAnswerQuestionId = {
+  lookingFor: 'lookingFor',
+  aboutMe: 'aboutMe',
+  perfectDay: 'perfectDay',
+  smallJoy: 'smallJoy',
+  greenFlag: 'greenFlag',
+  askMeAbout: 'askMeAbout',
+} as const;
+
+export interface DatingPromptAnswer {
+  questionId: DatingPromptAnswerQuestionId;
+  /**
+     * @minLength 1
+     * @maxLength 240
+     */
+  answer: string;
+}
+
 export interface DatingProfileInput {
   /** Private date used only for age eligibility and filters. */
   birthDate: string;
@@ -167,6 +188,23 @@ export interface DatingProfileInput {
   maxDistanceKm: number;
   /** User confirms they are at least 18 years old. */
   confirmAdult: boolean;
+  /** @maxItems 3 */
+  prompts?: DatingPromptAnswer[];
+}
+
+export interface DatingProfilePhoto {
+  id: string;
+  photoUrl: string;
+  /** @minimum 0 */
+  position: number;
+}
+
+export interface DatingPhotoUploadInput {
+  /**
+     * @minLength 64
+     * @maxLength 8388608
+     */
+  base64: string;
 }
 
 export interface DatingStatusInput {
@@ -213,6 +251,14 @@ export interface DatingProfileState {
      * @maximum 100
      */
   maxDistanceKm: number;
+  /** @maxItems 3 */
+  prompts: DatingPromptAnswer[];
+  photos: DatingProfilePhoto[];
+  /**
+     * @minimum 3
+     * @nullable
+     */
+  photoLimit: number | null;
   tier: DatingProfileStateTier;
   /** @minimum 0 */
   likesUsed: number;
@@ -244,8 +290,11 @@ export interface DatingCandidate {
   displayName: string;
   /** @nullable */
   photoUrl: string | null;
+  photoUrls: string[];
   /** @nullable */
   bio: string | null;
+  /** @maxItems 3 */
+  prompts: DatingPromptAnswer[];
   /**
      * @minimum 18
      * @maximum 100

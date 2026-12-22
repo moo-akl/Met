@@ -1,5 +1,7 @@
 import { Router, type IRouter } from "express";
-import { and, desc, eq, or, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { z } from "zod";
 import {
   BlockDatingUserBody,
   GetDatingCandidatesResponse,
@@ -20,7 +22,9 @@ import {
   datingBlocksTable,
   datingEntitlementEventsTable,
   datingMatchesTable,
+  datingNearbyNoticesTable,
   datingPresenceTable,
+  datingProfilePhotosTable,
   datingProfilesTable,
   datingSwipesTable,
   db,
@@ -30,7 +34,8 @@ import {
 } from "@workspace/db";
 import { requireUid } from "../middlewares/requireUid";
 import { createUserRateLimiter } from "../middlewares/rateLimit";
-import { adminDb } from "../lib/firebaseAdmin";
+import { adminDb, adminStorage } from "../lib/firebaseAdmin";
+import { moderateImage } from "../lib/contentModeration";
 import { sendPushWithStatus } from "../lib/push";
 import {
   ageOnDate,
@@ -46,6 +51,9 @@ import {
 import { getEffectiveMembershipTier } from "../lib/communityEventCreationQuota";
 import {
   buildDatingEntitlementState,
+  DATING_FREE_PHOTO_LIMIT,
+  canUploadDatingPhoto,
+  getDatingPhotoLimit,
   DATING_DAILY_WINDOW_MS,
   DATING_FREE_DAILY_LIKE_LIMIT,
   DATING_PAID_DAILY_PASS_REWINDS,
@@ -55,6 +63,7 @@ import {
   DATING_SPOTLIGHT_DURATION_MS,
   isDatingPaidTier,
 } from "../lib/datingEntitlements";
+import { getDatingPushCopy } from "../lib/datingPushCopy";
 
 const router: IRouter = Router();
 const datingSwipeLimit = createUserRateLimiter({
@@ -92,6 +101,11 @@ const datingReportLimit = createUserRateLimiter({
   max: 10,
   windowMs: 60 * 60_000,
 });
+const datingPhotoUploadLimit = createUserRateLimiter({
+  name: "dating-photo-upload",
+  max: 8,
+  windowMs: 60 * 60_000,
+});
 
 const EMPTY_STATE = {
   hasProfile: false,
@@ -103,7 +117,149 @@ const EMPTY_STATE = {
   minAge: 18,
   maxAge: 99,
   maxDistanceKm: 50,
+  prompts: [],
+  photos: [],
 };
+
+const DatingPhotoUploadBody = z.object({
+  base64: z.string().min(64).max(8 * 1024 * 1024),
+});
+
+function datingImageType(buffer: Buffer): "jpeg" | "png" | null {
+  if (
+    buffer.length >= 3 &&
+    buffer[0] === 0xff &&
+    buffer[1] === 0xd8 &&
+    buffer[2] === 0xff
+  ) {
+    return "jpeg";
+  }
+  if (
+    buffer.length >= 8 &&
+    buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  ) {
+    return "png";
+  }
+  return null;
+}
+
+async function getDatingProfilePhotos(uid: string) {
+  return db
+    .select({
+      id: datingProfilePhotosTable.id,
+      photoUrl: datingProfilePhotosTable.photoUrl,
+      position: datingProfilePhotosTable.position,
+    })
+    .from(datingProfilePhotosTable)
+    .where(eq(datingProfilePhotosTable.uid, uid))
+    .orderBy(
+      asc(datingProfilePhotosTable.position),
+      asc(datingProfilePhotosTable.createdAt),
+    );
+}
+
+async function addDatingCandidateDetails<
+  T extends { uid: string; photoUrl: string | null },
+>(candidates: T[]) {
+  if (candidates.length === 0) return [];
+  const uids = [...new Set(candidates.map((candidate) => candidate.uid))];
+  const [photos, profileRows] = await Promise.all([
+    db
+      .select({
+        uid: datingProfilePhotosTable.uid,
+        photoUrl: datingProfilePhotosTable.photoUrl,
+        position: datingProfilePhotosTable.position,
+        createdAt: datingProfilePhotosTable.createdAt,
+      })
+      .from(datingProfilePhotosTable)
+      .where(inArray(datingProfilePhotosTable.uid, uids))
+      .orderBy(
+        asc(datingProfilePhotosTable.position),
+        asc(datingProfilePhotosTable.createdAt),
+      ),
+    db
+      .select({
+        uid: datingProfilesTable.uid,
+        prompts: datingProfilesTable.prompts,
+      })
+      .from(datingProfilesTable)
+      .where(inArray(datingProfilesTable.uid, uids)),
+  ]);
+  const photosByUid = new Map<string, string[]>();
+  for (const photo of photos) {
+    const current = photosByUid.get(photo.uid) ?? [];
+    current.push(photo.photoUrl);
+    photosByUid.set(photo.uid, current);
+  }
+  const promptsByUid = new Map(
+    profileRows.map((profile) => [profile.uid, profile.prompts ?? []]),
+  );
+  return candidates.map((candidate) => ({
+    ...candidate,
+    photoUrls:
+      photosByUid.get(candidate.uid) ??
+      (candidate.photoUrl ? [candidate.photoUrl] : []),
+    prompts: promptsByUid.get(candidate.uid) ?? [],
+  }));
+}
+
+async function notifyDatingNearby(uid: string, candidateUids: string[], now: Date) {
+  if (candidateUids.length === 0) return;
+  const peers = await db
+    .select({
+      uid: profilesTable.uid,
+      pushToken: profilesTable.pushToken,
+      notificationPrefs: profilesTable.notificationPrefs,
+      preferredLocale: profilesTable.preferredLocale,
+    })
+    .from(profilesTable)
+    .where(inArray(profilesTable.uid, candidateUids));
+  const peersByUid = new Map(peers.map((peer) => [peer.uid, peer]));
+  const retryAfter = new Date(now.getTime() - 24 * 60 * 60_000);
+
+  await Promise.all(
+    candidateUids.map(async (peerUid) => {
+      const peer = peersByUid.get(peerUid);
+      if (
+        !peer?.pushToken ||
+        peer.notificationPrefs?.notifyDatingActivity === false
+      ) {
+        return;
+      }
+      const uidA = uid < peerUid ? uid : peerUid;
+      const uidB = uid < peerUid ? peerUid : uid;
+      const claimed = await db
+        .insert(datingNearbyNoticesTable)
+        .values({ uidA, uidB, lastSentAt: now })
+        .onConflictDoUpdate({
+          target: [datingNearbyNoticesTable.uidA, datingNearbyNoticesTable.uidB],
+          set: { lastSentAt: now },
+          setWhere: sql`${datingNearbyNoticesTable.lastSentAt} <= ${retryAfter}`,
+        })
+        .returning({
+          uidA: datingNearbyNoticesTable.uidA,
+        });
+      if (claimed.length === 0) return;
+
+      const copy = getDatingPushCopy("nearby", peer.preferredLocale);
+      const result = await sendPushWithStatus(peer.pushToken, {
+        ...copy,
+        data: { type: "dating_nearby" },
+      });
+      if (!result.sent) {
+        await db
+          .delete(datingNearbyNoticesTable)
+          .where(
+            and(
+              eq(datingNearbyNoticesTable.uidA, uidA),
+              eq(datingNearbyNoticesTable.uidB, uidB),
+              eq(datingNearbyNoticesTable.lastSentAt, now),
+            ),
+          );
+      }
+    }),
+  );
+}
 
 function toDateOrNull(value: Date | string | null | undefined): Date | null {
   if (!value) return null;
@@ -208,9 +364,12 @@ async function toDatingState(
     lastSpotlightAt: toDateOrNull(usage?.last_spotlight_at),
     now,
   });
+  const photos = await getDatingProfilePhotos(uid);
   if (!profile) {
     return GetDatingProfileResponse.parse({
       ...EMPTY_STATE,
+      photos,
+      photoLimit: getDatingPhotoLimit(tier),
       ...benefits,
     });
   }
@@ -224,6 +383,9 @@ async function toDatingState(
     minAge: profile.minAge,
     maxAge: profile.maxAge,
     maxDistanceKm: profile.maxDistanceKm,
+    prompts: profile.prompts ?? [],
+    photos,
+    photoLimit: getDatingPhotoLimit(tier),
     ...benefits,
   });
 }
@@ -285,6 +447,7 @@ router.put("/dating/profile", requireUid, async (req, res): Promise<void> => {
       minAge: body.minAge,
       maxAge: body.maxAge,
       maxDistanceKm: body.maxDistanceKm,
+      prompts: body.prompts ?? [],
       isActive,
       updatedAt: now,
     })
@@ -297,6 +460,7 @@ router.put("/dating/profile", requireUid, async (req, res): Promise<void> => {
         minAge: body.minAge,
         maxAge: body.maxAge,
         maxDistanceKm: body.maxDistanceKm,
+        prompts: body.prompts ?? [],
         isActive,
         updatedAt: now,
       },
@@ -304,6 +468,199 @@ router.put("/dating/profile", requireUid, async (req, res): Promise<void> => {
     .returning();
   res.json(await toDatingState(profile, req.uid!, req.accountId));
 });
+
+router.get(
+  "/dating/profile/photos",
+  requireUid,
+  datingDiscoveryLimit,
+  async (req, res): Promise<void> => {
+    res.json(await getDatingProfilePhotos(req.uid!));
+  },
+);
+
+router.post(
+  "/dating/profile/photos",
+  requireUid,
+  datingPhotoUploadLimit,
+  async (req, res): Promise<void> => {
+    const parsed = DatingPhotoUploadBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ message: "Upload a valid photo." });
+      return;
+    }
+    const buffer = Buffer.from(parsed.data.base64, "base64");
+    const imageType = datingImageType(buffer);
+    if (!imageType) {
+      res.status(415).json({
+        message: "Only JPEG and PNG photos are accepted.",
+      });
+      return;
+    }
+
+    let moderation: Awaited<ReturnType<typeof moderateImage>>;
+    try {
+      moderation = await moderateImage(parsed.data.base64, { failClosed: true });
+    } catch (error) {
+      req.log?.warn?.({ error, uid: req.uid }, "Dating photo moderation unavailable");
+      res.status(503).json({
+        message: "Photo safety checks are unavailable. Please try again.",
+      });
+      return;
+    }
+    if (!moderation.safe || moderation.faceCount === 0) {
+      res.status(422).json({
+        message: moderation.safe
+          ? "Use a clear photo showing your face."
+          : moderation.reason,
+      });
+      return;
+    }
+
+    const uid = req.uid!;
+    const now = new Date();
+    const tier = await getDatingMembershipTier(uid, req.accountId, now);
+    const id = randomUUID();
+    const extension = imageType === "png" ? "png" : "jpg";
+    const contentType = imageType === "png" ? "image/png" : "image/jpeg";
+    const objectPath = `dating-profile-photos/${encodeURIComponent(uid)}/${id}.${extension}`;
+    const bucket = adminStorage().bucket();
+    const file = bucket.file(objectPath);
+
+    try {
+      await file.save(buffer, { contentType, resumable: false });
+    } catch (error) {
+      req.log?.error?.({ error, uid }, "Dating photo upload failed");
+      res.status(500).json({ message: "Photo upload failed." });
+      return;
+    }
+
+    let photoUrl: string;
+    try {
+      await file.makePublic();
+      photoUrl = `https://storage.googleapis.com/${bucket.name}/${objectPath}`;
+    } catch {
+      const token = randomUUID();
+      try {
+        await file.setMetadata({
+          cacheControl: "public, max-age=86400",
+          metadata: { firebaseStorageDownloadTokens: token },
+        });
+      } catch (error) {
+        req.log?.error?.({ error, uid }, "Dating photo URL setup failed");
+        await file.delete().catch(() => {});
+        res.status(500).json({ message: "Photo upload failed." });
+        return;
+      }
+      photoUrl =
+        `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/` +
+        `${encodeURIComponent(objectPath)}?alt=media&token=${token}`;
+    }
+
+    try {
+      const saved = await db.transaction(async (tx) => {
+        await tx.execute(sql`
+          SELECT pg_advisory_xact_lock(hashtextextended(${uid}, 0))
+        `);
+        const countResult = await tx.execute<{ count: number | string }>(sql`
+          SELECT COUNT(*)::int AS count
+          FROM dating_profile_photos
+          WHERE uid = ${uid}
+        `);
+        if (
+          !canUploadDatingPhoto(
+            tier,
+            Number(countResult.rows[0]?.count ?? 0),
+          )
+        ) {
+          return null;
+        }
+        const nextPositionResult = await tx.execute<{
+          next_position: number | string;
+        }>(sql`
+          SELECT COALESCE(MAX(position), -1) + 1 AS next_position
+          FROM dating_profile_photos
+          WHERE uid = ${uid}
+        `);
+        const [photo] = await tx
+          .insert(datingProfilePhotosTable)
+          .values({
+            id,
+            uid,
+            photoUrl,
+            objectPath,
+            position: Number(nextPositionResult.rows[0]?.next_position ?? 0),
+            createdAt: now,
+          })
+          .returning({
+            id: datingProfilePhotosTable.id,
+            photoUrl: datingProfilePhotosTable.photoUrl,
+            position: datingProfilePhotosTable.position,
+          });
+        return photo;
+      });
+      if (!saved) {
+        await file.delete().catch(() => {});
+        res.status(403).json({
+          code: "DATING_PHOTO_LIMIT",
+          message: "Free Dating profiles can add up to three photos.",
+          limit: DATING_FREE_PHOTO_LIMIT,
+        });
+        return;
+      }
+      res.status(201).json(saved);
+    } catch (error) {
+      await file.delete().catch(() => {});
+      req.log?.error?.({ error, uid }, "Dating photo record could not be saved");
+      res.status(500).json({ message: "Photo upload failed." });
+    }
+  },
+);
+
+router.delete(
+  "/dating/profile/photos/:photoId",
+  requireUid,
+  datingPhotoUploadLimit,
+  async (req, res): Promise<void> => {
+    const photoId = z.string().uuid().safeParse(req.params.photoId);
+    if (!photoId.success) {
+      res.status(404).json({ message: "Dating photo not found." });
+      return;
+    }
+    const [photo] = await db
+      .select({
+        id: datingProfilePhotosTable.id,
+        objectPath: datingProfilePhotosTable.objectPath,
+      })
+      .from(datingProfilePhotosTable)
+      .where(
+        and(
+          eq(datingProfilePhotosTable.id, photoId.data),
+          eq(datingProfilePhotosTable.uid, req.uid!),
+        ),
+      )
+      .limit(1);
+    if (!photo) {
+      res.status(404).json({ message: "Dating photo not found." });
+      return;
+    }
+    await db
+      .delete(datingProfilePhotosTable)
+      .where(
+        and(
+          eq(datingProfilePhotosTable.id, photo.id),
+          eq(datingProfilePhotosTable.uid, req.uid!),
+        ),
+      );
+    await adminStorage()
+      .bucket()
+      .file(photo.objectPath)
+      .delete()
+      .catch((error) => {
+        req.log?.warn?.({ error, uid: req.uid }, "Dating photo storage cleanup failed");
+      });
+    res.status(204).send();
+  },
+);
 
 router.patch("/dating/profile", requireUid, async (req, res): Promise<void> => {
   const parsed = UpdateDatingStatusBody.safeParse(req.body);
@@ -339,6 +696,10 @@ router.delete("/dating/profile", requireUid, async (req, res): Promise<void> => 
         or(eq(datingMatchesTable.uidA, uid), eq(datingMatchesTable.uidB, uid)),
       ),
     );
+  const photoRows = await db
+    .select({ objectPath: datingProfilePhotosTable.objectPath })
+    .from(datingProfilePhotosTable)
+    .where(eq(datingProfilePhotosTable.uid, uid));
 
   try {
     await Promise.all(
@@ -379,8 +740,30 @@ router.delete("/dating/profile", requireUid, async (req, res): Promise<void> => 
         ),
       );
     await tx.delete(datingPresenceTable).where(eq(datingPresenceTable.uid, uid));
+    await tx
+      .delete(datingProfilePhotosTable)
+      .where(eq(datingProfilePhotosTable.uid, uid));
+    await tx
+      .delete(datingNearbyNoticesTable)
+      .where(
+        or(
+          eq(datingNearbyNoticesTable.uidA, uid),
+          eq(datingNearbyNoticesTable.uidB, uid),
+        ),
+      );
     await tx.delete(datingProfilesTable).where(eq(datingProfilesTable.uid, uid));
   });
+  await Promise.all(
+    photoRows.map(({ objectPath }) =>
+      adminStorage()
+        .bucket()
+        .file(objectPath)
+        .delete()
+        .catch((error) => {
+          req.log?.warn?.({ error, uid }, "Dating photo storage cleanup failed");
+        }),
+    ),
+  );
   res.status(204).send();
 });
 
@@ -556,7 +939,7 @@ router.get(
     LIMIT 100
   `);
 
-  const response = rows.rows.map((row) => ({
+  const response = await addDatingCandidateDetails(rows.rows.map((row) => ({
     uid: row.uid,
     displayName: row.display_name,
     photoUrl: row.photo_url,
@@ -565,7 +948,14 @@ router.get(
     age: Number(row.age),
     approximateDistanceKm: approximateDistanceKm(Number(row.distance_m)),
     isSpotlight: row.is_spotlight,
-  }));
+  })));
+  void notifyDatingNearby(
+    uid,
+    response.slice(0, 3).map((candidate) => candidate.uid),
+    now,
+  ).catch((error) => {
+    req.log?.warn?.({ error, uid }, "Dating nearby notifications could not be sent");
+  });
   res.json(GetDatingCandidatesResponse.parse(response));
   },
 );
@@ -685,16 +1075,18 @@ router.get("/dating/likes", requireUid, datingDiscoveryLimit, async (req, res): 
   `);
   res.json(
     GetDatingCandidatesResponse.parse(
-      rows.rows.map((row) => ({
-        uid: row.uid,
-        displayName: row.display_name,
-        photoUrl: row.photo_url,
-        bio: row.bio,
-        interests: row.interests ?? [],
-        age: Number(row.age),
-        approximateDistanceKm: approximateDistanceKm(Number(row.distance_m)),
-        isSpotlight: row.is_spotlight,
-      })),
+      await addDatingCandidateDetails(
+        rows.rows.map((row) => ({
+          uid: row.uid,
+          displayName: row.display_name,
+          photoUrl: row.photo_url,
+          bio: row.bio,
+          interests: row.interests ?? [],
+          age: Number(row.age),
+          approximateDistanceKm: approximateDistanceKm(Number(row.distance_m)),
+          isSpotlight: row.is_spotlight,
+        })),
+      ),
     ),
   );
 });
@@ -827,16 +1219,18 @@ router.get("/dating/recent-passes", requireUid, datingDiscoveryLimit, async (req
   `);
   res.json(
     GetDatingCandidatesResponse.parse(
-      rows.rows.map((row) => ({
-        uid: row.uid,
-        displayName: row.display_name,
-        photoUrl: row.photo_url,
-        bio: row.bio,
-        interests: row.interests ?? [],
-        age: Number(row.age),
-        approximateDistanceKm: approximateDistanceKm(Number(row.distance_m)),
-        isSpotlight: row.is_spotlight,
-      })),
+      await addDatingCandidateDetails(
+        rows.rows.map((row) => ({
+          uid: row.uid,
+          displayName: row.display_name,
+          photoUrl: row.photo_url,
+          bio: row.bio,
+          interests: row.interests ?? [],
+          age: Number(row.age),
+          approximateDistanceKm: approximateDistanceKm(Number(row.distance_m)),
+          isSpotlight: row.is_spotlight,
+        })),
+      ),
     ),
   );
 });
@@ -1090,7 +1484,12 @@ router.post(
         )
         .limit(1);
       if (!reverseLike) {
-        return { available: true as const, matched: false, createdMatch: false };
+        return {
+          available: true as const,
+          matched: false,
+          createdMatch: false,
+          notifyLike: isNewLike,
+        };
       }
 
       const uidA = actorUid < targetUid ? actorUid : targetUid;
@@ -1110,7 +1509,12 @@ router.post(
         .limit(1);
       if (previousMatch?.status === "ended") {
         if (!previousMatch.endedAt) {
-          return { available: true as const, matched: false, createdMatch: false };
+          return {
+            available: true as const,
+            matched: false,
+            createdMatch: false,
+            notifyLike: isNewLike,
+          };
         }
         const freshLikes = await tx.execute<{ fresh: boolean }>(sql`
           SELECT
@@ -1132,7 +1536,12 @@ router.post(
             ) AS fresh
         `);
         if (!freshLikes.rows[0]?.fresh) {
-          return { available: true as const, matched: false, createdMatch: false };
+          return {
+            available: true as const,
+            matched: false,
+            createdMatch: false,
+            notifyLike: isNewLike,
+          };
         }
       }
       const matchedAt = new Date();
@@ -1192,6 +1601,7 @@ router.post(
             uid: profilesTable.uid,
             pushToken: profilesTable.pushToken,
             notificationPrefs: profilesTable.notificationPrefs,
+            preferredLocale: profilesTable.preferredLocale,
           })
           .from(profilesTable)
           .where(
@@ -1212,14 +1622,15 @@ router.post(
               recipientUid === outcome.uidA ? outcome.uidB : outcome.uidA;
             if (
               !recipient?.pushToken ||
+              recipient.notificationPrefs?.notifyDatingActivity === false ||
               recipient.notificationPrefs?.notifyChat === false
             ) {
               return;
             }
 
+            const copy = getDatingPushCopy("match", recipient.preferredLocale);
             await sendPushWithStatus(recipient.pushToken, {
-              title: "It's a match!",
-              body: "You both liked each other. Start chatting on Met.",
+              ...copy,
               data: {
                 type: "dating_match",
                 chatPeerUid: peerUid,
@@ -1231,6 +1642,34 @@ router.post(
         req.log?.warn?.(
           { error, uidA: outcome.uidA, uidB: outcome.uidB },
           "Dating match notifications could not be prepared",
+        );
+      }
+    }
+    if (!outcome.matched && "notifyLike" in outcome && outcome.notifyLike) {
+      try {
+        const [recipient] = await db
+          .select({
+            pushToken: profilesTable.pushToken,
+            notificationPrefs: profilesTable.notificationPrefs,
+            preferredLocale: profilesTable.preferredLocale,
+          })
+          .from(profilesTable)
+          .where(eq(profilesTable.uid, targetUid))
+          .limit(1);
+        if (
+          recipient?.pushToken &&
+          recipient.notificationPrefs?.notifyDatingActivity !== false
+        ) {
+          const copy = getDatingPushCopy("like", recipient.preferredLocale);
+          await sendPushWithStatus(recipient.pushToken, {
+            ...copy,
+            data: { type: "dating_like" },
+          });
+        }
+      } catch (error) {
+        req.log?.warn?.(
+          { error, targetUid },
+          "Dating like notification could not be sent",
         );
       }
     }

@@ -149,7 +149,9 @@ export default function TabLayout() {
         name="dating"
         options={{
           title: t("tabs.dating"),
-          tabBarIcon: ({ color }) => <Feather name="heart" size={22} color={color} />,
+          tabBarIcon: () => (
+            <Feather name="heart" size={22} color={colors.primary} />
+          ),
         }}
       />
       <Tabs.Screen

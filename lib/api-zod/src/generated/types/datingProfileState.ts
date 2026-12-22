@@ -6,7 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { DatingGender } from './datingGender';
+import type { DatingProfilePhoto } from './datingProfilePhoto';
 import type { DatingProfileStateTier } from './datingProfileStateTier';
+import type { DatingPromptAnswer } from './datingPromptAnswer';
 
 export interface DatingProfileState {
   hasProfile: boolean;
@@ -39,6 +41,14 @@ export interface DatingProfileState {
      * @maximum 100
      */
   maxDistanceKm: number;
+  /** @maxItems 3 */
+  prompts: DatingPromptAnswer[];
+  photos: DatingProfilePhoto[];
+  /**
+     * @minimum 3
+     * @nullable
+     */
+  photoLimit: number | null;
   tier: DatingProfileStateTier;
   /** @minimum 0 */
   likesUsed: number;

@@ -1,12 +1,27 @@
 export type DatingMembershipTier = "free" | "plus" | "pro";
 
 export const DATING_FREE_DAILY_LIKE_LIMIT = 15;
+export const DATING_FREE_PHOTO_LIMIT = 3;
 export const DATING_PAID_DAILY_PASS_REWINDS = 5;
 export const DATING_SPOTLIGHT_DURATION_MS = 30 * 60_000;
 export const DATING_SPOTLIGHT_COOLDOWN_MS = 7 * 24 * 60 * 60_000;
 export const DATING_PAID_PASS_LOOKBACK_MS = 7 * 24 * 60 * 60_000;
 export const DATING_PASS_UNDO_WINDOW_MS = 10 * 60_000;
 export const DATING_DAILY_WINDOW_MS = 24 * 60 * 60_000;
+
+export function getDatingPhotoLimit(
+  tier: DatingMembershipTier,
+): number | null {
+  return tier === "free" ? DATING_FREE_PHOTO_LIMIT : null;
+}
+
+export function canUploadDatingPhoto(
+  tier: DatingMembershipTier,
+  currentPhotoCount: number,
+): boolean {
+  const limit = getDatingPhotoLimit(tier);
+  return limit === null || currentPhotoCount < limit;
+}
 
 export type DatingEntitlementState = {
   tier: DatingMembershipTier;
