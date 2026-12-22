@@ -259,6 +259,7 @@ export const en = {
     likesRemaining: "{{count}} likes left in your 24-hour window.",
     likesLimitTitle: "You're out of free likes",
     likesLimitBody: "Free includes 15 likes every 24 hours. Plus and Pro have unlimited likes.",
+    likesResetAt: "Next free like available at your local time: {{time}}.",
     likesYou: "Likes you",
     likesYouEmpty: "No new likes yet.",
     likesYouProHint: "See who liked you with Met Pro.",

@@ -1,4 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { PgDialect } from "drizzle-orm/pg-core";
 
 const mocks = vi.hoisted(() => {
   const chain = {
@@ -17,6 +18,9 @@ const mocks = vi.hoisted(() => {
       expiryDate: Date;
     }>,
     likeCount: 0,
+    countStoredLikes: false,
+    rowLockTail: Promise.resolve(),
+    transactionQueries: [] as unknown[],
     swipes: new Map<
       string,
       { direction: string; id: number; createdAt?: Date }
@@ -90,6 +94,7 @@ import request from "supertest";
 import app from "../app";
 import { removeDatingMatchMirror } from "../lib/datingMirror";
 import { logger } from "../lib/logger";
+import { DATING_DAILY_WINDOW_MS } from "../lib/datingEntitlements";
 
 beforeAll(() => {
   delete process.env["REDIS_URL"];
@@ -100,6 +105,9 @@ beforeEach(() => {
   mocks.selectedTable = null;
   mocks.subscriptionRows = [];
   mocks.likeCount = 0;
+  mocks.countStoredLikes = false;
+  mocks.rowLockTail = Promise.resolve();
+  mocks.transactionQueries = [];
   mocks.chain.from.mockImplementation((table: unknown) => {
     mocks.selectedTable = table;
     return mocks.chain;
@@ -130,19 +138,46 @@ beforeEach(() => {
   mocks.db.transaction.mockImplementation(async (callback) => {
     let executeCount = 0;
     let selectCount = 0;
+    let transactionActorUid = "";
+    let transactionTargetUid = "";
+    let releaseProfileLock = () => {};
     const tx = {
-      execute: vi.fn(async () => {
+      execute: vi.fn(async (statement: unknown) => {
+        mocks.transactionQueries.push(statement);
         executeCount += 1;
         if (executeCount === 1) {
+          const query = getSqlQuery(statement);
+          transactionActorUid = String(query.params[0]);
+          transactionTargetUid = String(query.params[1]);
+          if (/FOR UPDATE/i.test(query.sql)) {
+            releaseProfileLock = await acquireProfileLock();
+          }
           return {
             rows: [
-              { uid: mocks.actorUid, is_active: true },
-              { uid: mocks.targetUid, is_active: true },
+              { uid: transactionActorUid, is_active: true },
+              { uid: transactionTargetUid, is_active: true },
             ],
           };
         }
         if (executeCount === 3) {
-          return { rows: [{ used: mocks.likeCount }] };
+          if (!mocks.countStoredLikes) {
+            return { rows: [{ used: mocks.likeCount }] };
+          }
+          const query = getSqlQuery(statement);
+          const actorUid = String(query.params[0]);
+          const windowStart = new Date(query.params[1] as Date);
+          const includesBoundary = /created_at\s*>=/i.test(query.sql);
+          const used = [...mocks.swipes.entries()].filter(([key, swipe]) => {
+            if (!key.startsWith(`${actorUid}>`) || swipe.direction !== "like") {
+              return false;
+            }
+            const createdAt = swipe.createdAt;
+            if (!createdAt) return false;
+            return includesBoundary
+              ? createdAt.getTime() >= windowStart.getTime()
+              : createdAt.getTime() > windowStart.getTime();
+          }).length;
+          return { rows: [{ used }] };
         }
         return { rows: [{ compatible: true }] };
       }),
@@ -150,19 +185,23 @@ beforeEach(() => {
         selectCount += 1;
         let results: unknown[] = [];
         if (selectCount === 2) {
-          const swipe = mocks.swipes.get(`${mocks.actorUid}>${mocks.targetUid}`);
+          const swipe = mocks.swipes.get(
+            `${transactionActorUid}>${transactionTargetUid}`,
+          );
           results = swipe
             ? [{ direction: swipe.direction, createdAt: swipe.createdAt }]
             : [];
         } else if (selectCount === 3) {
-          const reverse = mocks.swipes.get(`${mocks.targetUid}>${mocks.actorUid}`);
+          const reverse = mocks.swipes.get(
+            `${transactionTargetUid}>${transactionActorUid}`,
+          );
           results =
             reverse?.direction === "like"
               ? [{ id: reverse.id, createdAt: new Date("2026-12-21T00:00:00.000Z") }]
               : [];
         } else if (selectCount === 4 || selectCount === 5) {
-          const uidA = [mocks.actorUid, mocks.targetUid].sort()[0]!;
-          const uidB = [mocks.actorUid, mocks.targetUid].sort()[1]!;
+          const uidA = [transactionActorUid, transactionTargetUid].sort()[0]!;
+          const uidB = [transactionActorUid, transactionTargetUid].sort()[1]!;
           const match = mocks.matches.get(`${uidA}|${uidB}`);
           results = match ? [match] : [];
         }
@@ -230,7 +269,11 @@ beforeEach(() => {
         },
       })),
     };
-    return callback(tx);
+    try {
+      return await callback(tx);
+    } finally {
+      releaseProfileLock();
+    }
   });
 });
 
@@ -272,6 +315,61 @@ function configureDatingDiscoveryDb(options: {
   mocks.db.execute.mockResolvedValue({
     rows: options.candidateRows ?? [],
   } as never);
+}
+
+function getSqlText(statement: unknown): string {
+  return getSqlQuery(statement).sql;
+}
+
+function getSqlQuery(statement: unknown) {
+  return new PgDialect().sqlToQuery(statement as never);
+}
+
+async function acquireProfileLock(): Promise<() => void> {
+  const previous = mocks.rowLockTail;
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  mocks.rowLockTail = previous.then(() => held);
+  await previous;
+  return release;
+}
+
+function configureStoredLikeStatsMock() {
+  mocks.countStoredLikes = true;
+  mocks.db.execute.mockImplementation(async (statement: unknown) => {
+    const query = getSqlQuery(statement);
+    if (!/AS likes_used/i.test(query.sql)) return { rows: [] };
+    const uid = String(query.params[0]);
+    const windowStart = new Date(query.params[1] as Date);
+    const likeWindowSql = query.sql.split("AS likes_used")[0] ?? query.sql;
+    const includesBoundary = /created_at\s*>=/i.test(likeWindowSql);
+    const activeLikes = [...mocks.swipes.entries()]
+      .filter(([key, swipe]) => {
+        if (!key.startsWith(`${uid}>`) || swipe.direction !== "like") {
+          return false;
+        }
+        const createdAt = swipe.createdAt;
+        if (!createdAt) return false;
+        return includesBoundary
+          ? createdAt.getTime() >= windowStart.getTime()
+          : createdAt.getTime() > windowStart.getTime();
+      })
+      .map(([, swipe]) => swipe.createdAt!)
+      .sort((left, right) => left.getTime() - right.getTime());
+    return {
+      rows: [
+        {
+          likes_used: activeLikes.length,
+          first_like_at: activeLikes[0] ?? null,
+          rewinds_used: 0,
+          spotlight_expires_at: null,
+          last_spotlight_at: null,
+        },
+      ],
+    };
+  });
 }
 
 describe("Dating API safety checks", () => {
@@ -439,6 +537,122 @@ describe("Dating API safety checks", () => {
     expect(mocks.swipes.size).toBe(0);
   });
 
+  it("uses the profile's next reset timestamp as the exact Free-like boundary", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const firstLikeAt = new Date("2026-12-21T12:00:00.000Z");
+    const resetAt = new Date(firstLikeAt.getTime() + DATING_DAILY_WINDOW_MS);
+    vi.setSystemTime(new Date(resetAt.getTime() - 1));
+    const actorUid = "dating-reset-user";
+    configureStoredLikeStatsMock();
+
+    for (let index = 0; index < 15; index += 1) {
+      const createdAt = new Date(firstLikeAt.getTime() + index * 60_000);
+      mocks.swipes.set(`${actorUid}>old-target-${index}`, {
+        direction: "like",
+        id: index + 1,
+        createdAt,
+      });
+    }
+
+    try {
+      const profile = await request(app)
+        .get("/api/dating/profile")
+        .set("x-met-uid", actorUid);
+      expect(profile.status).toBe(200);
+      expect(profile.body).toMatchObject({
+        likesUsed: 15,
+        likesRemaining: 0,
+        likesResetAt: resetAt.toISOString(),
+      });
+
+      const beforeReset = await request(app)
+        .post("/api/dating/swipes")
+        .set("x-met-uid", actorUid)
+        .send({ targetUid: "new-target-before-reset", direction: "like" });
+      expect(beforeReset.status).toBe(429);
+
+      vi.setSystemTime(resetAt);
+      const profileAtReset = await request(app)
+        .get("/api/dating/profile")
+        .set("x-met-uid", actorUid);
+      expect(profileAtReset.status).toBe(200);
+      expect(profileAtReset.body).toMatchObject({
+        likesUsed: 14,
+        likesRemaining: 1,
+        likesResetAt: new Date(
+          firstLikeAt.getTime() + 60_000 + DATING_DAILY_WINDOW_MS,
+        ).toISOString(),
+      });
+
+      const atReset = await request(app)
+        .post("/api/dating/swipes")
+        .set("x-met-uid", actorUid)
+        .send({ targetUid: "new-target-at-reset", direction: "like" });
+      expect(atReset.status).toBe(200);
+      expect(mocks.swipes.get(`${actorUid}>new-target-at-reset`)?.direction).toBe(
+        "like",
+      );
+
+      const repeatedBoundaryLike = await request(app)
+        .post("/api/dating/swipes")
+        .set("x-met-uid", actorUid)
+        .send({ targetUid: "old-target-0", direction: "like" });
+      expect(repeatedBoundaryLike.status).toBe(429);
+      expect(mocks.swipes.get(`${actorUid}>old-target-0`)?.createdAt).toEqual(
+        firstLikeAt,
+      );
+
+      const swipeLimitSql = mocks.transactionQueries
+        .map(getSqlText)
+        .find((query) => /AS used/i.test(query));
+      expect(swipeLimitSql).toMatch(/created_at\s*>\s*\$\d+/i);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("serializes concurrent Free likes so the 15-like limit cannot be exceeded", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const now = new Date("2026-12-22T12:00:00.000Z");
+    vi.setSystemTime(now);
+    const actorUid = "dating-concurrent-user";
+    mocks.countStoredLikes = true;
+    for (let index = 0; index < 14; index += 1) {
+      mocks.swipes.set(`${actorUid}>existing-target-${index}`, {
+        direction: "like",
+        id: index + 1,
+        createdAt: new Date(now.getTime() - (index + 1) * 60_000),
+      });
+    }
+
+    try {
+      const [first, second] = await Promise.all([
+        request(app)
+          .post("/api/dating/swipes")
+          .set("x-met-uid", actorUid)
+          .send({ targetUid: "concurrent-target-a", direction: "like" }),
+        request(app)
+          .post("/api/dating/swipes")
+          .set("x-met-uid", actorUid)
+          .send({ targetUid: "concurrent-target-b", direction: "like" }),
+      ]);
+
+      expect([first.status, second.status].sort()).toEqual([200, 429]);
+      const activeLikes = [...mocks.swipes.entries()].filter(
+        ([key, swipe]) =>
+          key.startsWith(`${actorUid}>`) && swipe.direction === "like",
+      );
+      expect(activeLikes).toHaveLength(15);
+      expect(
+        mocks.transactionQueries.some((statement) =>
+          /FOR UPDATE/i.test(getSqlText(statement)),
+        ),
+      ).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each(["plus", "pro"] as const)(
     "does not apply the Free like limit to active %s members",
     async (tier) => {
@@ -461,6 +675,74 @@ describe("Dating API safety checks", () => {
       expect(mocks.swipes.get("dating-user-a>dating-user-b")?.direction).toBe("like");
     },
   );
+
+  it("applies the Free limit to recent likes after a paid plan expires", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const now = new Date("2026-12-22T12:00:00.000Z");
+    vi.setSystemTime(now);
+    const actorUid = "dating-expired-plan-user";
+    const oldestLikeAt = new Date(now.getTime() - 2 * 60 * 60_000);
+    configureStoredLikeStatsMock();
+
+    for (let index = 0; index < 16; index += 1) {
+      mocks.swipes.set(`${actorUid}>paid-plan-target-${index}`, {
+        direction: "like",
+        id: index + 1,
+        createdAt: new Date(oldestLikeAt.getTime() + index * 60_000),
+      });
+    }
+
+    try {
+      mocks.subscriptionRows = [
+        {
+          tier: "plus",
+          status: "active",
+          expiryDate: new Date(now.getTime() + 30 * DATING_DAILY_WINDOW_MS),
+        },
+      ];
+      const paidProfile = await request(app)
+        .get("/api/dating/profile")
+        .set("x-met-uid", actorUid);
+      expect(paidProfile.status).toBe(200);
+      expect(paidProfile.body).toMatchObject({
+        tier: "plus",
+        likesUsed: 16,
+        likesLimit: null,
+        likesRemaining: null,
+      });
+
+      mocks.subscriptionRows = [
+        {
+          tier: "plus",
+          status: "active",
+          expiryDate: new Date(now.getTime() - 1),
+        },
+      ];
+      const freeProfile = await request(app)
+        .get("/api/dating/profile")
+        .set("x-met-uid", actorUid);
+      expect(freeProfile.status).toBe(200);
+      expect(freeProfile.body).toMatchObject({
+        tier: "free",
+        likesUsed: 16,
+        likesLimit: 15,
+        likesRemaining: 0,
+        likesResetAt: new Date(
+          oldestLikeAt.getTime() + DATING_DAILY_WINDOW_MS,
+        ).toISOString(),
+      });
+
+      const like = await request(app)
+        .post("/api/dating/swipes")
+        .set("x-met-uid", actorUid)
+        .send({ targetUid: "after-expiry-target", direction: "like" });
+      expect(like.status).toBe(429);
+      expect(like.body.code).toBe("DATING_DAILY_LIKE_LIMIT");
+      expect(mocks.swipes.has(`${actorUid}>after-expiry-target`)).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it("keeps Likes You and Spotlight Pro-only", async () => {
     mocks.subscriptionRows = [

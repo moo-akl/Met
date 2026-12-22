@@ -109,6 +109,7 @@ const datingPhotoUploadLimit = createUserRateLimiter({
 
 const EMPTY_STATE = {
   hasProfile: false,
+  bio: "",
   isActive: false,
   birthDate: null,
   age: null,
@@ -319,14 +320,14 @@ async function toDatingState(
         FROM dating_swipes
         WHERE actor_uid = ${uid}
           AND direction = 'like'
-          AND created_at >= ${windowStart}
+          AND created_at > ${windowStart}
       ) AS likes_used,
       (
         SELECT MIN(created_at)
         FROM dating_swipes
         WHERE actor_uid = ${uid}
           AND direction = 'like'
-          AND created_at >= ${windowStart}
+          AND created_at > ${windowStart}
       ) AS first_like_at,
       (
         SELECT COUNT(*)::int
@@ -1412,14 +1413,14 @@ router.post(
         (!existing ||
           existing.direction === "undone" ||
           (existing.direction === "like" &&
-            (!existing.createdAt || existing.createdAt < likeWindowStart)));
+            (!existing.createdAt || existing.createdAt <= likeWindowStart)));
       if (isNewLike && tier === "free") {
         const likeUsage = await tx.execute<{ used: number | string }>(sql`
           SELECT COUNT(*)::int AS used
           FROM dating_swipes
           WHERE actor_uid = ${actorUid}
             AND direction = 'like'
-            AND created_at >= ${likeWindowStart}
+            AND created_at > ${likeWindowStart}
         `);
         const used = Number(likeUsage.rows[0]?.used ?? 0);
         if (used >= DATING_FREE_DAILY_LIKE_LIMIT) {

@@ -247,6 +247,7 @@ export const ar: LocaleTree = {
     likesRemaining: "تبقّى {{count}} إعجابًا خلال 24 ساعة.",
     likesLimitTitle: "انتهت الإعجابات المجانية",
     likesLimitBody: "تتضمن الخطة المجانية 15 إعجابًا كل 24 ساعة. تمنحك Plus وPro إعجابات غير محدودة.",
+    likesResetAt: "يتاح الإعجاب المجاني التالي حسب توقيتك المحلي: {{time}}.",
     likesYou: "من أعجبوا بك",
     likesYouEmpty: "لا توجد إعجابات جديدة بعد.",
     likesYouProHint: "اعرف من أعجب بك مع Met Pro.",

@@ -248,6 +248,7 @@ export const th = {
     "likesRemaining": "เหลือการกดถูกใจ {{count}} ครั้งใน 24 ชั่วโมง",
     "likesLimitTitle": "คุณใช้สิทธิ์ถูกใจฟรีครบแล้ว",
     "likesLimitBody": "บัญชีฟรีกดถูกใจได้ 15 ครั้งในทุก 24 ชั่วโมง ส่วน Plus และ Pro กดได้ไม่จำกัด",
+    "likesResetAt": "กดถูกใจฟรีครั้งถัดไปได้ตามเวลาท้องถิ่นของคุณ: {{time}}",
     "likesYou": "คนที่ถูกใจคุณ",
     "likesYouEmpty": "ยังไม่มีคนถูกใจใหม่",
     "likesYouProHint": "ดูว่าใครถูกใจคุณได้ด้วย Met Pro",

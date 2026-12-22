@@ -52,6 +52,11 @@ import { useApp } from "@/contexts/AppContext";
 import { useColors } from "@/hooks/useColors";
 import { useT } from "@/lib/i18n";
 import {
+  buildDatingLikeLimitMessage,
+  getDatingLikeLimitButtons,
+  isDatingLikeLimitReached,
+} from "@/lib/datingLikeLimit";
+import {
   DATING_CANDIDATES_QUERY_KEY,
   DATING_LIKES_QUERY_KEY,
   DATING_RECENT_PASSES_QUERY_KEY,
@@ -73,7 +78,7 @@ function DatingScreen() {
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { t } = useT();
+  const { t, lang } = useT();
   const { authedUid } = useApp();
   const queryClient = useQueryClient();
   const [permission, requestPermission] = Location.useForegroundPermissions();
@@ -115,6 +120,28 @@ function DatingScreen() {
       return undefined;
     }, [authedUid, profileQuery.refetch]),
   );
+  useEffect(() => {
+    if (
+      datingProfile?.tier !== "free" ||
+      datingProfile.likesRemaining !== 0 ||
+      !datingProfile.likesResetAt
+    ) {
+      return;
+    }
+    const resetAt = Date.parse(datingProfile.likesResetAt);
+    const delay = resetAt - Date.now();
+    if (!Number.isFinite(resetAt) || delay <= 0) return;
+
+    const timeout = setTimeout(() => {
+      void profileQuery.refetch();
+    }, delay + 1000);
+    return () => clearTimeout(timeout);
+  }, [
+    datingProfile?.likesRemaining,
+    datingProfile?.likesResetAt,
+    datingProfile?.tier,
+    profileQuery.refetch,
+  ]);
 
   const candidatesQuery = useQuery({
     queryKey: [
@@ -269,12 +296,26 @@ function DatingScreen() {
   const openPaywall = useCallback(() => {
     router.push("/paywall");
   }, [router]);
-  const showLikeLimit = useCallback(() => {
-    Alert.alert(t("dating.likesLimitTitle"), t("dating.likesLimitBody"), [
-      { text: t("common.notNow"), style: "cancel" },
-      { text: t("common.upgrade"), onPress: openPaywall },
-    ]);
-  }, [openPaywall, t]);
+  const showLikeLimit = useCallback(
+    (resetAt = datingProfile?.likesResetAt) => {
+      const body = buildDatingLikeLimitMessage(
+        t("dating.likesLimitBody"),
+        resetAt,
+        lang,
+        (localDateTime) => t("dating.likesResetAt", { time: localDateTime }),
+      );
+      Alert.alert(
+        t("dating.likesLimitTitle"),
+        body,
+        getDatingLikeLimitButtons(
+          t("common.notNow"),
+          t("common.upgrade"),
+          openPaywall,
+        ),
+      );
+    },
+    [datingProfile?.likesResetAt, lang, openPaywall, t],
+  );
 
   const submitSwipe = useCallback(
     async (candidate: DatingCandidate, direction: "like" | "pass") => {
@@ -325,7 +366,7 @@ function DatingScreen() {
             latestProfile.data?.tier === "free" &&
             latestProfile.data.likesRemaining === 0
           ) {
-            showLikeLimit();
+            showLikeLimit(latestProfile.data?.likesResetAt);
             return;
           }
         }
@@ -626,33 +667,6 @@ function DatingScreen() {
 
           {datingProfile.isActive ? (
             <>
-              {datingProfile.tier === "free" &&
-              datingProfile.likesRemaining !== null ? (
-                <View
-                  style={[
-                    styles.likeQuotaRow,
-                    { backgroundColor: colors.card, borderColor: colors.border },
-                  ]}
-                >
-                  <Feather name="heart" size={15} color={colors.primary} />
-                  <Text style={[styles.quotaText, { color: colors.foreground }]}>
-                    {t("dating.likesRemaining", {
-                      count: datingProfile.likesRemaining,
-                    })}
-                  </Text>
-                  {datingProfile.likesRemaining <= 3 ? (
-                    <Pressable
-                      onPress={openPaywall}
-                      accessibilityRole="button"
-                      testID="dating-likes-upgrade"
-                    >
-                      <Text style={[styles.quotaUpgrade, { color: colors.primary }]}>
-                        {t("common.upgrade")}
-                      </Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-              ) : null}
               {!coords ? (
                 <View style={[styles.permissionCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
                   <View style={[styles.heartMark, { backgroundColor: `${colors.primary}18` }]}>
@@ -1788,8 +1802,6 @@ const styles = StyleSheet.create({
   passStamp: { right: 24, transform: [{ rotate: "12deg" }] },
   stampText: { fontFamily: "Inter_700Bold", fontSize: 18, textTransform: "uppercase" },
   actionsRow: { flexDirection: "row", justifyContent: "space-evenly", alignItems: "center", marginTop: 14 },
-  likeQuotaRow: { minHeight: 42, borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 8 },
-  quotaText: { flex: 1, fontFamily: "Inter_500Medium", fontSize: 12 },
   quotaUpgrade: { fontFamily: "Inter_600SemiBold", fontSize: 13 },
   benefitSection: { gap: 8 },
   likesCarousel: { gap: 10, paddingRight: 4 },

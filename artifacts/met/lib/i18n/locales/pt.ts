@@ -247,6 +247,7 @@ export const pt: LocaleTree = {
     likesRemaining: "Você ainda tem {{count}} curtidas em 24 horas.",
     likesLimitTitle: "Suas curtidas grátis acabaram",
     likesLimitBody: "O plano grátis inclui 15 curtidas a cada 24 horas. Plus e Pro incluem curtidas ilimitadas.",
+    likesResetAt: "A próxima curtida grátis estará disponível no seu horário local: {{time}}.",
     likesYou: "Curtiram você",
     likesYouEmpty: "Ainda não há novas curtidas.",
     likesYouProHint: "Veja quem curtiu você com o Met Pro.",

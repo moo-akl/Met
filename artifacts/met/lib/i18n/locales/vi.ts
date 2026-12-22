@@ -247,6 +247,7 @@ export const vi: LocaleTree = {
     likesRemaining: "Bạn còn {{count}} lượt thích trong 24 giờ.",
     likesLimitTitle: "Bạn đã hết lượt thích miễn phí",
     likesLimitBody: "Gói miễn phí có 15 lượt thích mỗi 24 giờ. Plus và Pro có lượt thích không giới hạn.",
+    likesResetAt: "Lượt thích miễn phí tiếp theo sẽ có vào giờ địa phương của bạn: {{time}}.",
     likesYou: "Người thích bạn",
     likesYouEmpty: "Chưa có lượt thích mới.",
     likesYouProHint: "Xem ai đã thích bạn với Met Pro.",

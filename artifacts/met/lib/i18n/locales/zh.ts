@@ -247,6 +247,7 @@ export const zh: LocaleTree = {
     likesRemaining: "24 小时内还可喜欢 {{count}} 次。",
     likesLimitTitle: "免费喜欢次数已用完",
     likesLimitBody: "免费版每 24 小时可喜欢 15 次。Plus 和 Pro 可无限喜欢。",
+    likesResetAt: "下次免费点赞将在你的当地时间 {{time}} 开放。",
     likesYou: "喜欢你的人",
     likesYouEmpty: "还没有新的喜欢。",
     likesYouProHint: "升级 Met Pro，查看喜欢你的人。",

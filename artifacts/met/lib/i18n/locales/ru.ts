@@ -247,6 +247,7 @@ export const ru: LocaleTree = {
     likesRemaining: "Осталось {{count}} лайков на ближайшие 24 часа.",
     likesLimitTitle: "Бесплатные лайки закончились",
     likesLimitBody: "В бесплатной версии доступно 15 лайков каждые 24 часа. В Plus и Pro лайки не ограничены.",
+    likesResetAt: "Следующий бесплатный лайк будет доступен по вашему местному времени: {{time}}.",
     likesYou: "Вы понравились",
     likesYouEmpty: "Новых лайков пока нет.",
     likesYouProHint: "Узнайте, кому вы понравились, с Met Pro.",

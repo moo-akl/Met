@@ -247,6 +247,7 @@ export const nl: LocaleTree = {
     likesRemaining: "Je hebt nog {{count}} likes binnen 24 uur.",
     likesLimitTitle: "Je gratis likes zijn op",
     likesLimitBody: "Gratis bevat 15 likes per 24 uur. Plus en Pro hebben onbeperkt likes.",
+    likesResetAt: "Je volgende gratis like is beschikbaar op je lokale tijd: {{time}}.",
     likesYou: "Vinden jou leuk",
     likesYouEmpty: "Nog geen nieuwe likes.",
     likesYouProHint: "Ontdek wie jou leuk vindt met Met Pro.",

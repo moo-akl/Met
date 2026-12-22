@@ -247,6 +247,7 @@ export const fr: LocaleTree = {
     likesRemaining: "Il vous reste {{count}} likes sur 24 heures.",
     likesLimitTitle: "Vous n’avez plus de likes gratuits",
     likesLimitBody: "L’offre gratuite comprend 15 likes toutes les 24 heures. Plus et Pro offrent des likes illimités.",
+    likesResetAt: "Prochain like gratuit disponible à votre heure locale : {{time}}.",
     likesYou: "Vous avez plu à",
     likesYouEmpty: "Aucun nouveau like pour le moment.",
     likesYouProHint: "Découvrez qui vous a liké avec Met Pro.",
