@@ -134,6 +134,10 @@ export const ru: LocaleTree = {
 
   dating: {
     title: "Знакомства",
+    profile: "Профиль",
+    matchOptions: "Настройки пары",
+    openProfile: "Открыть полный профиль",
+    fullProfilePhoto: "Фото {{current}} из {{total}}",
     preferences: "Настройки",
     locationDenied: "Доступ к геопозиции отключён. Разрешите его, чтобы найти людей поблизости.",
     setupTitle: "Создайте профиль знакомств",

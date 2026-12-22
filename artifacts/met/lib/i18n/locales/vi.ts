@@ -134,6 +134,10 @@ export const vi: LocaleTree = {
 
   dating: {
     title: "Hẹn hò",
+    profile: "Hồ sơ",
+    matchOptions: "Tùy chọn kết đôi",
+    openProfile: "Xem hồ sơ đầy đủ",
+    fullProfilePhoto: "Ảnh {{current}} trên {{total}}",
     preferences: "Tùy chọn",
     locationDenied: "Quyền truy cập vị trí đang tắt. Hãy bật để tìm người ở gần.",
     setupTitle: "Thiết lập hồ sơ hẹn hò",

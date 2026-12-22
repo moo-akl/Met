@@ -7,6 +7,7 @@ import {
   DatingProfilePhoto,
   DatingProfileState,
 } from "@workspace/api-client-react";
+import Svg, { Circle, Path } from "react-native-svg";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
@@ -41,6 +42,7 @@ type Props = {
   onAddPhoto: () => Promise<void>;
   onRemovePhoto: (photoId: string) => Promise<void>;
   onCancel?: () => void;
+  preferencesOnly?: boolean;
 };
 
 const GENDERS: DatingGender[] = ["woman", "man", "nonbinary", "another"];
@@ -80,11 +82,12 @@ export default function DatingProfileSetup({
   onAddPhoto,
   onRemovePhoto,
   onCancel,
+  preferencesOnly = false,
 }: Props) {
   const colors = useColors();
   const { t } = useT();
   const insets = useSafeAreaInsets();
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(preferencesOnly ? 1 : 0);
   const [birthDate, setBirthDate] = useState<Date | null>(null);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [gender, setGender] = useState<DatingGender | null>(null);
@@ -97,6 +100,7 @@ export default function DatingProfileSetup({
   const [selectedPrompt, setSelectedPrompt] = useState<PromptId | null>(null);
   const [notice, setNotice] = useState("");
   const entrance = useRef(new Animated.Value(1)).current;
+  const artworkMotion = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     setBirthDate(fromBirthDate(initialProfile?.birthDate));
@@ -116,6 +120,25 @@ export default function DatingProfileSetup({
     const firstPrompt = PROMPT_IDS.find((id) => !!initialPrompts[id]);
     setSelectedPrompt(firstPrompt ?? null);
   }, [initialProfile]);
+
+  useEffect(() => {
+    const motion = Animated.loop(
+      Animated.sequence([
+        Animated.timing(artworkMotion, {
+          toValue: 1,
+          duration: 3600,
+          useNativeDriver: true,
+        }),
+        Animated.timing(artworkMotion, {
+          toValue: 0,
+          duration: 3600,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    motion.start();
+    return () => motion.stop();
+  }, [artworkMotion]);
 
   const activePromptCount = useMemo(
     () => Object.values(prompts).filter((answer) => !!answer?.trim()).length,
@@ -242,10 +265,57 @@ export default function DatingProfileSetup({
           </Pressable>
         ) : <View style={styles.cancelButton} />}
         <Text style={[styles.topTitle, { color: colors.foreground }]}>
-          {label("dating.wizardTitle", "Make your introduction")}
+          {preferencesOnly
+            ? label("dating.preferences", "Preferences")
+            : label("dating.wizardTitle", "Make your introduction")}
         </Text>
         <View style={styles.cancelButton} />
       </View>
+
+      {!preferencesOnly ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.artwork,
+            {
+              transform: [
+                {
+                  translateY: artworkMotion.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [4, -8],
+                  }),
+                },
+                {
+                  rotate: artworkMotion.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: ["-3deg", "2deg"],
+                  }),
+                },
+              ],
+            },
+          ]}
+        >
+          <Svg width="100%" height="100%" viewBox="0 0 300 220">
+            <Circle cx="182" cy="104" r="92" fill={colors.primarySoft} opacity={0.65} />
+            <Circle cx="234" cy="67" r="41" fill={colors.secondary} opacity={0.72} />
+            <Circle cx="103" cy="142" r="57" fill={colors.brandPanel} opacity={0.76} />
+            <Circle cx="166" cy="77" r="21" fill={colors.primary} opacity={0.23} />
+            <Path
+              d="M92 185c8-24 29-36 52-36s44 12 52 36"
+              fill="none"
+              stroke={colors.primary}
+              strokeWidth="7"
+              strokeLinecap="round"
+              opacity={0.28}
+            />
+            <Path
+              d="M150 116c-8-8-22-19-22-31a14 14 0 0 1 25-9l4 5 4-5a14 14 0 0 1 25 9c0 12-14 23-22 31l-7 7z"
+              fill={colors.primary}
+              opacity={0.22}
+            />
+          </Svg>
+        </Animated.View>
+      ) : null}
 
       <KeyboardAwareScrollViewCompat
         style={styles.scroll}
@@ -257,7 +327,7 @@ export default function DatingProfileSetup({
         keyboardDismissMode="interactive"
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.progressHeader}>
+        {!preferencesOnly ? <View style={styles.progressHeader}>
           <View style={styles.progressTopline}>
             <Text style={[styles.stepOverline, { color: colors.mutedForeground }]}>
               {tr("dating.wizardStep", `STEP ${step + 1} OF 3`, { current: step + 1, total: 3 })}
@@ -288,7 +358,7 @@ export default function DatingProfileSetup({
               </Text>
             ))}
           </View>
-        </View>
+        </View> : null}
 
         <Animated.View style={{ opacity: entrance, transform: [{ translateY: entrance.interpolate({ inputRange: [0.72, 1], outputRange: [8, 0] }) }] }}>
           {step === 0 ? (
@@ -542,7 +612,20 @@ export default function DatingProfileSetup({
         ) : null}
 
         <View style={styles.footer}>
-          {step > 0 ? (
+          {preferencesOnly ? (
+            <Pressable
+              onPress={onCancel}
+              accessibilityRole="button"
+              accessibilityLabel={label("common.cancel", "Cancel")}
+              testID="dating-preferences-cancel"
+              style={[styles.backButton, { borderColor: colors.border }]}
+            >
+              <Feather name="x" size={17} color={colors.foreground} />
+              <Text style={[styles.backText, { color: colors.foreground }]}>
+                {label("common.cancel", "Cancel")}
+              </Text>
+            </Pressable>
+          ) : step > 0 ? (
             <Pressable
               onPress={() => moveTo(step - 1)}
               accessibilityRole="button"
@@ -556,13 +639,23 @@ export default function DatingProfileSetup({
           ) : <View style={{ flex: 1 }} />}
           <Pressable
             onPress={() => {
+              if (preferencesOnly) {
+                if (validateCurrent()) void finish();
+                return;
+              }
               if (!validateCurrent()) return;
               if (step < 2) moveTo(step + 1);
               else void finish();
             }}
             disabled={isSubmitting}
             accessibilityRole="button"
-            accessibilityLabel={step === 2 ? label("dating.wizardFinish", "Save profile") : label("dating.wizardNext", "Continue")}
+            accessibilityLabel={
+              preferencesOnly
+                ? label("common.save", "Save")
+                : step === 2
+                  ? label("dating.wizardFinish", "Save profile")
+                  : label("dating.wizardNext", "Continue")
+            }
             accessibilityState={{ disabled: isSubmitting }}
             testID="dating-wizard-next"
             style={({ pressed }) => [
@@ -573,11 +666,17 @@ export default function DatingProfileSetup({
             <Text style={[styles.nextText, { color: colors.primaryForeground }]}>
               {isSubmitting
                 ? label("common.loading", "Saving…")
-                : step === 2
+                : preferencesOnly
+                  ? label("common.save", "Save")
+                  : step === 2
                   ? label("dating.wizardFinish", "Finish")
                   : label("dating.wizardNext", "Continue")}
             </Text>
-            <Feather name={step === 2 ? "check" : "arrow-right"} size={17} color={colors.primaryForeground} />
+            <Feather
+              name={preferencesOnly || step === 2 ? "check" : "arrow-right"}
+              size={17}
+              color={colors.primaryForeground}
+            />
           </Pressable>
         </View>
       </KeyboardAwareScrollViewCompat>
@@ -651,6 +750,14 @@ function AgeStepper({
 const styles = StyleSheet.create({
   screen: { flex: 1, overflow: "hidden" },
   atmosphere: { ...StyleSheet.absoluteFillObject },
+  artwork: {
+    position: "absolute",
+    width: 300,
+    height: 220,
+    top: 82,
+    right: -96,
+    opacity: 0.72,
+  },
   orb: { position: "absolute", borderRadius: 999, opacity: 0.23 },
   orbOne: { width: 280, height: 280, top: -140, right: -100 },
   orbTwo: { width: 190, height: 190, top: 230, left: -135, opacity: 0.07 },

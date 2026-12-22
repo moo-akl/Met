@@ -141,6 +141,10 @@ export const en = {
 
   dating: {
     title: "Dating",
+    profile: "Profile",
+    matchOptions: "Match options",
+    openProfile: "View full profile",
+    fullProfilePhoto: "Photo {{current}} of {{total}}",
     preferences: "Preferences",
     locationDenied: "Location access is off. Allow it to find nearby people.",
     setupTitle: "Set up your Dating profile",

@@ -5,13 +5,11 @@ import {
   blockDatingUser,
   deleteDatingProfilePhoto,
   DatingCandidate,
-  DatingMatchItem,
   DatingProfileState,
   activateDatingSpotlight,
   getDatingLikes,
   getDatingRecentPasses,
   getDatingCandidates,
-  getDatingMatches,
   getGetDatingProfileQueryKey,
   getGetDatingMatchesQueryKey,
   reportDatingUser,
@@ -19,7 +17,6 @@ import {
   swipeDatingCandidate,
   uploadDatingProfilePhoto,
   undoLatestDatingPass,
-  unmatchDatingUser,
   updateDatingStatus,
   useGetDatingProfile,
 } from "@workspace/api-client-react";
@@ -40,6 +37,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
@@ -47,21 +45,18 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Avatar } from "@/components/Avatar";
 import { AppHeader } from "@/components/AppHeader";
-import { DatingQueryError } from "@/components/DatingQueryError";
 import { DatingUndoBar } from "@/components/DatingUndoBar";
+import { DatingFullProfileModal } from "@/components/DatingFullProfileModal";
 import DatingProfileSetup from "@/components/DatingProfileSetup";
 import { useApp } from "@/contexts/AppContext";
 import { useColors } from "@/hooks/useColors";
 import { useT } from "@/lib/i18n";
-import { runDatingUnmatchFlow } from "@/lib/datingUnmatch";
 import {
   DATING_CANDIDATES_QUERY_KEY,
   DATING_LIKES_QUERY_KEY,
   DATING_RECENT_PASSES_QUERY_KEY,
   refreshDatingQueries,
 } from "@/lib/datingQueries";
-import { getDatingMatchListState } from "@/lib/datingQueryState";
-import { subscribeToDatingMatchMirrors } from "@/lib/firestore/dating";
 
 const DATING_PASS_UNDO_WINDOW_MS = 10 * 60_000;
 type DatingReportReason = Parameters<typeof reportDatingUser>[0]["reason"];
@@ -75,6 +70,7 @@ const REPORT_REASONS: DatingReportReason[] = [
 
 function DatingScreen() {
   const colors = useColors();
+  const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { t } = useT();
@@ -88,6 +84,8 @@ function DatingScreen() {
   const [activeOverlay, setActiveOverlay] = useState<"likes" | "passes" | null>(
     null,
   );
+  const [profilePreviewCandidate, setProfilePreviewCandidate] =
+    useState<DatingCandidate | null>(null);
   const [matchedCandidate, setMatchedCandidate] = useState<DatingCandidate | null>(null);
   const [reportingCandidate, setReportingCandidate] = useState<DatingCandidate | null>(null);
   const [reportReason, setReportReason] = useState<DatingReportReason>("inappropriate");
@@ -100,7 +98,6 @@ function DatingScreen() {
     expiresAt: number;
   } | null>(null);
   const [isUndoingPass, setIsUndoingPass] = useState(false);
-  const [unmatchingUid, setUnmatchingUid] = useState<string | null>(null);
   const autoLocationAttemptedRef = useRef(false);
   const locationInFlightRef = useRef(false);
 
@@ -130,12 +127,6 @@ function DatingScreen() {
     enabled: !!datingProfile?.isActive && !!coords && !!authedUid,
     staleTime: 60_000,
   });
-  const matchesQuery = useQuery({
-    queryKey: [...getGetDatingMatchesQueryKey(), authedUid],
-    queryFn: () => getDatingMatches(),
-    enabled: !!datingProfile?.hasProfile && !!authedUid,
-    staleTime: 30_000,
-  });
   const recentPassesQuery = useQuery({
     queryKey: [...DATING_RECENT_PASSES_QUERY_KEY, authedUid],
     queryFn: () => getDatingRecentPasses(),
@@ -158,23 +149,6 @@ function DatingScreen() {
       candidatesQuery.isSuccess,
     staleTime: 30_000,
   });
-
-  useEffect(() => {
-    if (!authedUid) return;
-    let cancelled = false;
-    let unsubscribe: (() => void) | null = null;
-    void subscribeToDatingMatchMirrors(authedUid, (_peerUids, isInitial) => {
-      if (cancelled || isInitial) return;
-      void refreshDatingQueries(queryClient);
-    }).then((stop) => {
-      if (cancelled) stop();
-      else unsubscribe = stop;
-    });
-    return () => {
-      cancelled = true;
-      unsubscribe?.();
-    };
-  }, [authedUid, queryClient]);
 
   useEffect(() => {
     if (!lastPassedCandidate) return;
@@ -456,12 +430,6 @@ function DatingScreen() {
 
   const candidates = candidatesQuery.data ?? [];
   const currentCandidate = candidates[0] ?? null;
-  const matches = matchesQuery.data ?? [];
-  const matchesState = getDatingMatchListState({
-    isLoading: matchesQuery.isPending,
-    isError: matchesQuery.isError,
-    matchCount: matches.length,
-  });
 
   const handlePause = () => {
     if (!datingProfile) return;
@@ -480,37 +448,6 @@ function DatingScreen() {
             await refreshDatingQueries(queryClient);
           } catch {
             Alert.alert(t("common.error"), t("common.tryAgain"));
-          }
-        },
-      },
-    ]);
-  };
-
-  const handleUnmatch = (match: DatingMatchItem) => {
-    Alert.alert(t("dating.unmatchTitle"), t("dating.unmatchBody"), [
-      { text: t("common.cancel"), style: "cancel" },
-      {
-        text: t("dating.unmatch"),
-        style: "destructive",
-        onPress: async () => {
-          setUnmatchingUid(match.uid);
-          try {
-            await runDatingUnmatchFlow(
-              match.uid,
-              unmatchDatingUser,
-              () => {
-                queryClient.setQueryData<DatingMatchItem[]>(
-                  getGetDatingMatchesQueryKey(),
-                  (current) => current?.filter((item) => item.uid !== match.uid),
-                );
-                void refreshDatingQueries(queryClient);
-              },
-              () => {},
-            );
-          } catch {
-            Alert.alert(t("common.error"), t("common.tryAgain"));
-          } finally {
-            setUnmatchingUid(null);
           }
         },
       },
@@ -576,9 +513,9 @@ function DatingScreen() {
           title={t("dating.title")}
           actions={[
             {
-              icon: "sliders",
+              icon: "edit-3",
               onPress: () => setEditing(true),
-              accessibilityLabel: t("dating.preferences"),
+              accessibilityLabel: t("dating.wizardTitle"),
             },
           ]}
         />
@@ -639,22 +576,52 @@ function DatingScreen() {
                 {datingProfile.isActive ? t("dating.discoverBody") : t("dating.pausedBody")}
               </Text>
             </View>
-            <Pressable
-              onPress={() => handlePause()}
-              disabled={statusMutation.isPending}
-              accessibilityLabel={datingProfile.isActive ? t("dating.pause") : t("dating.resume")}
-              style={[styles.iconButton, { borderColor: colors.border, backgroundColor: colors.card }]}
-            >
-              {statusMutation.isPending ? (
-                <ActivityIndicator color={colors.primary} size="small" />
-              ) : (
-                <Feather
-                  name={datingProfile.isActive ? "pause" : "play"}
-                  size={18}
-                  color={colors.primary}
-                />
-              )}
-            </Pressable>
+            <View style={styles.headerActions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t("dating.likesYou")}
+                testID="dating-likes-shortcut"
+                onPress={() => setActiveOverlay("likes")}
+                style={({ pressed }) => [
+                  styles.headerShortcutCircle,
+                  { backgroundColor: colors.card, borderColor: colors.border, opacity: pressed ? 0.7 : 1 },
+                ]}
+              >
+                <Feather name="heart" size={16} color={colors.primary} />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t("dating.recentPasses")}
+                testID="dating-passes-shortcut"
+                onPress={() => setActiveOverlay("passes")}
+                style={({ pressed }) => [
+                  styles.headerShortcutCircle,
+                  { backgroundColor: colors.card, borderColor: colors.border, opacity: pressed ? 0.7 : 1 },
+                ]}
+              >
+                <Feather name="rotate-ccw" size={15} color={colors.primary} />
+              </Pressable>
+              <Pressable
+                onPress={handlePause}
+                disabled={statusMutation.isPending}
+                accessibilityRole="button"
+                accessibilityLabel={datingProfile.isActive ? t("dating.pause") : t("dating.resume")}
+                style={({ pressed }) => [
+                  styles.headerShortcutCircle,
+                  { backgroundColor: colors.card, borderColor: colors.border, opacity: pressed ? 0.7 : 1 },
+                ]}
+              >
+                {statusMutation.isPending ? (
+                  <ActivityIndicator color={colors.primary} size="small" />
+                ) : (
+                  <Feather
+                    name={datingProfile.isActive ? "pause" : "play"}
+                    size={15}
+                    color={colors.primary}
+                  />
+                )}
+              </Pressable>
+            </View>
           </View>
 
           {datingProfile.isActive ? (
@@ -757,11 +724,11 @@ function DatingScreen() {
                   candidate={currentCandidate}
                   colors={colors}
                   t={t}
+                  photoHeight={Math.min(Math.max(windowHeight * 0.52, 320), 490)}
                   onSwipe={(direction) => void submitSwipe(currentCandidate, direction)}
                   onBlock={() => handleBlock(currentCandidate)}
                   onReport={() => handleReport(currentCandidate)}
-                  onOpenChat={() => handleOpenDatingChat(currentCandidate.uid)}
-                  isMatched={matches.some((match) => match.uid === currentCandidate.uid)}
+                  onOpenProfile={() => setProfilePreviewCandidate(currentCandidate)}
                   disabled={isSubmittingSwipe}
                 />
               ) : (
@@ -812,41 +779,6 @@ function DatingScreen() {
 
           {datingProfile.isActive ? (
             <>
-              <View style={styles.shortcutRow}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t("dating.likesYou")}
-                  testID="dating-likes-shortcut"
-                  onPress={() => setActiveOverlay("likes")}
-                  style={({ pressed }) => [
-                    styles.shortcutCircle,
-                    {
-                      backgroundColor: colors.card,
-                      borderColor: colors.border,
-                      opacity: pressed ? 0.75 : 1,
-                    },
-                  ]}
-                >
-                  <Feather name="heart" size={21} color={colors.primary} />
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t("dating.recentPasses")}
-                  testID="dating-passes-shortcut"
-                  onPress={() => setActiveOverlay("passes")}
-                  style={({ pressed }) => [
-                    styles.shortcutCircle,
-                    {
-                      backgroundColor: colors.card,
-                      borderColor: colors.border,
-                      opacity: pressed ? 0.75 : 1,
-                    },
-                  ]}
-                >
-                  <Feather name="rotate-ccw" size={20} color={colors.primary} />
-                </Pressable>
-              </View>
-
               {datingProfile.tier === "pro" &&
               coords &&
               candidatesQuery.isSuccess ? (
@@ -859,57 +791,6 @@ function DatingScreen() {
               ) : null}
             </>
           ) : null}
-
-          <View style={styles.matchesHeader}>
-            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
-              {t("dating.matches")}
-            </Text>
-            {!matchesQuery.isError ? (
-              <Text style={[styles.countText, { color: colors.mutedForeground }]}>
-                {matches.length}
-              </Text>
-            ) : null}
-          </View>
-          {matchesState === "loading" ? (
-            <ActivityIndicator color={colors.primary} />
-          ) : matchesState === "error" ? (
-            <View style={[styles.cardPlaceholder, styles.matchQueryError, { borderColor: colors.border }]}>
-              <DatingQueryError
-                message={t("dating.loadError")}
-                retryLabel={t("common.retry")}
-                onRetry={() => void matchesQuery.refetch()}
-                testID="dating-matches"
-              />
-            </View>
-          ) : matchesState === "empty" ? (
-            <Text style={[styles.body, { color: colors.mutedForeground }]}>
-              {t("dating.noMatches")}
-            </Text>
-          ) : (
-            matches.map((match) => (
-              <MatchRow
-                key={match.uid}
-                match={match}
-                colors={colors}
-                t={t}
-                onChat={() => handleOpenDatingChat(match.uid)}
-                onUnmatch={() => handleUnmatch(match)}
-                isUnmatching={unmatchingUid === match.uid}
-                onBlock={() => handleBlock({
-                  uid: match.uid,
-                  displayName: match.displayName,
-                  photoUrl: match.photoUrl,
-                  photoUrls: match.photoUrl ? [match.photoUrl] : [],
-                  bio: null,
-                  prompts: [],
-                  age: match.age,
-                  interests: [],
-                  approximateDistanceKm: 1,
-                  isSpotlight: false,
-                })}
-              />
-            ))
-          )}
 
         </ScrollView>
       )}
@@ -1005,6 +886,22 @@ function DatingScreen() {
         </View>
       </Modal>
 
+      {profilePreviewCandidate ? (
+        <DatingFullProfileModal
+          candidate={profilePreviewCandidate}
+          t={t}
+          topInset={insets.top}
+          bottomInset={insets.bottom}
+          disabled={isSubmittingSwipe}
+          onClose={() => setProfilePreviewCandidate(null)}
+          onSwipe={(direction) => {
+            const candidate = profilePreviewCandidate;
+            setProfilePreviewCandidate(null);
+            void submitSwipe(candidate, direction);
+          }}
+        />
+      ) : null}
+
       {matchedCandidate ? (
         <MatchModal
           candidate={matchedCandidate}
@@ -1044,21 +941,21 @@ function CandidateCard({
   candidate,
   colors,
   t,
+  photoHeight,
   onSwipe,
   onBlock,
   onReport,
-  onOpenChat,
-  isMatched,
+  onOpenProfile,
   disabled,
 }: {
   candidate: DatingCandidate;
   colors: ReturnType<typeof useColors>;
   t: (key: string, options?: Record<string, unknown>) => string;
+  photoHeight: number;
   onSwipe: (direction: "like" | "pass") => void;
   onBlock: () => void;
   onReport: () => void;
-  onOpenChat: () => void;
-  isMatched: boolean;
+  onOpenProfile: () => void;
   disabled: boolean;
 }) {
   const pan = useRef(new Animated.ValueXY()).current;
@@ -1134,20 +1031,39 @@ function CandidateCard({
         ]}
       >
         {photoUrls.length > 0 ? (
-          <Image
-            source={{ uri: photoUrls[photoIndex] }}
-            style={styles.candidatePhoto}
-            contentFit="cover"
-            cachePolicy="memory-disk"
-          />
+          <Pressable
+            onPress={onOpenProfile}
+            accessibilityRole="button"
+            accessibilityLabel={t("dating.openProfile")}
+            testID="dating-candidate-open-profile"
+          >
+            <Image
+              source={{ uri: photoUrls[photoIndex] }}
+              style={[styles.candidatePhoto, { height: photoHeight }]}
+              contentFit="cover"
+              cachePolicy="memory-disk"
+            />
+          </Pressable>
         ) : (
-          <View style={[styles.candidatePhotoPlaceholder, { backgroundColor: colors.muted }]}>
+          <Pressable
+            onPress={onOpenProfile}
+            accessibilityRole="button"
+            accessibilityLabel={t("dating.openProfile")}
+            testID="dating-candidate-open-profile"
+            style={[
+              styles.candidatePhotoPlaceholder,
+              { backgroundColor: colors.muted, height: photoHeight },
+            ]}
+          >
             <Feather name="user" size={64} color={colors.mutedForeground} />
-          </View>
+          </Pressable>
         )}
         {photoUrls.length > 1 ? (
           <>
-            <View style={styles.photoPageDots} pointerEvents="none">
+            <View
+              style={[styles.photoPageDots, { top: photoHeight - 12 }]}
+              pointerEvents="none"
+            >
               {photoUrls.map((_, index) => (
                 <View
                   key={`${candidate.uid}-photo-dot-${index}`}
@@ -1166,7 +1082,7 @@ function CandidateCard({
               })}
               testID="dating-candidate-next-photo"
               onPress={() => setPhotoIndex((index) => (index + 1) % photoUrls.length)}
-              style={styles.photoNextButton}
+              style={[styles.photoNextButton, { top: photoHeight / 2 - 19 }]}
             >
               <Feather name="chevron-right" size={21} color="#fff" />
             </Pressable>
@@ -1235,24 +1151,14 @@ function CandidateCard({
         >
           <Feather name="x" size={25} color={colors.mutedForeground} />
         </Pressable>
-        {isMatched ? (
-          <Pressable
-            onPress={onOpenChat}
-            accessibilityLabel={t("dating.chat")}
-            style={[styles.likeAction, { backgroundColor: colors.primary }]}
-          >
-            <Feather name="message-circle" size={22} color="#fff" />
-          </Pressable>
-        ) : (
-          <Pressable
-            onPress={() => onSwipe("like")}
-            disabled={disabled}
-            accessibilityLabel={t("dating.like")}
-            style={[styles.likeAction, { backgroundColor: colors.primary, opacity: disabled ? 0.6 : 1 }]}
-          >
-            <Feather name="heart" size={22} color="#fff" />
-          </Pressable>
-        )}
+        <Pressable
+          onPress={() => onSwipe("like")}
+          disabled={disabled}
+          accessibilityLabel={t("dating.like")}
+          style={[styles.likeAction, { backgroundColor: colors.primary, opacity: disabled ? 0.6 : 1 }]}
+        >
+          <Feather name="heart" size={22} color="#fff" />
+        </Pressable>
         <Pressable
           onPress={onReport}
           accessibilityLabel={t("dating.report")}
@@ -1595,58 +1501,6 @@ function SpotlightPanel({
   );
 }
 
-function MatchRow({
-  match,
-  colors,
-  t,
-  onChat,
-  onBlock,
-  onUnmatch,
-  isUnmatching,
-}: {
-  match: DatingMatchItem;
-  colors: ReturnType<typeof useColors>;
-  t: (key: string, options?: Record<string, unknown>) => string;
-  onChat: () => void;
-  onBlock: () => void;
-  onUnmatch: () => void;
-  isUnmatching: boolean;
-}) {
-  return (
-    <View style={[styles.matchRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <Avatar uri={match.photoUrl} size={48} />
-      <View style={{ flex: 1 }}>
-        <Text style={[styles.matchName, { color: colors.foreground }]}>
-          {match.displayName}, {match.age}
-        </Text>
-        <Text style={[styles.ageLabel, { color: colors.mutedForeground }]}>
-          {t("dating.mutualMatch")}
-        </Text>
-      </View>
-      <Pressable onPress={onBlock} accessibilityLabel={t("dating.block")} hitSlop={8} style={styles.matchIcon}>
-        <Feather name="more-horizontal" size={20} color={colors.mutedForeground} />
-      </Pressable>
-      <Pressable
-        onPress={onUnmatch}
-        disabled={isUnmatching}
-        accessibilityRole="button"
-        accessibilityLabel={t("dating.unmatch")}
-        hitSlop={8}
-        style={styles.matchIcon}
-      >
-        {isUnmatching ? (
-          <ActivityIndicator color={colors.destructive} size="small" />
-        ) : (
-          <Feather name="x-circle" size={19} color={colors.destructive} />
-        )}
-      </Pressable>
-      <Pressable onPress={onChat} accessibilityLabel={t("dating.chat")} style={[styles.matchChat, { backgroundColor: `${colors.primary}18` }]}>
-        <Feather name="message-circle" size={18} color={colors.primary} />
-      </Pressable>
-    </View>
-  );
-}
-
 function MatchModal({
   candidate,
   colors,
@@ -1905,6 +1759,8 @@ const styles = StyleSheet.create({
   secondaryButton: { minHeight: 44, borderRadius: 14, borderWidth: 1, paddingHorizontal: 16, alignItems: "center", justifyContent: "center", marginTop: 12 },
   secondaryButtonText: { fontFamily: "Inter_600SemiBold", fontSize: 14 },
   discoveryHeader: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 4 },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: 5 },
+  headerShortcutCircle: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   iconButton: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   permissionCard: { borderWidth: 1, borderRadius: 22, padding: 20, gap: 10, alignItems: "flex-start" },
   errorText: { fontFamily: "Inter_500Medium", fontSize: 13, lineHeight: 18 },
@@ -1960,16 +1816,10 @@ const styles = StyleSheet.create({
   smallAction: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   roundAction: { width: 56, height: 56, borderRadius: 28, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   likeAction: { width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center" },
-  shortcutRow: { flexDirection: "row", justifyContent: "center", gap: 18, marginTop: 14 },
-  shortcutCircle: { width: 52, height: 52, borderWidth: 1, borderRadius: 26, alignItems: "center", justifyContent: "center" },
   matchesHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 16 },
   matchQueryError: { minHeight: 120, padding: 0 },
   sectionTitle: { fontFamily: "Inter_700Bold", fontSize: 18 },
   countText: { fontFamily: "Inter_500Medium", fontSize: 14 },
-  matchRow: { minHeight: 68, borderRadius: 18, borderWidth: 1, padding: 10, flexDirection: "row", alignItems: "center", gap: 12 },
-  matchName: { fontFamily: "Inter_600SemiBold", fontSize: 15 },
-  matchIcon: { padding: 6 },
-  matchChat: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center" },
   modalBackdrop: { ...StyleSheet.absoluteFillObject, zIndex: 10, alignItems: "center", justifyContent: "center", padding: 24 },
   shortcutModalBackdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "#0008" },
   modalSheet: { width: "100%", maxWidth: 520, maxHeight: "82%", alignSelf: "center", borderWidth: 1, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 18, gap: 12 },

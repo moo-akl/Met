@@ -23,6 +23,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ActionSheet } from "@/components/ActionSheet";
 import { Avatar } from "@/components/Avatar";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
+import DatingProfileSetup from "@/components/DatingProfileSetup";
 import { SheetHandle } from "@/components/SheetHandle";
 import { PhotoVerifier } from "@/components/PhotoVerifier";
 import { TierBadge } from "@/components/TierBadge";
@@ -31,6 +32,7 @@ import { useTheme } from "@/contexts/ThemeContext";
 import { api, type DatingBlockSummary } from "@/lib/api/client";
 import {
   deleteDatingProfile,
+  saveDatingProfile,
   submitAppFeedback,
   useGetDatingProfile,
 } from "@workspace/api-client-react";
@@ -70,7 +72,8 @@ type SheetView =
   | "language"
   | "feedback"
   | "privacy"
-  | "terms";
+  | "terms"
+  | "datingPreferences";
 
 type AppFeedbackCategory = "general" | "safety" | "child_safety";
 
@@ -301,6 +304,7 @@ export function SettingsSheet({ visible, onClose }: Props) {
     query: { enabled: visible },
   });
   const [leavingDating, setLeavingDating] = useState(false);
+  const [savingDatingPreferences, setSavingDatingPreferences] = useState(false);
 
   // Keep notification toggles on the shared preference path. AppContext syncs
   // the hydrated values to the server so existing opt-outs apply to pushes.
@@ -467,6 +471,23 @@ export function SettingsSheet({ visible, onClose }: Props) {
     );
   };
 
+  const saveDatingPreferences = async (
+    input: Parameters<typeof saveDatingProfile>[0],
+  ) => {
+    if (savingDatingPreferences) return;
+    setSavingDatingPreferences(true);
+    try {
+      await saveDatingProfile(input);
+      await refreshDatingQueries(queryClient, { profile: true });
+      setView("menu");
+      Alert.alert(t("common.saved"));
+    } catch {
+      Alert.alert(t("common.error"), t("common.tryAgain"));
+    } finally {
+      setSavingDatingPreferences(false);
+    }
+  };
+
   // Map the provider tag to its localized display label. Brand names
   // (Apple, Google) stay verbatim across all languages.
   const providerLabel = (() => {
@@ -611,6 +632,8 @@ export function SettingsSheet({ visible, onClose }: Props) {
         return t("settings.aboutPrivacy");
       case "terms":
         return t("settings.aboutTerms");
+      case "datingPreferences":
+        return t("dating.preferences");
     }
   })();
 
@@ -619,10 +642,18 @@ export function SettingsSheet({ visible, onClose }: Props) {
       visible={visible}
       transparent
       animationType="fade"
-      onRequestClose={close}
+      onRequestClose={() => {
+        if (view === "datingPreferences") {
+          setView("menu");
+          return;
+        }
+        close();
+      }}
     >
       <View style={styles.backdrop}>
-        <Pressable style={{ flex: 1 }} onPress={close} />
+        {view !== "datingPreferences" ? (
+          <Pressable style={{ flex: 1 }} onPress={close} />
+        ) : null}
         <View
           style={[
             styles.sheet,
@@ -630,27 +661,47 @@ export function SettingsSheet({ visible, onClose }: Props) {
               backgroundColor: colors.card,
               paddingBottom: insets.bottom + webBot + 20,
             },
+            view === "datingPreferences" && styles.datingPreferencesSheet,
           ]}
         >
-          <SheetHandle />
+          {view !== "datingPreferences" ? <SheetHandle /> : null}
 
-          <View style={styles.headerRow}>
-            {view !== "menu" ? (
-              <Pressable onPress={() => setView("menu")} hitSlop={12}>
-                <Feather name="chevron-left" size={24} color={colors.foreground} />
+          {view !== "datingPreferences" ? (
+            <View style={styles.headerRow}>
+              {view !== "menu" ? (
+                <Pressable onPress={() => setView("menu")} hitSlop={12}>
+                  <Feather name="chevron-left" size={24} color={colors.foreground} />
+                </Pressable>
+              ) : (
+                <View style={{ width: 24 }} />
+              )}
+              <Text style={[styles.title, { color: colors.foreground }]}>
+                {headerTitle}
+              </Text>
+              <Pressable onPress={close} hitSlop={12}>
+                <Feather name="x" size={24} color={colors.foreground} />
               </Pressable>
-            ) : (
-              <View style={{ width: 24 }} />
-            )}
-            <Text style={[styles.title, { color: colors.foreground }]}>
-              {headerTitle}
-            </Text>
-            <Pressable onPress={close} hitSlop={12}>
-              <Feather name="x" size={24} color={colors.foreground} />
-            </Pressable>
-          </View>
+            </View>
+          ) : null}
 
-          {view === "menu" ? (
+          {view === "datingPreferences" && datingProfileQuery.data?.hasProfile ? (
+            <DatingProfileSetup
+              initialProfile={datingProfileQuery.data}
+              photos={datingProfileQuery.data.photos ?? []}
+              photoLimit={
+                datingProfileQuery.data.photoLimit === undefined
+                  ? 3
+                  : datingProfileQuery.data.photoLimit
+              }
+              isSubmitting={savingDatingPreferences}
+              isPhotoBusy={false}
+              onSubmit={saveDatingPreferences}
+              onAddPhoto={async () => {}}
+              onRemovePhoto={async () => {}}
+              onCancel={() => setView("menu")}
+              preferencesOnly
+            />
+          ) : view === "menu" ? (
             <ScrollView
               style={{ maxHeight: 540 }}
               contentContainerStyle={{ gap: 10 }}
@@ -956,6 +1007,16 @@ export function SettingsSheet({ visible, onClose }: Props) {
               />
 
               {datingProfileQuery.data?.hasProfile ? (
+                <>
+                  <NavRow
+                    icon="sliders"
+                    label={t("dating.preferences")}
+                    sub={t("dating.wizardStep2Subheading")}
+                    testID="settings-dating-preferences"
+                    onPress={() => setView("datingPreferences")}
+                    colors={colors}
+                    accent
+                  />
                 <NavRow
                   icon="heart"
                   label={t("settings.leaveDating")}
@@ -963,6 +1024,7 @@ export function SettingsSheet({ visible, onClose }: Props) {
                   onPress={requestLeaveDating}
                   colors={colors}
                 />
+                </>
               ) : null}
 
               {!venueOwnerLoading && !venueOwnerError ? (
@@ -2169,6 +2231,7 @@ function NavRow({
   onPress,
   testID,
   colors,
+  accent = false,
 }: {
   icon: React.ComponentProps<typeof Feather>["name"];
   label: string;
@@ -2176,6 +2239,7 @@ function NavRow({
   onPress: () => void;
   testID?: string;
   colors: ReturnType<typeof useColors>;
+  accent?: boolean;
 }) {
   return (
     <Pressable
@@ -2184,17 +2248,26 @@ function NavRow({
       style={({ pressed }) => [
         styles.row,
         {
-          backgroundColor: colors.muted,
-          borderColor: colors.border,
+          backgroundColor: accent ? colors.primarySoft : colors.muted,
+          borderColor: accent ? colors.primary : colors.border,
           opacity: pressed ? 0.7 : 1,
         },
       ]}
     >
       <View style={[styles.rowIcon, { backgroundColor: colors.background }]}>
-        <Feather name={icon} size={18} color={colors.foreground} />
+        <Feather
+          name={icon}
+          size={18}
+          color={accent ? colors.primary : colors.foreground}
+        />
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={[styles.rowLabel, { color: colors.foreground }]}>
+        <Text
+          style={[
+            styles.rowLabel,
+            { color: accent ? colors.primary : colors.foreground },
+          ]}
+        >
           {label}
         </Text>
         <Text
@@ -2350,6 +2423,19 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
     gap: 14,
+  },
+  datingPreferencesSheet: {
+    flex: 1,
+    height: "100%",
+    width: "100%",
+    maxHeight: "100%",
+    alignSelf: "stretch",
+    paddingHorizontal: 0,
+    paddingTop: 0,
+    paddingBottom: 0,
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
+    gap: 0,
   },
   headerRow: {
     flexDirection: "row",

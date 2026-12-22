@@ -135,6 +135,10 @@ export const th = {
   },
   "dating": {
     "title": "หาคู่",
+    "profile": "โปรไฟล์",
+    "matchOptions": "ตัวเลือกการจับคู่",
+    "openProfile": "ดูโปรไฟล์ทั้งหมด",
+    "fullProfilePhoto": "รูปที่ {{current}} จาก {{total}}",
     "preferences": "การตั้งค่า",
     "locationDenied": "ปิดการเข้าถึงตำแหน่งแล้ว เปิดใช้งานเพื่อค้นหาคนใกล้คุณ",
     "setupTitle": "ตั้งค่าโปรไฟล์หาคู่",

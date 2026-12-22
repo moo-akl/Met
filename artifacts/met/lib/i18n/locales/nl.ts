@@ -134,6 +134,10 @@ export const nl: LocaleTree = {
 
   dating: {
     title: "Dating",
+    profile: "Profiel",
+    matchOptions: "Matchopties",
+    openProfile: "Volledig profiel bekijken",
+    fullProfilePhoto: "Foto {{current}} van {{total}}",
     preferences: "Voorkeuren",
     locationDenied: "Locatietoegang staat uit. Zet deze aan om mensen in de buurt te vinden.",
     setupTitle: "Stel je datingprofiel in",

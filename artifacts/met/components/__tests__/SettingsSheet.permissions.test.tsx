@@ -35,11 +35,22 @@ var mockSubscription: {
 var mockLang = "en";
 // eslint-disable-next-line no-var
 var mockSubmitAppFeedback = jest.fn();
+// eslint-disable-next-line no-var
+var mockSettingsQueryClient = {
+  invalidateQueries: jest.fn().mockResolvedValue(undefined),
+  setQueriesData: jest.fn(),
+  setQueryData: jest.fn(),
+};
 
 // ── Module mocks ──────────────────────────────────────────────────────────────
 
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+
+jest.mock("@tanstack/react-query", () => ({
+  ...jest.requireActual("@tanstack/react-query"),
+  useQueryClient: () => mockSettingsQueryClient,
 }));
 
 jest.mock("@expo/vector-icons", () => {
@@ -195,6 +206,23 @@ jest.mock("@/lib/api/client", () => ({
 
 jest.mock("@workspace/api-client-react", () => ({
   submitAppFeedback: (...args: unknown[]) => mockSubmitAppFeedback(...args),
+  saveDatingProfile: jest.fn().mockResolvedValue(undefined),
+  deleteDatingProfile: jest.fn().mockResolvedValue(undefined),
+  useGetDatingProfile: () => ({
+    data: {
+      hasProfile: true,
+      birthDate: "1990-01-01T12:00:00.000Z",
+      gender: "woman",
+      interestedIn: ["man"],
+      minAge: 18,
+      maxAge: 35,
+      maxDistanceKm: 25,
+      photos: [],
+      photoLimit: 3,
+      prompts: [],
+    },
+    refetch: jest.fn(),
+  }),
 }));
 
 jest.mock("@/components/KeyboardAwareScrollViewCompat", () => {
@@ -205,6 +233,14 @@ jest.mock("@/components/KeyboardAwareScrollViewCompat", () => {
     }: {
       children: React.ReactNode;
     }) => <ScrollView>{children}</ScrollView>,
+  };
+});
+
+jest.mock("@/components/DatingProfileSetup", () => {
+  const { View } = require("react-native");
+  return {
+    __esModule: true,
+    default: () => <View testID="dating-profile-setup" />,
   };
 });
 
@@ -322,6 +358,18 @@ function mockDeviceTimeZone(timeZone: string) {
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
 describe("SettingsSheet — Permissions NavRow", () => {
+  it("opens Dating preferences from Settings", async () => {
+    await renderSheet();
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("settings-dating-preferences"));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("dating-profile-setup")).toBeTruthy();
+    });
+  });
+
   it("renders a row whose label matches settings.permissions", async () => {
     await renderSheet();
 

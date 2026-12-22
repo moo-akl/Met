@@ -134,6 +134,10 @@ export const pt: LocaleTree = {
 
   dating: {
     title: "Relacionamentos",
+    profile: "Perfil",
+    matchOptions: "Opções do match",
+    openProfile: "Ver perfil completo",
+    fullProfilePhoto: "Foto {{current}} de {{total}}",
     preferences: "Preferências",
     locationDenied: "O acesso à localização está desativado. Ative-o para encontrar pessoas por perto.",
     setupTitle: "Configure seu perfil de encontros",

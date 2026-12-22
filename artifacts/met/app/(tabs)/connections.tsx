@@ -3,6 +3,7 @@ import { Feather } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   Animated,
   Easing,
@@ -27,10 +28,13 @@ import { EncounterRow } from "@/components/EncounterRow";
 import { TrustScoreBadge } from "@/components/TrustScoreBadge";
 import { UserNameHeader } from "@/components/UserNameHeader";
 import { WelcomeEmptyState } from "@/components/WelcomeEmptyState";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  blockDatingUser,
   getDatingMatches,
   getGetDatingMatchesQueryKey,
+  reportDatingUser,
+  unmatchDatingUser,
   type DatingMatchItem,
 } from "@workspace/api-client-react";
 import { useApp } from "@/contexts/AppContext";
@@ -41,6 +45,8 @@ import { useT } from "@/lib/i18n";
 import { api } from "@/lib/api/client";
 import { ensureMyCode } from "@/lib/referrals";
 import { visibleDiscoveryPeers } from "@/lib/discoveryVisibility";
+import { refreshDatingQueries } from "@/lib/datingQueries";
+import { runDatingUnmatchFlow } from "@/lib/datingUnmatch";
 import { subscribeToChatMeta } from "@/lib/firestore/chat";
 import {
   DISCOVERY_RANGE_METERS,
@@ -107,6 +113,12 @@ function ConnectionsScreen() {
   const { t } = useT();
   const { encounters, preferences, profile, authedUid } = useApp();
   const { isVisible, toggle: toggleVisibility } = useVisibility();
+  const queryClient = useQueryClient();
+  const [selectedDatingMatch, setSelectedDatingMatch] =
+    useState<DatingMatchItem | null>(null);
+  const [reportingMatch, setReportingMatch] = useState<DatingMatchItem | null>(null);
+  const [unmatchingUid, setUnmatchingUid] = useState<string | null>(null);
+  const [reportingUid, setReportingUid] = useState<string | null>(null);
   const datingMatchesQuery = useQuery({
     queryKey: getGetDatingMatchesQueryKey(),
     queryFn: () => getDatingMatches(),
@@ -280,6 +292,84 @@ function ConnectionsScreen() {
         (match) => !connections.some((connection) => connection.id === match.uid),
       ),
     [connections, datingMatchesQuery.data],
+  );
+
+  const confirmUnmatch = useCallback(
+    (match: DatingMatchItem) => {
+      Alert.alert(t("dating.unmatchTitle"), t("dating.unmatchBody"), [
+        { text: t("common.cancel"), style: "cancel" },
+        {
+          text: t("dating.unmatch"),
+          style: "destructive",
+          onPress: async () => {
+            setUnmatchingUid(match.uid);
+            try {
+              await runDatingUnmatchFlow(
+                match.uid,
+                unmatchDatingUser,
+                () => {
+                  queryClient.setQueryData<DatingMatchItem[]>(
+                    getGetDatingMatchesQueryKey(),
+                    (current) => current?.filter((item) => item.uid !== match.uid),
+                  );
+                  void refreshDatingQueries(queryClient, { matches: true });
+                },
+                () => {},
+              );
+            } catch {
+              Alert.alert(t("common.error"), t("common.tryAgain"));
+            } finally {
+              setUnmatchingUid(null);
+            }
+          },
+        },
+      ]);
+    },
+    [queryClient, t],
+  );
+
+  const submitMatchReport = useCallback(
+    async (
+      match: DatingMatchItem,
+      reason: Parameters<typeof reportDatingUser>[0]["reason"],
+    ) => {
+      if (reportingUid) return;
+      setReportingUid(match.uid);
+      try {
+        await reportDatingUser({ targetUid: match.uid, reason });
+        Alert.alert(t("common.saved"), t("dating.reportSubmitted"));
+      } catch {
+        Alert.alert(t("common.error"), t("common.tryAgain"));
+      } finally {
+        setReportingUid(null);
+      }
+    },
+    [reportingUid, t],
+  );
+
+  const blockMatch = useCallback(
+    (match: DatingMatchItem) => {
+      Alert.alert(t("dating.blockTitle"), t("dating.blockBody"), [
+        { text: t("common.cancel"), style: "cancel" },
+        {
+          text: t("dating.block"),
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await blockDatingUser({ targetUid: match.uid });
+              queryClient.setQueryData<DatingMatchItem[]>(
+                getGetDatingMatchesQueryKey(),
+                (current) => current?.filter((item) => item.uid !== match.uid),
+              );
+              await refreshDatingQueries(queryClient, { matches: true });
+            } catch {
+              Alert.alert(t("common.error"), t("common.tryAgain"));
+            }
+          },
+        },
+      ]);
+    },
+    [queryClient, t],
   );
 
   // All distinct tags currently in use across connections, lowercased.
@@ -546,6 +636,8 @@ function ConnectionsScreen() {
                     onPress={() =>
                       router.push(`/dating-chat/${encodeURIComponent(match.uid)}` as never)
                     }
+                    onMore={() => setSelectedDatingMatch(match)}
+                    isBusy={unmatchingUid === match.uid || reportingUid === match.uid}
                   />
                   {idx < datingMatches.length - 1 ? (
                     <View style={[styles.separator, { backgroundColor: colors.border }]} />
@@ -670,6 +762,71 @@ function ConnectionsScreen() {
         }))}
       />
 
+      <ActionSheet
+        visible={!!selectedDatingMatch}
+        onClose={() => setSelectedDatingMatch(null)}
+        title={t("dating.matchOptions")}
+        actions={
+          selectedDatingMatch
+            ? [
+                {
+                  label: t("dating.unmatch"),
+                  icon: "user-x",
+                  destructive: true,
+                  onPress: () => confirmUnmatch(selectedDatingMatch),
+                },
+                {
+                  label: t("dating.report"),
+                  icon: "flag",
+                  destructive: true,
+                  onPress: () => {
+                    const match = selectedDatingMatch;
+                    if (!match) return;
+                    setSelectedDatingMatch(null);
+                    setReportingMatch(match);
+                  },
+                },
+                {
+                  label: t("dating.block"),
+                  icon: "slash",
+                  destructive: true,
+                  onPress: () => {
+                    const match = selectedDatingMatch;
+                    if (!match) return;
+                    setSelectedDatingMatch(null);
+                    blockMatch(match);
+                  },
+                },
+              ]
+            : []
+        }
+      />
+
+      <ActionSheet
+        visible={!!reportingMatch}
+        onClose={() => setReportingMatch(null)}
+        title={t("dating.reportReasonTitle")}
+        actions={
+          reportingMatch
+            ? ([
+                "inappropriate",
+                "harassment",
+                "spam",
+                "underage",
+                "other",
+              ] as const).map((reason) => ({
+                label: t(`dating.reportReasons.${reason}`),
+                icon: "flag" as const,
+                onPress: () => {
+                  const match = reportingMatch;
+                  setReportingMatch(null);
+                  if (match) void submitMatchReport(match, reason);
+                },
+              }))
+            : []
+        }
+      />
+
       <ScanFab onPress={handleScan} />
 
     </View>
@@ -681,33 +838,47 @@ function DatingMatchRow({
   colors,
   t,
   onPress,
+  onMore,
+  isBusy,
 }: {
   match: DatingMatchItem;
   colors: ReturnType<typeof useColors>;
   t: (k: string, opts?: Record<string, unknown>) => string;
   onPress: () => void;
+  onMore: () => void;
+  isBusy: boolean;
 }) {
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={t("dating.chat")}
-      style={({ pressed }) => [
-        styles.row,
-        { opacity: pressed ? 0.72 : 1, minHeight: 68 },
-      ]}
-    >
+    <View style={[styles.row, { minHeight: 68 }]}>
       <Avatar uri={match.photoUrl} size={50} />
-      <View style={styles.body}>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={t("dating.chat")}
+        style={({ pressed }) => [styles.body, { opacity: pressed ? 0.72 : 1 }]}
+      >
         <Text style={[styles.name, { color: colors.foreground }]} numberOfLines={1}>
           {match.displayName}, {match.age}
         </Text>
         <Text style={[styles.mutedPreview, { color: colors.mutedForeground }]} numberOfLines={1}>
           {t("dating.mutualMatch")}
         </Text>
-      </View>
-      <Feather name="message-circle" size={19} color={colors.primary} />
-    </Pressable>
+      </Pressable>
+      <Pressable
+        onPress={onMore}
+        disabled={isBusy}
+        accessibilityRole="button"
+        accessibilityLabel={t("dating.matchOptions")}
+        hitSlop={8}
+        style={styles.datingMatchMore}
+      >
+        {isBusy ? (
+          <ActivityIndicator size="small" color={colors.primary} />
+        ) : (
+          <Feather name="more-horizontal" size={21} color={colors.mutedForeground} />
+        )}
+      </Pressable>
+    </View>
   );
 }
 
@@ -1125,6 +1296,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 4,
   },
+  datingMatchMore: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   body: { flex: 1, gap: 4 },
   topLine: {
     flexDirection: "row",

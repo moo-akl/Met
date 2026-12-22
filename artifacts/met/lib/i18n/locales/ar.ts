@@ -134,6 +134,10 @@ export const ar: LocaleTree = {
 
   dating: {
     title: "التعارف",
+    profile: "الملف الشخصي",
+    matchOptions: "خيارات المطابقة",
+    openProfile: "عرض الملف الشخصي كاملًا",
+    fullProfilePhoto: "الصورة {{current}} من {{total}}",
     preferences: "التفضيلات",
     locationDenied: "إذن الموقع غير مفعّل. اسمح به للعثور على أشخاص قريبين.",
     setupTitle: "أنشئ ملف التعارف",

@@ -134,6 +134,10 @@ export const zh: LocaleTree = {
 
   dating: {
     title: "约会",
+    profile: "个人资料",
+    matchOptions: "配对选项",
+    openProfile: "查看完整资料",
+    fullProfilePhoto: "第 {{current}} 张，共 {{total}} 张",
     preferences: "偏好设置",
     locationDenied: "位置权限已关闭。开启后即可查找附近的人。",
     setupTitle: "设置约会资料",
