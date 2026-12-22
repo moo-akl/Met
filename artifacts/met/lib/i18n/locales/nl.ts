@@ -160,7 +160,7 @@ export const nl: LocaleTree = {
     wizardPromptAnswer: "Jouw antwoord",
     wizardAdultRequired: "Bevestig dat je minstens 18 jaar oud bent.",
     wizardPhotos: "Jouw foto's",
-    bioLabel: "Je datingbio",
+    bioLabel: "Bio",
     bioPlaceholder: "Schrijf een paar woorden over jezelf",
     wizardPromptQuestion: "Vraag",
     wizardPhotoRemove: "Foto verwijderen",

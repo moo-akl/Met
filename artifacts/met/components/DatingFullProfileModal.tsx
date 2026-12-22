@@ -8,6 +8,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 
@@ -38,6 +39,8 @@ export function DatingFullProfileModal({
   onSwipe,
 }: Props) {
   const colors = useColors();
+  const { height: windowHeight } = useWindowDimensions();
+  const photoHeight = Math.min(Math.max(windowHeight * 0.5, 320), 480);
   const photoUrls =
     candidate.photoUrls?.length > 0
       ? candidate.photoUrls
@@ -78,7 +81,7 @@ export function DatingFullProfileModal({
               <Image
                 testID="dating-full-profile-first-photo"
                 source={{ uri: photoUrls[0] }}
-                style={styles.photo}
+                style={[styles.photo, { height: photoHeight }]}
                 contentFit="cover"
                 cachePolicy="memory-disk"
                 accessibilityLabel={t("dating.fullProfilePhoto", {
@@ -87,7 +90,7 @@ export function DatingFullProfileModal({
                 })}
               />
             ) : (
-              <View style={[styles.photoPlaceholder, { backgroundColor: colors.muted }]}>
+              <View style={[styles.photoPlaceholder, { backgroundColor: colors.muted, height: photoHeight }]}>
                 <Feather name="user" size={74} color={colors.mutedForeground} />
               </View>
             )}
@@ -113,7 +116,7 @@ export function DatingFullProfileModal({
               key={`${candidate.uid}-full-photo-${index + 1}`}
               testID={`dating-full-profile-photo-${index + 1}`}
               source={{ uri: photoUrl }}
-              style={styles.photo}
+              style={[styles.photo, { height: photoHeight }]}
               contentFit="cover"
               cachePolicy="memory-disk"
               accessibilityLabel={t("dating.fullProfilePhoto", {
@@ -172,8 +175,6 @@ export function DatingFullProfileModal({
           style={[
             styles.actions,
             {
-              backgroundColor: colors.background,
-              borderTopColor: colors.border,
               paddingBottom: Math.max(bottomInset, 12) + 10,
             },
           ]}
@@ -186,15 +187,12 @@ export function DatingFullProfileModal({
             testID="dating-full-profile-pass"
             style={({ pressed }) => [
               styles.action,
-              styles.pass,
               {
-                backgroundColor: colors.card,
-                borderColor: colors.border,
                 opacity: disabled || pressed ? 0.65 : 1,
               },
             ]}
           >
-            <Feather name="x" size={28} color={colors.mutedForeground} />
+            <Feather name="x" size={34} color={colors.destructive} />
           </Pressable>
           <Pressable
             onPress={() => onSwipe("like")}
@@ -204,14 +202,12 @@ export function DatingFullProfileModal({
             testID="dating-full-profile-like"
             style={({ pressed }) => [
               styles.action,
-              styles.like,
               {
-                backgroundColor: colors.primary,
                 opacity: disabled || pressed ? 0.65 : 1,
               },
             ]}
           >
-            <Feather name="heart" size={27} color={colors.primaryForeground} />
+            <Feather name="heart" size={30} color={colors.primary} />
           </Pressable>
         </View>
       </View>
@@ -271,16 +267,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 24,
     paddingTop: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
   },
   action: {
-    width: 62,
-    height: 62,
-    borderRadius: 31,
-    borderWidth: 1,
+    width: 58,
+    height: 58,
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: "transparent",
   },
-  pass: { width: 58, height: 58, borderRadius: 29 },
-  like: { width: 66, height: 66, borderRadius: 33 },
 });

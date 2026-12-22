@@ -238,6 +238,10 @@ describe("Dating free-like reset alert", () => {
     const view = await renderDatingScreen();
 
     expect(view.queryByText(/likes left/)).toBeNull();
+    expect(view.getByTestId("dating-discovery-pass")).toBeTruthy();
+    expect(view.getByTestId("dating-discovery-like")).toBeTruthy();
+    expect(view.queryByText("Like")).toBeNull();
+    expect(view.queryByText("Pass")).toBeNull();
     fireEvent.press(view.getByLabelText("Like"));
 
     const expectedResetTime = formatDatingLikeResetAt(resetAt, "en");

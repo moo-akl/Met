@@ -160,7 +160,7 @@ export const ar: LocaleTree = {
     wizardPromptAnswer: "إجابتك",
     wizardAdultRequired: "يرجى تأكيد أن عمرك 18 عامًا على الأقل.",
     wizardPhotos: "صورك",
-    bioLabel: "نبذتك في التعارف",
+    bioLabel: "نبذة",
     bioPlaceholder: "اكتب نبذة قصيرة عن نفسك",
     wizardPromptQuestion: "السؤال",
     wizardPhotoRemove: "إزالة الصورة",

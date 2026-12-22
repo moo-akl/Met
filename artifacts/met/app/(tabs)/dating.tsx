@@ -650,7 +650,7 @@ function DatingScreen() {
         <ScrollView
           contentContainerStyle={[
             styles.content,
-            { paddingBottom: insets.bottom + 36 },
+            { paddingBottom: insets.bottom + 108 },
           ]}
           showsVerticalScrollIndicator={false}
         >
@@ -786,7 +786,7 @@ function DatingScreen() {
                   reviewCount={candidateTrustQuery.data?.reviewCount}
                   colors={colors}
                   t={t}
-                  photoHeight={Math.min(Math.max(windowHeight * 0.52, 320), 490)}
+                  photoHeight={Math.min(Math.max(windowHeight * 0.68, 400), 610)}
                   onSwipe={(direction) => void submitSwipe(currentCandidate, direction)}
                   onBlock={() => handleBlock(currentCandidate)}
                   onReport={() => handleReport(currentCandidate)}
@@ -856,6 +856,51 @@ function DatingScreen() {
 
         </ScrollView>
       )}
+
+      {datingProfile?.hasProfile &&
+      !editing &&
+      datingProfile.isActive &&
+      !!coords &&
+      !!currentCandidate ? (
+        <View
+          pointerEvents="box-none"
+          style={[
+            styles.discoveryActionsOverlay,
+            { bottom: Math.max(insets.bottom, 12) + 4 },
+          ]}
+        >
+          <Pressable
+            onPress={() => void submitSwipe(currentCandidate, "pass")}
+            disabled={isSubmittingSwipe}
+            accessibilityRole="button"
+            accessibilityLabel={t("dating.pass")}
+            accessibilityState={{ disabled: isSubmittingSwipe }}
+            testID="dating-discovery-pass"
+            hitSlop={14}
+            style={({ pressed }) => [
+              styles.discoveryAction,
+              { opacity: isSubmittingSwipe || pressed ? 0.55 : 1 },
+            ]}
+          >
+            <Feather name="x" size={34} color={colors.destructive} />
+          </Pressable>
+          <Pressable
+            onPress={() => void submitSwipe(currentCandidate, "like")}
+            disabled={isSubmittingSwipe}
+            accessibilityRole="button"
+            accessibilityLabel={t("dating.like")}
+            accessibilityState={{ disabled: isSubmittingSwipe }}
+            testID="dating-discovery-like"
+            hitSlop={14}
+            style={({ pressed }) => [
+              styles.discoveryAction,
+              { opacity: isSubmittingSwipe || pressed ? 0.55 : 1 },
+            ]}
+          >
+            <Feather name="heart" size={30} color={colors.primary} />
+          </Pressable>
+        </View>
+      ) : null}
 
       <Modal
         visible={activeOverlay !== null}
@@ -1038,6 +1083,8 @@ function CandidateCard({
 }) {
   const pan = useRef(new Animated.ValueXY()).current;
   const [photoIndex, setPhotoIndex] = useState(0);
+  const disabledRef = useRef(disabled);
+  disabledRef.current = disabled;
   const photoUrls =
     candidate.photoUrls?.length > 0
       ? candidate.photoUrls
@@ -1053,12 +1100,19 @@ function CandidateCard({
   const responder = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponder: (_event, gesture) =>
-        Math.abs(gesture.dx) > 8 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
+        !disabledRef.current &&
+        Math.abs(gesture.dx) > 8 &&
+        Math.abs(gesture.dx) > Math.abs(gesture.dy),
       onPanResponderMove: Animated.event([null, { dx: pan.x, dy: pan.y }], {
         useNativeDriver: false,
       }),
       onPanResponderRelease: (_event, gesture) => {
-        if (gesture.dx > 100) {
+        if (disabledRef.current) {
+          Animated.spring(pan, {
+            toValue: { x: 0, y: 0 },
+            useNativeDriver: true,
+          }).start();
+        } else if (gesture.dx > 100) {
           Animated.timing(pan, {
             toValue: { x: 420, y: gesture.dy },
             duration: 160,
@@ -1084,17 +1138,6 @@ function CandidateCard({
     inputRange: [-220, 0, 220],
     outputRange: ["-8deg", "0deg", "8deg"],
   });
-  const likeOpacity = pan.x.interpolate({
-    inputRange: [0, 80, 150],
-    outputRange: [0, 0.5, 1],
-    extrapolate: "clamp",
-  });
-  const passOpacity = pan.x.interpolate({
-    inputRange: [-150, -80, 0],
-    outputRange: [1, 0.5, 0],
-    extrapolate: "clamp",
-  });
-
   return (
     <View>
       <Animated.View
@@ -1102,8 +1145,6 @@ function CandidateCard({
         style={[
           styles.candidateCard,
           {
-            backgroundColor: colors.card,
-            borderColor: colors.border,
             transform: [...pan.getTranslateTransform(), { rotate }],
           },
         ]}
@@ -1172,12 +1213,21 @@ function CandidateCard({
             <Text style={styles.candidateSpotlightText}>{t("dating.spotlightBadge")}</Text>
           </View>
         ) : null}
-        <Animated.View style={[styles.swipeStamp, styles.likeStamp, { opacity: likeOpacity, borderColor: colors.primary }]}>
-          <Text style={[styles.stampText, { color: colors.primary }]}>{t("dating.like")}</Text>
-        </Animated.View>
-        <Animated.View style={[styles.swipeStamp, styles.passStamp, { opacity: passOpacity, borderColor: colors.destructive }]}>
-          <Text style={[styles.stampText, { color: colors.destructive }]}>{t("dating.pass")}</Text>
-        </Animated.View>
+        <Pressable
+          onPress={() =>
+            Alert.alert(t("dating.matchOptions"), undefined, [
+              { text: t("dating.report"), onPress: onReport },
+              { text: t("dating.block"), style: "destructive", onPress: onBlock },
+              { text: t("common.cancel"), style: "cancel" },
+            ])
+          }
+          accessibilityRole="button"
+          accessibilityLabel={t("dating.matchOptions")}
+          testID="dating-candidate-more"
+          style={[styles.photoMoreButton, { backgroundColor: "#0007" }]}
+        >
+          <Feather name="more-horizontal" size={21} color="#fff" />
+        </Pressable>
         <View style={styles.candidateInfo}>
           <View style={styles.candidateTopLine}>
             <Text style={[styles.candidateName, { color: colors.foreground }]} numberOfLines={1}>
@@ -1220,38 +1270,6 @@ function CandidateCard({
           ) : null}
         </View>
       </Animated.View>
-      <View style={styles.actionsRow}>
-        <Pressable
-          onPress={onBlock}
-          accessibilityLabel={t("dating.block")}
-          style={[styles.smallAction, { borderColor: colors.border, backgroundColor: colors.card }]}
-        >
-          <Feather name="slash" size={17} color={colors.destructive} />
-        </Pressable>
-        <Pressable
-          onPress={() => onSwipe("pass")}
-          disabled={disabled}
-          accessibilityLabel={t("dating.pass")}
-          style={[styles.roundAction, { borderColor: colors.border, backgroundColor: colors.card }]}
-        >
-          <Feather name="x" size={25} color={colors.mutedForeground} />
-        </Pressable>
-        <Pressable
-          onPress={() => onSwipe("like")}
-          disabled={disabled}
-          accessibilityLabel={t("dating.like")}
-          style={[styles.likeAction, { backgroundColor: colors.primary, opacity: disabled ? 0.6 : 1 }]}
-        >
-          <Feather name="heart" size={22} color="#fff" />
-        </Pressable>
-        <Pressable
-          onPress={onReport}
-          accessibilityLabel={t("dating.report")}
-          style={[styles.smallAction, { borderColor: colors.border, backgroundColor: colors.card }]}
-        >
-          <Feather name="flag" size={17} color={colors.mutedForeground} />
-        </Pressable>
-      </View>
     </View>
   );
 }
@@ -1850,9 +1868,9 @@ const styles = StyleSheet.create({
   permissionCard: { borderWidth: 1, borderRadius: 22, padding: 20, gap: 10, alignItems: "flex-start" },
   errorText: { fontFamily: "Inter_500Medium", fontSize: 13, lineHeight: 18 },
   cardPlaceholder: { minHeight: 260, borderRadius: 24, borderWidth: 1, borderStyle: "dashed", alignItems: "center", justifyContent: "center", padding: 24, gap: 12 },
-  candidateCard: { borderRadius: 24, borderWidth: 1, padding: 12, overflow: "hidden" },
-  candidatePhoto: { width: "100%", height: 270, borderRadius: 18 },
-  candidatePhotoPlaceholder: { width: "100%", height: 270, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  candidateCard: { borderRadius: 26, overflow: "hidden" },
+  candidatePhoto: { width: "100%", height: 270, borderRadius: 24 },
+  candidatePhotoPlaceholder: { width: "100%", height: 270, borderRadius: 24, alignItems: "center", justifyContent: "center" },
   photoPageDots: { position: "absolute", top: 258, alignSelf: "center", flexDirection: "row", gap: 5, zIndex: 3 },
   photoPageDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#fff" },
   photoNextButton: { position: "absolute", top: 128, right: 20, zIndex: 4, width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: "#0007" },
@@ -1868,11 +1886,9 @@ const styles = StyleSheet.create({
   candidatePromptAnswer: { fontFamily: "Inter_500Medium", fontSize: 13, lineHeight: 18 },
   interestRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 2 },
   interestPill: { overflow: "hidden", borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5, fontFamily: "Inter_500Medium", fontSize: 12 },
-  swipeStamp: { position: "absolute", top: 30, zIndex: 2, borderWidth: 3, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6 },
-  likeStamp: { left: 24, transform: [{ rotate: "-12deg" }] },
-  passStamp: { right: 24, transform: [{ rotate: "12deg" }] },
-  stampText: { fontFamily: "Inter_700Bold", fontSize: 18, textTransform: "uppercase" },
-  actionsRow: { flexDirection: "row", justifyContent: "space-evenly", alignItems: "center", marginTop: 14 },
+  photoMoreButton: { position: "absolute", top: 16, left: 16, zIndex: 4, width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center" },
+  discoveryActionsOverlay: { ...StyleSheet.absoluteFillObject, top: undefined, height: 68, zIndex: 8, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 54 },
+  discoveryAction: { width: 58, height: 58, alignItems: "center", justifyContent: "center", backgroundColor: "transparent" },
   quotaUpgrade: { fontFamily: "Inter_600SemiBold", fontSize: 13 },
   benefitSection: { gap: 8 },
   likesCarousel: { gap: 10, paddingRight: 4 },
@@ -1896,9 +1912,6 @@ const styles = StyleSheet.create({
   benefitRetry: { minHeight: 56, borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   spotlightPanel: { borderWidth: 1, borderRadius: 18, padding: 14, gap: 12 },
   spotlightTop: { flexDirection: "row", alignItems: "center", gap: 10 },
-  smallAction: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  roundAction: { width: 56, height: 56, borderRadius: 28, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  likeAction: { width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center" },
   matchesHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 16 },
   matchQueryError: { minHeight: 120, padding: 0 },
   sectionTitle: { fontFamily: "Inter_700Bold", fontSize: 18 },

@@ -160,7 +160,7 @@ export const vi: LocaleTree = {
     wizardPromptAnswer: "Câu trả lời của bạn",
     wizardAdultRequired: "Vui lòng xác nhận bạn từ 18 tuổi trở lên.",
     wizardPhotos: "Ảnh của bạn",
-    bioLabel: "Giới thiệu hẹn hò",
+    bioLabel: "Giới thiệu",
     bioPlaceholder: "Viết vài dòng về bạn",
     wizardPromptQuestion: "Câu hỏi",
     wizardPhotoRemove: "Xóa ảnh",

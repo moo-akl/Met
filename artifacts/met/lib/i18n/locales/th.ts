@@ -161,7 +161,7 @@ export const th = {
     "wizardPromptAnswer": "คำตอบของคุณ",
     "wizardAdultRequired": "โปรดยืนยันว่าคุณมีอายุอย่างน้อย 18 ปี",
     "wizardPhotos": "รูปของคุณ",
-    "bioLabel": "แนะนำตัวในโปรไฟล์หาคู่",
+    "bioLabel": "ประวัติ",
     "bioPlaceholder": "เขียนเกี่ยวกับตัวคุณสั้น ๆ",
     "wizardPromptQuestion": "คำถาม",
     "wizardPhotoRemove": "ลบรูป",

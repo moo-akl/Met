@@ -45,7 +45,7 @@ type Props = {
   preferencesOnly?: boolean;
 };
 
-const GENDERS: DatingGender[] = ["woman", "man", "nonbinary", "another"];
+const GENDERS: DatingGender[] = ["woman", "man", "nonbinary"];
 const PROMPT_IDS: PromptId[] = [
   "lookingFor",
   "aboutMe",
@@ -97,7 +97,7 @@ export default function DatingProfileSetup({
   const [bio, setBio] = useState("");
   const [confirmAdult, setConfirmAdult] = useState(false);
   const [prompts, setPrompts] = useState<Partial<Record<PromptId, string>>>({});
-  const [selectedPrompt, setSelectedPrompt] = useState<PromptId | null>(null);
+  const [expandedPrompts, setExpandedPrompts] = useState<PromptId[]>([]);
   const [notice, setNotice] = useState("");
   const entrance = useRef(new Animated.Value(1)).current;
   const artworkMotion = useRef(new Animated.Value(0)).current;
@@ -105,7 +105,11 @@ export default function DatingProfileSetup({
   useEffect(() => {
     setBirthDate(fromBirthDate(initialProfile?.birthDate));
     setGender(initialProfile?.gender ?? null);
-    setInterestedIn(initialProfile?.interestedIn ?? []);
+    setInterestedIn(
+      (initialProfile?.interestedIn ?? []).filter((value) =>
+        GENDERS.includes(value),
+      ),
+    );
     setMinAge(initialProfile?.minAge ?? 18);
     setMaxAge(initialProfile?.maxAge ?? 35);
     setMaxDistanceKm(initialProfile?.maxDistanceKm ?? 25);
@@ -118,8 +122,9 @@ export default function DatingProfileSetup({
       }
     });
     setPrompts(initialPrompts);
-    const firstPrompt = PROMPT_IDS.find((id) => !!initialPrompts[id]);
-    setSelectedPrompt(firstPrompt ?? null);
+    setExpandedPrompts(
+      PROMPT_IDS.filter((id) => !!initialPrompts[id]?.trim()),
+    );
   }, [initialProfile]);
 
   useEffect(() => {
@@ -178,7 +183,7 @@ export default function DatingProfileSetup({
 
   const validateCurrent = () => {
     if (step === 0) {
-      if (!birthDate || !gender) {
+      if (!birthDate || !gender || !GENDERS.includes(gender)) {
         setNotice(tr("dating.setupBody", "Add your birthday and choose how you identify."));
         return false;
       }
@@ -199,7 +204,13 @@ export default function DatingProfileSetup({
   };
 
   const finish = async () => {
-    if (!birthDate || !gender || interestedIn.length === 0 || (!initialProfile?.hasProfile && !confirmAdult)) {
+    if (
+      !birthDate ||
+      !gender ||
+      (!preferencesOnly && !GENDERS.includes(gender)) ||
+      interestedIn.length === 0 ||
+      (!initialProfile?.hasProfile && !confirmAdult)
+    ) {
       setNotice(
         !confirmAdult && !initialProfile?.hasProfile
           ? tr("dating.wizardAdultRequired", "Please confirm that you are at least 18.")
@@ -466,7 +477,7 @@ export default function DatingProfileSetup({
               </View>
 
               <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                <Text style={fieldLabelStyle}>{label("dating.bioLabel", "Dating bio")}</Text>
+                <Text style={fieldLabelStyle}>{label("dating.bioLabel", "Bio")}</Text>
                 <TextInput
                   value={bio}
                   onChangeText={setBio}
@@ -475,7 +486,7 @@ export default function DatingProfileSetup({
                   maxLength={500}
                   multiline
                   textAlignVertical="top"
-                  accessibilityLabel={label("dating.bioLabel", "Dating bio")}
+                  accessibilityLabel={label("dating.bioLabel", "Bio")}
                   testID="dating-bio-input"
                   style={[
                     styles.answerInput,
@@ -550,61 +561,66 @@ export default function DatingProfileSetup({
                 </View>
                 <View style={styles.promptList}>
                   {PROMPT_IDS.map((id) => {
-                    const active = selectedPrompt === id;
+                    const expanded = expandedPrompts.includes(id);
                     const answered = !!prompts[id]?.trim();
                     const atLimit = activePromptCount >= 3 && !answered;
                     return (
-                      <Pressable
-                        key={id}
-                        onPress={() => {
-                          if (atLimit) return;
-                          setSelectedPrompt(active ? null : id);
-                        }}
-                        accessibilityRole="button"
-                        accessibilityLabel={promptTitle(id)}
-                        accessibilityState={{ selected: active, disabled: atLimit }}
-                        testID={`dating-prompt-select-${id}`}
-                        style={[
-                          styles.promptChoice,
-                          { borderColor: active ? colors.primary : colors.border, backgroundColor: active ? colors.primarySoft : colors.input, opacity: atLimit ? 0.5 : 1 },
-                        ]}
-                      >
-                        <View style={[styles.promptCheck, { borderColor: answered || active ? colors.primary : colors.border, backgroundColor: answered ? colors.primary : "transparent" }]}>
-                          {answered ? <Feather name="check" size={12} color={colors.primaryForeground} /> : null}
-                        </View>
-                        <Text style={[styles.promptChoiceText, { color: colors.foreground }]}>{promptTitle(id)}</Text>
-                        <Feather name={active ? "chevron-up" : "chevron-down"} size={16} color={colors.mutedForeground} />
-                      </Pressable>
+                      <View key={id} style={styles.promptItem}>
+                        <Pressable
+                          onPress={() => {
+                            if (atLimit && !expanded) return;
+                            setExpandedPrompts((current) =>
+                              expanded
+                                ? current.filter((promptId) => promptId !== id)
+                                : [...current, id],
+                            );
+                          }}
+                          accessibilityRole="button"
+                          accessibilityLabel={promptTitle(id)}
+                          accessibilityState={{ expanded, disabled: atLimit && !expanded }}
+                          testID={`dating-prompt-select-${id}`}
+                          style={[
+                            styles.promptChoice,
+                            {
+                              borderColor: expanded ? colors.primary : colors.border,
+                              backgroundColor: expanded ? colors.primarySoft : colors.input,
+                              opacity: atLimit && !expanded ? 0.5 : 1,
+                            },
+                          ]}
+                        >
+                          <View style={[styles.promptCheck, { borderColor: answered || expanded ? colors.primary : colors.border, backgroundColor: answered ? colors.primary : "transparent" }]}>
+                            {answered ? <Feather name="check" size={12} color={colors.primaryForeground} /> : null}
+                          </View>
+                          <Text style={[styles.promptChoiceText, { color: colors.foreground }]}>{promptTitle(id)}</Text>
+                          <Feather name={expanded ? "chevron-up" : "chevron-down"} size={16} color={colors.mutedForeground} />
+                        </Pressable>
+                        {expanded ? (
+                          <View style={[styles.answerWrap, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                            <Text style={[styles.fieldLabel, { color: colors.foreground }]}>
+                              {label("dating.wizardPromptAnswer", "Your answer")}
+                            </Text>
+                            <TextInput
+                              value={prompts[id] ?? ""}
+                              onChangeText={(value) => setPrompts((current) => ({ ...current, [id]: value.slice(0, 240) }))}
+                              placeholder={label("dating.wizardPromptPlaceholder", "Write a few words…")}
+                              placeholderTextColor={colors.mutedForeground}
+                              maxLength={240}
+                              multiline
+                              textAlignVertical="top"
+                              accessibilityLabel={`${label("dating.wizardPromptAnswer", "Your answer")}: ${promptTitle(id)}`}
+                              testID={`dating-prompt-answer-${id}`}
+                              style={[styles.promptAnswerInput, { color: colors.foreground, backgroundColor: colors.input, borderColor: colors.border }]}
+                            />
+                            <Text style={[styles.characterCount, { color: colors.mutedForeground }]}>{(prompts[id] ?? "").length} / 240</Text>
+                          </View>
+                        ) : null}
+                      </View>
                     );
                   })}
                 </View>
-                {selectedPrompt ? (
-                  <View style={styles.answerWrap}>
-                    <Text style={[styles.fieldLabel, { color: colors.foreground }]}>
-                      {label("dating.wizardPromptAnswer", "Your answer")}
-                    </Text>
-                    <Text style={[styles.answerQuestion, { color: colors.mutedForeground }]}>
-                      {label("dating.wizardPromptQuestion", "Prompt")}: {promptTitle(selectedPrompt)}
-                    </Text>
-                    <TextInput
-                      value={prompts[selectedPrompt] ?? ""}
-                      onChangeText={(value) => setPrompts((current) => ({ ...current, [selectedPrompt]: value.slice(0, 240) }))}
-                      placeholder={label("dating.wizardPromptPlaceholder", "Write a few words…")}
-                      placeholderTextColor={colors.mutedForeground}
-                      maxLength={240}
-                      multiline
-                      textAlignVertical="top"
-                      accessibilityLabel={`${label("dating.wizardPromptAnswer", "Your answer")}: ${promptTitle(selectedPrompt)}`}
-                      testID={`dating-prompt-answer-${selectedPrompt}`}
-                      style={[styles.answerInput, { color: colors.foreground, backgroundColor: colors.input, borderColor: colors.border }]}
-                    />
-                    <Text style={[styles.characterCount, { color: colors.mutedForeground }]}>{(prompts[selectedPrompt] ?? "").length} / 240</Text>
-                  </View>
-                ) : (
-                  <Text style={[styles.helper, { color: colors.mutedForeground, marginTop: 16 }]}>
-                    {label("dating.wizardPromptAddHint", "Choose a prompt to add your answer.")}
-                  </Text>
-                )}
+                <Text style={[styles.helper, { color: colors.mutedForeground, marginTop: 16 }]}>
+                  {label("dating.wizardPromptAddHint", "Choose a prompt to add your answer.")}
+                </Text>
               </View>
             </View>
           ) : null}
@@ -819,11 +835,12 @@ const styles = StyleSheet.create({
   promptPanel: { borderWidth: 1, borderRadius: 22, padding: 17 },
   promptCounterRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   promptList: { gap: 8, marginTop: 13 },
+  promptItem: { gap: 8 },
   promptChoice: { minHeight: 48, borderWidth: 1, borderRadius: 13, flexDirection: "row", alignItems: "center", paddingHorizontal: 11, gap: 10 },
   promptCheck: { height: 19, width: 19, borderWidth: 1.5, borderRadius: 7, alignItems: "center", justifyContent: "center" },
   promptChoiceText: { flex: 1, fontSize: 13, fontWeight: "600" },
-  answerWrap: { marginTop: 19 },
-  answerQuestion: { fontSize: 12, lineHeight: 18, marginTop: 5, marginBottom: 10 },
+  answerWrap: { borderWidth: 1, borderRadius: 15, padding: 13, gap: 10 },
+  promptAnswerInput: { minHeight: 100, borderWidth: 1, borderRadius: 13, padding: 12, fontSize: 14, lineHeight: 21 },
   answerInput: { minHeight: 132, borderWidth: 1, borderRadius: 15, padding: 13, fontSize: 14, lineHeight: 21 },
   bioInput: { minHeight: 96, marginTop: 10 },
   characterCount: { textAlign: "right", marginTop: 7, fontSize: 11, fontVariant: ["tabular-nums"] },

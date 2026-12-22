@@ -160,7 +160,7 @@ export const pt: LocaleTree = {
     wizardPromptAnswer: "Sua resposta",
     wizardAdultRequired: "Confirme que você tem pelo menos 18 anos.",
     wizardPhotos: "Suas fotos",
-    bioLabel: "Sua bio de namoro",
+    bioLabel: "Bio",
     bioPlaceholder: "Escreva algumas palavras sobre você",
     wizardPromptQuestion: "Pergunta",
     wizardPhotoRemove: "Remover foto",

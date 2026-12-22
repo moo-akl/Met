@@ -160,7 +160,7 @@ export const ru: LocaleTree = {
     wizardPromptAnswer: "Ваш ответ",
     wizardAdultRequired: "Подтвердите, что вам уже исполнилось 18 лет.",
     wizardPhotos: "Ваши фотографии",
-    bioLabel: "Ваше описание для знакомств",
+    bioLabel: "О себе",
     bioPlaceholder: "Напишите несколько слов о себе",
     wizardPromptQuestion: "Вопрос",
     wizardPhotoRemove: "Удалить фото",

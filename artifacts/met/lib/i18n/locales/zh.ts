@@ -160,7 +160,7 @@ export const zh: LocaleTree = {
     wizardPromptAnswer: "你的回答",
     wizardAdultRequired: "请确认你已年满 18 岁。",
     wizardPhotos: "你的照片",
-    bioLabel: "约会简介",
+    bioLabel: "简介",
     bioPlaceholder: "写几句话介绍自己",
     wizardPromptQuestion: "问题",
     wizardPhotoRemove: "删除照片",

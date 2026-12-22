@@ -167,7 +167,7 @@ export const en = {
     wizardPromptAnswer: "Your answer",
     wizardAdultRequired: "Please confirm that you are at least 18.",
     wizardPhotos: "Your photos",
-    bioLabel: "Your dating bio",
+    bioLabel: "Bio",
     bioPlaceholder: "Write a few words about yourself",
     wizardPromptQuestion: "Prompt",
     wizardPhotoRemove: "Remove photo",
