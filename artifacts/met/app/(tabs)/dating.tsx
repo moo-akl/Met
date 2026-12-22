@@ -22,7 +22,12 @@ import {
 } from "@workspace/api-client-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Location from "expo-location";
-import { Stack, useFocusEffect, useRouter } from "expo-router";
+import {
+  Stack,
+  useFocusEffect,
+  useLocalSearchParams,
+  useRouter,
+} from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -47,9 +52,11 @@ import { Avatar } from "@/components/Avatar";
 import { AppHeader } from "@/components/AppHeader";
 import { DatingUndoBar } from "@/components/DatingUndoBar";
 import { DatingFullProfileModal } from "@/components/DatingFullProfileModal";
+import { DatingTrustScore } from "@/components/DatingTrustScore";
 import DatingProfileSetup from "@/components/DatingProfileSetup";
 import { useApp } from "@/contexts/AppContext";
 import { useColors } from "@/hooks/useColors";
+import { api } from "@/lib/api/client";
 import { useT } from "@/lib/i18n";
 import {
   buildDatingLikeLimitMessage,
@@ -78,6 +85,10 @@ function DatingScreen() {
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const routeParams = useLocalSearchParams<{
+    open?: string | string[];
+    notificationStatus?: string | string[];
+  }>();
   const { t, lang } = useT();
   const { authedUid } = useApp();
   const queryClient = useQueryClient();
@@ -105,6 +116,29 @@ function DatingScreen() {
   const [isUndoingPass, setIsUndoingPass] = useState(false);
   const autoLocationAttemptedRef = useRef(false);
   const locationInFlightRef = useRef(false);
+  const handledNotificationRouteRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const open = Array.isArray(routeParams.open)
+      ? routeParams.open[0]
+      : routeParams.open;
+    const notificationStatus = Array.isArray(routeParams.notificationStatus)
+      ? routeParams.notificationStatus[0]
+      : routeParams.notificationStatus;
+    const routeKey = `${open ?? ""}:${notificationStatus ?? ""}`;
+    if (
+      routeKey === ":" ||
+      handledNotificationRouteRef.current === routeKey
+    ) {
+      return;
+    }
+    handledNotificationRouteRef.current = routeKey;
+    if (open === "likes") setActiveOverlay("likes");
+    if (notificationStatus === "unavailable") {
+      Alert.alert(t("common.error"), t("dating.notificationUnavailable"));
+    }
+    router.setParams({ open: undefined, notificationStatus: undefined });
+  }, [routeParams.open, routeParams.notificationStatus, router, t]);
 
   const profileQuery = useGetDatingProfile({
     query: {
@@ -322,8 +356,10 @@ function DatingScreen() {
       if (isSubmittingSwipe) return;
       if (
         direction === "like" &&
-        datingProfile?.tier === "free" &&
-        datingProfile.likesRemaining === 0
+        isDatingLikeLimitReached(
+          datingProfile?.tier,
+          datingProfile?.likesRemaining,
+        )
       ) {
         showLikeLimit();
         return;
@@ -363,8 +399,10 @@ function DatingScreen() {
         if (direction === "like") {
           const latestProfile = await profileQuery.refetch();
           if (
-            latestProfile.data?.tier === "free" &&
-            latestProfile.data.likesRemaining === 0
+            isDatingLikeLimitReached(
+              latestProfile.data?.tier,
+              latestProfile.data?.likesRemaining,
+            )
           ) {
             showLikeLimit(latestProfile.data?.likesResetAt);
             return;
@@ -471,6 +509,14 @@ function DatingScreen() {
 
   const candidates = candidatesQuery.data ?? [];
   const currentCandidate = candidates[0] ?? null;
+  const trustSubject = profilePreviewCandidate ?? currentCandidate;
+  const candidateTrustQuery = useQuery({
+    queryKey: ["datingCandidateTrust", authedUid, trustSubject?.uid],
+    queryFn: () =>
+      api.getUserStats({ uid: authedUid ?? "" }, trustSubject!.uid),
+    enabled: !!authedUid && !!trustSubject?.uid,
+    staleTime: 5 * 60 * 1000,
+  });
 
   const handlePause = () => {
     if (!datingProfile) return;
@@ -736,6 +782,8 @@ function DatingScreen() {
               ) : currentCandidate ? (
                 <CandidateCard
                   candidate={currentCandidate}
+                  trustScore={candidateTrustQuery.data?.trustScore}
+                  reviewCount={candidateTrustQuery.data?.reviewCount}
                   colors={colors}
                   t={t}
                   photoHeight={Math.min(Math.max(windowHeight * 0.52, 320), 490)}
@@ -852,7 +900,12 @@ function DatingScreen() {
               contentContainerStyle={{ gap: 14, paddingBottom: 16 }}
             >
               {activeOverlay === "likes" ? (
-                datingProfile?.tier === "pro" ? (
+                profileQuery.isPending ? (
+                  <ActivityIndicator
+                    color={colors.primary}
+                    style={{ marginVertical: 24 }}
+                  />
+                ) : datingProfile?.tier === "pro" ? (
                   <LikesYouSection
                     candidates={likesYouQuery.data ?? []}
                     isLoading={likesYouQuery.isPending}
@@ -873,6 +926,11 @@ function DatingScreen() {
                     onPress={openPaywall}
                   />
                 )
+              ) : profileQuery.isPending ? (
+                <ActivityIndicator
+                  color={colors.primary}
+                  style={{ marginVertical: 24 }}
+                />
               ) : datingProfile?.tier === "plus" ||
                 datingProfile?.tier === "pro" ? (
                 <RecentPassesSection
@@ -903,6 +961,8 @@ function DatingScreen() {
       {profilePreviewCandidate ? (
         <DatingFullProfileModal
           candidate={profilePreviewCandidate}
+          trustScore={candidateTrustQuery.data?.trustScore}
+          reviewCount={candidateTrustQuery.data?.reviewCount}
           t={t}
           topInset={insets.top}
           bottomInset={insets.bottom}
@@ -953,6 +1013,8 @@ function DatingScreen() {
 
 function CandidateCard({
   candidate,
+  trustScore,
+  reviewCount,
   colors,
   t,
   photoHeight,
@@ -963,6 +1025,8 @@ function CandidateCard({
   disabled,
 }: {
   candidate: DatingCandidate;
+  trustScore?: number;
+  reviewCount?: number;
   colors: ReturnType<typeof useColors>;
   t: (key: string, options?: Record<string, unknown>) => string;
   photoHeight: number;
@@ -1123,6 +1187,13 @@ function CandidateCard({
               {t("dating.aboutDistance", { count: candidate.approximateDistanceKm })}
             </Text>
           </View>
+          {trustScore !== undefined && reviewCount !== undefined ? (
+            <DatingTrustScore
+              score={trustScore}
+              reviewCount={reviewCount}
+              t={t}
+            />
+          ) : null}
           {candidate.bio ? (
             <Text style={[styles.candidateBio, { color: colors.mutedForeground }]} numberOfLines={3}>
               {candidate.bio}

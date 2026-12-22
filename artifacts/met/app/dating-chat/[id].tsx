@@ -204,7 +204,7 @@ export default function DatingChatScreen() {
         <View style={styles.center}>
           <Feather name="heart" size={28} color={colors.mutedForeground} />
           <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
-            {t("dating.noMatches")}
+            {t("dating.matchUnavailable")}
           </Text>
         </View>
       </View>

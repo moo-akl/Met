@@ -12,9 +12,12 @@ import {
 } from "react-native";
 
 import { useColors } from "@/hooks/useColors";
+import { DatingTrustScore } from "@/components/DatingTrustScore";
 
 type Props = {
   candidate: DatingCandidate;
+  trustScore?: number;
+  reviewCount?: number;
   t: (key: string, options?: Record<string, unknown>) => string;
   topInset: number;
   bottomInset: number;
@@ -25,6 +28,8 @@ type Props = {
 
 export function DatingFullProfileModal({
   candidate,
+  trustScore,
+  reviewCount,
   t,
   topInset,
   bottomInset,
@@ -68,25 +73,55 @@ export function DatingFullProfileModal({
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
         >
-          {photoUrls.length > 0 ? (
-            photoUrls.map((photoUrl, index) => (
+          <View style={styles.firstPhotoSection} testID="dating-full-profile-intro">
+            {photoUrls.length > 0 ? (
               <Image
-                key={`${candidate.uid}-full-photo-${index}`}
-                source={{ uri: photoUrl }}
+                testID="dating-full-profile-first-photo"
+                source={{ uri: photoUrls[0] }}
                 style={styles.photo}
                 contentFit="cover"
                 cachePolicy="memory-disk"
                 accessibilityLabel={t("dating.fullProfilePhoto", {
-                  current: index + 1,
+                  current: 1,
                   total: photoUrls.length,
                 })}
               />
-            ))
-          ) : (
-            <View style={[styles.photoPlaceholder, { backgroundColor: colors.muted }]}>
-              <Feather name="user" size={74} color={colors.mutedForeground} />
-            </View>
-          )}
+            ) : (
+              <View style={[styles.photoPlaceholder, { backgroundColor: colors.muted }]}>
+                <Feather name="user" size={74} color={colors.mutedForeground} />
+              </View>
+            )}
+            {candidate.bio ? (
+              <Text
+                testID="dating-full-profile-bio"
+                style={[styles.bio, { color: colors.foreground }]}
+              >
+                {candidate.bio}
+              </Text>
+            ) : null}
+            {trustScore !== undefined && reviewCount !== undefined ? (
+              <DatingTrustScore
+                score={trustScore}
+                reviewCount={reviewCount}
+                t={t}
+              />
+            ) : null}
+          </View>
+
+          {photoUrls.slice(1).map((photoUrl, index) => (
+            <Image
+              key={`${candidate.uid}-full-photo-${index + 1}`}
+              testID={`dating-full-profile-photo-${index + 1}`}
+              source={{ uri: photoUrl }}
+              style={styles.photo}
+              contentFit="cover"
+              cachePolicy="memory-disk"
+              accessibilityLabel={t("dating.fullProfilePhoto", {
+                current: index + 2,
+                total: photoUrls.length,
+              })}
+            />
+          ))}
 
           <View style={styles.details}>
             <View style={styles.titleRow}>
@@ -99,11 +134,6 @@ export function DatingFullProfileModal({
                 })}
               </Text>
             </View>
-            {candidate.bio ? (
-              <Text style={[styles.bio, { color: colors.foreground }]}>
-                {candidate.bio}
-              </Text>
-            ) : null}
             {candidate.interests.length > 0 ? (
               <View style={styles.interests}>
                 {candidate.interests.map((interest) => (
@@ -209,6 +239,7 @@ const styles = StyleSheet.create({
   headerTitle: { fontFamily: "Inter_600SemiBold", fontSize: 15 },
   scroll: { flex: 1 },
   content: { paddingHorizontal: 14, gap: 14, paddingBottom: 22 },
+  firstPhotoSection: { gap: 14 },
   photo: { width: "100%", height: 380, borderRadius: 22 },
   photoPlaceholder: {
     width: "100%",

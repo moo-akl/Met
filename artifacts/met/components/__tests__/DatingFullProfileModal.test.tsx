@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render } from "@testing-library/react-native";
+import { fireEvent, render, within } from "@testing-library/react-native";
 
 jest.mock("@expo/vector-icons", () => {
   const { View } = require("react-native");
@@ -13,7 +13,9 @@ jest.mock("@expo/vector-icons", () => {
 jest.mock("expo-image", () => {
   const { View } = require("react-native");
   return {
-    Image: () => <View testID="dating-full-profile-photo" />,
+    Image: ({ testID }: { testID?: string }) => (
+      <View testID={testID ?? "dating-full-profile-photo"} />
+    ),
   };
 });
 
@@ -29,6 +31,15 @@ jest.mock("@/hooks/useColors", () => ({
     primaryForeground: "#fff",
   }),
 }));
+
+jest.mock("@/components/TrustScoreBadge", () => {
+  const { Text } = require("react-native");
+  return {
+    TrustScoreBadge: ({ score }: { score: number }) => (
+      <Text testID="dating-trust-score-badge">{`Trust ${score}`}</Text>
+    ),
+  };
+});
 
 import { DatingFullProfileModal } from "../DatingFullProfileModal";
 
@@ -56,10 +67,12 @@ describe("DatingFullProfileModal", () => {
       isSpotlight: false,
     };
 
-    const { getAllByTestId, getByText, getByTestId } = await render(
+    const { getAllByTestId, getByTestId, getByText } = await render(
       <DatingFullProfileModal
         candidate={candidate}
-        t={(key) => key}
+        trustScore={168}
+        reviewCount={4}
+        t={(key) => (key === "review.reviewPlural" ? "reviews" : key)}
         topInset={20}
         bottomInset={24}
         disabled={false}
@@ -68,9 +81,28 @@ describe("DatingFullProfileModal", () => {
       />,
     );
 
-    expect(getAllByTestId("dating-full-profile-photo")).toHaveLength(2);
+    const intro = within(getByTestId("dating-full-profile-intro"));
+    expect(intro.getByTestId("dating-full-profile-first-photo")).toBeTruthy();
+    expect(intro.getByTestId("dating-full-profile-bio")).toBeTruthy();
+    expect(
+      intro
+        .getAllByTestId(/^dating-full-profile-(first-photo|bio)$/)
+        .map((element) => element.props.testID),
+    ).toEqual([
+      "dating-full-profile-first-photo",
+      "dating-full-profile-bio",
+    ]);
+    expect(
+      getAllByTestId(/^dating-full-profile-(first-photo|photo-\d+)$/),
+    ).toHaveLength(2);
+    expect(getByTestId("dating-full-profile-photo-1")).toBeTruthy();
     expect(getByText("Alex, 29")).toBeTruthy();
     expect(getByText("A walk, then a small concert.")).toBeTruthy();
+    expect(getByTestId("dating-trust-summary")).toBeTruthy();
+    expect(getByTestId("dating-trust-score-badge").props.children).toBe(
+      "Trust 168",
+    );
+    expect(getByText("4 reviews")).toBeTruthy();
 
     await fireEvent.press(getByTestId("dating-full-profile-like"));
     await fireEvent.press(getByTestId("dating-full-profile-pass"));

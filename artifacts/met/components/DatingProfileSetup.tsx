@@ -46,7 +46,6 @@ type Props = {
 };
 
 const GENDERS: DatingGender[] = ["woman", "man", "nonbinary", "another"];
-const DISTANCES = [10, 25, 50, 100];
 const PROMPT_IDS: PromptId[] = [
   "lookingFor",
   "aboutMe",
@@ -95,6 +94,7 @@ export default function DatingProfileSetup({
   const [minAge, setMinAge] = useState(18);
   const [maxAge, setMaxAge] = useState(35);
   const [maxDistanceKm, setMaxDistanceKm] = useState(25);
+  const [bio, setBio] = useState("");
   const [confirmAdult, setConfirmAdult] = useState(false);
   const [prompts, setPrompts] = useState<Partial<Record<PromptId, string>>>({});
   const [selectedPrompt, setSelectedPrompt] = useState<PromptId | null>(null);
@@ -109,6 +109,7 @@ export default function DatingProfileSetup({
     setMinAge(initialProfile?.minAge ?? 18);
     setMaxAge(initialProfile?.maxAge ?? 35);
     setMaxDistanceKm(initialProfile?.maxDistanceKm ?? 25);
+    setBio(initialProfile?.bio ?? "");
     setConfirmAdult(!!initialProfile?.hasProfile);
     const initialPrompts: Partial<Record<PromptId, string>> = {};
     initialProfile?.prompts?.forEach(({ questionId, answer }) => {
@@ -222,6 +223,7 @@ export default function DatingProfileSetup({
       minAge,
       maxAge,
       maxDistanceKm,
+      bio: bio.trim() || null,
       confirmAdult: initialProfile?.hasProfile ? true : confirmAdult,
       prompts: promptAnswers,
     };
@@ -463,6 +465,26 @@ export default function DatingProfileSetup({
                 </View>
               </View>
 
+              <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Text style={fieldLabelStyle}>{label("dating.bioLabel", "Dating bio")}</Text>
+                <TextInput
+                  value={bio}
+                  onChangeText={setBio}
+                  placeholder={label("dating.bioPlaceholder", "A few words about you")}
+                  placeholderTextColor={colors.mutedForeground}
+                  maxLength={500}
+                  multiline
+                  textAlignVertical="top"
+                  accessibilityLabel={label("dating.bioLabel", "Dating bio")}
+                  testID="dating-bio-input"
+                  style={[
+                    styles.answerInput,
+                    styles.bioInput,
+                    { color: colors.foreground, backgroundColor: colors.input, borderColor: colors.border },
+                  ]}
+                />
+              </View>
+
               {!initialProfile?.hasProfile ? (
                 <Pressable
                   onPress={() => setConfirmAdult((value) => !value)}
@@ -485,9 +507,6 @@ export default function DatingProfileSetup({
             <View>
                <Text style={[styles.eyebrow, { color: colors.primary }]}>{label("dating.wizardStep2Eyebrow", "02 / DISCOVERY")}</Text>
                <Text style={[styles.heading, { color: colors.foreground }]}>{label("dating.wizardStep2Heading", "Who feels like your people?")}</Text>
-              <Text style={[styles.subheading, { color: colors.mutedForeground }]}>
-                 {label("dating.wizardStep2Subheading", "You can change these anytime. We’ll keep the distance close to what feels right.")}
-              </Text>
               <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <Text style={fieldLabelStyle}>{label("dating.lookingFor", "Show me")}</Text>
                  <Text style={[styles.helper, { color: colors.mutedForeground }]}>{label("dating.wizardChooseOneOrMore", "Choose one or more.")}</Text>
@@ -513,19 +532,6 @@ export default function DatingProfileSetup({
                   <AgeStepper colors={colors} title={label("dating.toAge", "To")} value={maxAge} onMinus={() => setMaxAge((v) => Math.max(minAge, v - 1))} onPlus={() => setMaxAge((v) => Math.min(100, Math.max(v + 1, minAge)))} />
                 </View>
 
-                <Text style={[fieldLabelStyle, styles.spacedLabel]}>{label("dating.distance", "Maximum distance")}</Text>
-                <View style={styles.chips}>
-                  {DISTANCES.map((distance) => (
-                    <ChoiceChip
-                      key={distance}
-                      colors={colors}
-                      selected={maxDistanceKm === distance}
-                      label={tr("dating.km", `Up to ${distance} km`, { count: distance })}
-                      onPress={() => setMaxDistanceKm(distance)}
-                      testID={`dating-distance-${distance}`}
-                    />
-                  ))}
-                </View>
               </View>
             </View>
           ) : null}
@@ -819,6 +825,7 @@ const styles = StyleSheet.create({
   answerWrap: { marginTop: 19 },
   answerQuestion: { fontSize: 12, lineHeight: 18, marginTop: 5, marginBottom: 10 },
   answerInput: { minHeight: 132, borderWidth: 1, borderRadius: 15, padding: 13, fontSize: 14, lineHeight: 21 },
+  bioInput: { minHeight: 96, marginTop: 10 },
   characterCount: { textAlign: "right", marginTop: 7, fontSize: 11, fontVariant: ["tabular-nums"] },
   notice: { flexDirection: "row", gap: 9, alignItems: "flex-start", padding: 12, borderRadius: 13, marginTop: 14 },
   noticeText: { flex: 1, fontSize: 12, lineHeight: 18, fontWeight: "500" },
