@@ -5,10 +5,20 @@ import { vi, describe, it, expect, beforeEach } from "vitest";
 // ---------------------------------------------------------------------------
 
 const txMock = vi.hoisted(() => {
+  let selectedTable: { _name?: string } | null = null;
+  const datingPhotoPaths: string[] = [];
   const selectChain = {
-    from: vi.fn().mockReturnThis(),
+    from: vi.fn((table: { _name?: string }) => {
+      selectedTable = table;
+      return selectChain;
+    }),
     where: vi.fn().mockReturnThis(),
-    then: (resolve: (value: unknown[]) => unknown) => Promise.resolve([]).then(resolve),
+    then: (resolve: (value: unknown[]) => unknown) =>
+      Promise.resolve(
+        selectedTable?._name === "dating_profile_photos"
+          ? datingPhotoPaths.map((objectPath) => ({ objectPath }))
+          : [],
+      ).then(resolve),
   };
   const tx = {
     select: vi.fn(() => selectChain),
@@ -16,6 +26,7 @@ const txMock = vi.hoisted(() => {
     where: vi.fn().mockResolvedValue(undefined),
     update: vi.fn().mockReturnThis(),
     set: vi.fn().mockReturnThis(),
+    datingPhotoPaths,
   };
   return tx;
 });
@@ -27,6 +38,9 @@ const dbMock = vi.hoisted(() => ({
 // A `set` spy exposed so tests can assert on Firestore failure records.
 const fsSetSpy = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 const recursiveDeleteSpy = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+const deleteStorageFileMock = vi.hoisted(() =>
+  vi.fn().mockResolvedValue(undefined),
+);
 
 // adminDb returns a mock that handles both call paths used in deleteUserData:
 //   deleteFirestoreUserData: collection("users").doc(uid).collection(sub).listDocuments()
@@ -64,6 +78,10 @@ const adminDbMock = vi.hoisted(() =>
 // Storage bucket mock — default: getFiles returns no files.
 const bucketMock = vi.hoisted(() => ({
   getFiles: vi.fn().mockResolvedValue([[]]),
+  file: vi.fn((name: string) => ({
+    name,
+    delete: deleteStorageFileMock,
+  })),
 }));
 
 const adminStorageMock = vi.hoisted(() =>
@@ -120,6 +138,11 @@ vi.mock("@workspace/db", () => ({
     actorUid: "actorUid",
   },
   datingProfilesTable: { _name: "dating_profiles" },
+  datingProfilePhotosTable: {
+    _name: "dating_profile_photos",
+    uid: "uid",
+    objectPath: "objectPath",
+  },
   datingPresenceTable: { _name: "dating_presence" },
   datingSwipesTable: { _name: "dating_swipes" },
   datingEntitlementEventsTable: { _name: "dating_entitlement_events" },
@@ -173,6 +196,7 @@ function captureDeletedTables(): { tables: unknown[] } {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  txMock.datingPhotoPaths.length = 0;
   txMock.delete.mockReturnThis();
   txMock.where.mockResolvedValue(undefined);
 
@@ -227,6 +251,7 @@ describe("deleteUserData — Postgres cleanup", () => {
     const { tables } = captureDeletedTables();
     const {
       datingProfilesTable,
+      datingProfilePhotosTable,
       datingPresenceTable,
       datingSwipesTable,
       datingEntitlementEventsTable,
@@ -237,6 +262,7 @@ describe("deleteUserData — Postgres cleanup", () => {
     await deleteUserData("uid-dating");
 
     expect(tables).toContain(datingProfilesTable);
+    expect(tables).toContain(datingProfilePhotosTable);
     expect(tables).toContain(datingPresenceTable);
     expect(tables).toContain(datingSwipesTable);
     expect(tables).toContain(datingEntitlementEventsTable);
@@ -244,6 +270,19 @@ describe("deleteUserData — Postgres cleanup", () => {
     expect(tables).toContain(datingBlocksTable);
     const firestore = adminDbMock.mock.results[0]!.value;
     expect(firestore.collectionGroup).toHaveBeenCalledWith("dating_matches");
+  });
+
+  it("deletes stored Dating photos with the account", async () => {
+    txMock.datingPhotoPaths.push(
+      "dating-profile-photos/uid-dating/photo.jpg",
+    );
+
+    await deleteUserData("uid-dating");
+
+    expect(bucketMock.file).toHaveBeenCalledWith(
+      "dating-profile-photos/uid-dating/photo.jpg",
+    );
+    expect(deleteStorageFileMock).toHaveBeenCalledOnce();
   });
 
   it("deletes hub checkins", async () => {

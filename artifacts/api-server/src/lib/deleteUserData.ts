@@ -38,6 +38,7 @@ import {
   datingEntitlementEventsTable,
   datingMatchesTable,
   datingBlocksTable,
+  datingProfilePhotosTable,
 } from "@workspace/db";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { adminAuth, adminDb, adminStorage } from "./firebaseAdmin";
@@ -87,9 +88,14 @@ async function deletePostgresUserData(uid: string, accountId?: string): Promise<
           inArray(communityEventPlanMediaUploadsTable.eventId, ownedEventIds),
         ),
       );
+    const datingPhotoPathRows = await tx
+      .select({ objectPath: datingProfilePhotosTable.objectPath })
+      .from(datingProfilePhotosTable)
+      .where(eq(datingProfilePhotosTable.uid, uid));
     const mediaPaths = [
       ...mediaPathRows.map((row) => row.mediaObjectPath),
       ...uploadPathRows.map((row) => row.objectPath),
+      ...datingPhotoPathRows.map((row) => row.objectPath),
     ].filter((path): path is string => Boolean(path));
 
     await tx.delete(venueGuestbookTable).where(eq(venueGuestbookTable.authorUid, uid));
@@ -275,6 +281,9 @@ async function deletePostgresUserData(uid: string, accountId?: string): Promise<
         ),
       );
     await tx.delete(datingPresenceTable).where(eq(datingPresenceTable.uid, uid));
+    await tx
+      .delete(datingProfilePhotosTable)
+      .where(eq(datingProfilePhotosTable.uid, uid));
     await tx.delete(datingProfilesTable).where(eq(datingProfilesTable.uid, uid));
     await tx
       .delete(encountersTable)
@@ -365,7 +374,11 @@ async function deleteStorageAssets(
     const files = [...byName.values()];
 
     const extraFiles = [...new Set(mediaPaths)]
-      .filter((path) => path.startsWith("community-event-plan-media/"))
+      .filter(
+        (path) =>
+          path.startsWith("community-event-plan-media/") ||
+          path.startsWith("dating-profile-photos/"),
+      )
       .map((path) => bucket.file(path));
     await Promise.all(
       [...files, ...extraFiles].map(async (f) => {
