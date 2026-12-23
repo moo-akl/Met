@@ -470,9 +470,9 @@ describe.skipIf(!hasDatabase)("Dating API flows (real database)", async () => {
       .set("x-test-uid", likesSelfUid);
 
     expect(response.status).toBe(200);
-    expect(response.body.map((candidate: { uid: string }) => candidate.uid)).toEqual([
-      likesEligibleUid,
-    ]);
+    expect(
+      response.body.map((candidate: { uid: string }) => candidate.uid).sort(),
+    ).toEqual([likesEligibleUid, likesDistantUid].sort());
   });
 
   it("enforces Spotlight cooldown, exposes expiry state, and removes expired ranking priority", async () => {
@@ -830,6 +830,13 @@ describe.skipIf(!hasDatabase)("Dating API flows (real database)", async () => {
     expect(matchesA.body).toMatchObject([{ uid: uidB, displayName: "Dating race B" }]);
     expect(matchesB.status).toBe(200);
     expect(matchesB.body).toMatchObject([{ uid: uidA, displayName: "Dating race A" }]);
+
+    const ratingWithoutEncounter = await api()
+      .post("/api/reviews")
+      .set("x-test-uid", uidA)
+      .send({ receiverUid: uidB, starRating: 5, context: "meeting" });
+    expect(ratingWithoutEncounter.status).toBe(403);
+    expect(ratingWithoutEncounter.body.message).toBe("encounter_required");
 
     const encounterRows = await db
       .select()

@@ -1,7 +1,7 @@
 import express from "express";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, like } from "drizzle-orm";
 import {
   communityEventRsvpsTable,
   communityEventJoinRequestsTable,
@@ -184,9 +184,47 @@ async function cleanup() {
     ]));
 }
 
+async function cleanupNearbyPagingFixtures() {
+  const events = await db
+    .select({ id: communityEventsTable.id })
+    .from(communityEventsTable)
+    .where(like(communityEventsTable.locationPlaceId, "nearby-paging-%"));
+  const eventIds = events.map(({ id }) => id);
+  if (!eventIds.length) return;
+
+  await db
+    .delete(communityEventJoinRequestsTable)
+    .where(inArray(communityEventJoinRequestsTable.eventId, eventIds));
+  await db
+    .delete(communityEventPlanMessagesTable)
+    .where(inArray(communityEventPlanMessagesTable.eventId, eventIds));
+  await db
+    .delete(communityEventPlanNotificationPreferencesTable)
+    .where(inArray(communityEventPlanNotificationPreferencesTable.eventId, eventIds));
+  await db
+    .delete(communityEventRsvpsTable)
+    .where(inArray(communityEventRsvpsTable.eventId, eventIds));
+  await db
+    .delete(eventAttendanceCorrectionsTable)
+    .where(and(
+      eq(eventAttendanceCorrectionsTable.eventType, "member"),
+      inArray(eventAttendanceCorrectionsTable.eventId, eventIds),
+    ));
+  await db
+    .delete(eventAttendanceTable)
+    .where(and(
+      eq(eventAttendanceTable.eventType, "member"),
+      inArray(eventAttendanceTable.eventId, eventIds),
+    ));
+  await db
+    .delete(communityEventsTable)
+    .where(inArray(communityEventsTable.id, eventIds));
+}
+
 describe.runIf(hasDatabase)("community event permissions and privacy", () => {
   beforeAll(async () => {
     await cleanup();
+    await cleanupNearbyPagingFixtures();
     await db.insert(profilesTable).values([
       { uid: OWNER_UID, displayName: "Event Owner", photoUrl: "https://example.com/owner.jpg" },
       { uid: INVITEE_UID, displayName: "Event Invitee", photoUrl: "https://example.com/invitee.jpg" },
@@ -516,6 +554,7 @@ describe.runIf(hasDatabase)("community event permissions and privacy", () => {
   });
 
   it("searches and pages matching public hangouts beyond the old feed cap", async () => {
+    await cleanupNearbyPagingFixtures();
     await db
       .insert(communityEventsTable)
       .values([

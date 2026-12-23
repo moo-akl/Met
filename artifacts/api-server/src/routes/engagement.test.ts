@@ -290,6 +290,56 @@ describe("POST /api/reviews — Firestore encounter guard", () => {
     expect(res.status).toBe(403);
     expect(res.body.message).toBe("co_location_required");
   });
+
+  it("accepts a meeting review only after encounter and overlapping check-ins", async () => {
+    adminDbMocks.getMock.mockResolvedValueOnce({ exists: true });
+    const reviewerTime = new Date(Date.now() - 60 * 60 * 1000);
+    const receiverTime = new Date(Date.now() - 55 * 60 * 1000);
+    dbMocks.chain.where
+      .mockResolvedValueOnce([{ placeId: "venue-1", createdAt: reviewerTime }])
+      .mockResolvedValueOnce([{ placeId: "venue-1", createdAt: receiverTime }]);
+
+    const res = await request(app)
+      .post("/api/reviews")
+      .set("Authorization", AUTH_HEADER)
+      .send(reviewBody({ context: "meeting" }));
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ recorded: true });
+    expect(dbMocks.chain.values).toHaveBeenCalledWith({
+      reviewerUid: "alice",
+      receiverUid: "receiver-uid",
+      context: "meeting",
+      starRating: 5,
+      vibeTags: ["kind"],
+    });
+  });
+});
+
+describe("GET /api/users/:uid/stats", () => {
+  it("returns the existing trust score and review count", async () => {
+    dbMocks.chain.limit.mockResolvedValueOnce([
+      {
+        hubStreaks: { "venue-1": 3 },
+        trustScore: 164,
+        lastStreakUpdate: new Date("2026-12-20T00:00:00.000Z"),
+        averageRating: "4.5",
+        reviewCount: 6,
+      },
+    ]);
+
+    const res = await request(app)
+      .get("/api/users/peer-uid/stats")
+      .set("Authorization", AUTH_HEADER);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      userUid: "peer-uid",
+      trustScore: 164,
+      reviewCount: 6,
+      averageRating: 4.5,
+    });
+  });
 });
 
 // ---------------------------------------------------------------------------

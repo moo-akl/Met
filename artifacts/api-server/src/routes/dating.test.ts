@@ -92,7 +92,10 @@ import {
 } from "@workspace/db";
 import request from "supertest";
 import app from "../app";
-import { removeDatingMatchMirror } from "../lib/datingMirror";
+import {
+  ensureDatingMatchMirror,
+  removeDatingMatchMirror,
+} from "../lib/datingMirror";
 import { logger } from "../lib/logger";
 import { DATING_DAILY_WINDOW_MS } from "../lib/datingEntitlements";
 
@@ -285,22 +288,33 @@ function configureDatingDiscoveryDb(options: {
     expiresAt: Date;
   };
   candidateRows?: Array<Record<string, unknown>>;
+  notificationProfiles?: Array<{
+    uid: string;
+    pushToken: string | null;
+    notificationPrefs: { notifyDatingActivity?: boolean } | null;
+    preferredLocale?: string | null;
+  }>;
 }) {
   const selectedRows = [
     [{ uid: "dating-location-test", isActive: true }],
     options.presence ? [options.presence] : [],
+    [],
+    [],
+    options.notificationProfiles ?? [],
   ];
   mocks.db.select.mockImplementation(
-    () =>
-      ({
+    () => {
+      const rows = selectedRows.shift() ?? [];
+      return {
         from: vi.fn().mockReturnThis(),
         where: vi.fn().mockReturnThis(),
-        limit: vi.fn().mockResolvedValue(selectedRows.shift() ?? []),
-        orderBy: vi.fn().mockResolvedValue([]),
+        limit: vi.fn().mockResolvedValue(rows),
+        orderBy: vi.fn().mockResolvedValue(rows),
         then: vi.fn((resolve, reject) =>
-          Promise.resolve(selectedRows.shift() ?? []).then(resolve, reject),
+          Promise.resolve(rows).then(resolve, reject),
         ),
-      }) as never,
+      } as never;
+    },
   );
   mocks.db.delete.mockReturnValue({
     where: vi.fn().mockResolvedValue(undefined),
@@ -401,6 +415,115 @@ describe("Dating API safety checks", () => {
     expect(mocks.db.insert).not.toHaveBeenCalled();
   });
 
+  it("saves a Dating-only bio without writing the general profile", async () => {
+    let insertedTable: unknown;
+    let insertedValues: Record<string, unknown> | undefined;
+    const existingProfile = {
+      isActive: true,
+      bio: "My existing Dating bio",
+    };
+    const profile = {
+      uid: "dating-test-uid",
+      birthDate: "1995-01-01",
+      gender: "woman",
+      interestedIn: ["man"],
+      minAge: 18,
+      maxAge: 35,
+      maxDistanceKm: 25,
+      bio: "Coffee, live music, and long walks.",
+      prompts: [],
+      isActive: true,
+    };
+    mocks.chain.limit.mockImplementation(async () =>
+      mocks.selectedTable === datingProfilesTable ? [existingProfile] : [],
+    );
+    mocks.db.insert.mockImplementation(
+      (table: unknown) => {
+        insertedTable = table;
+        return {
+          values: (value: Record<string, unknown>) => {
+            insertedValues = value;
+            return {
+              onConflictDoUpdate: () => ({
+                returning: vi.fn().mockResolvedValue([profile]),
+              }),
+            };
+          },
+        } as never;
+      },
+    );
+
+    const response = await request(app).put("/api/dating/profile").send({
+      birthDate: "1995-01-01",
+      gender: "woman",
+      interestedIn: ["man"],
+      minAge: 18,
+      maxAge: 35,
+      maxDistanceKm: 25,
+      bio: "Coffee, live music, and long walks.",
+      confirmAdult: true,
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.bio).toBe("Coffee, live music, and long walks.");
+    expect(insertedTable).toBe(datingProfilesTable);
+    expect(insertedValues).toEqual(
+      expect.objectContaining({
+        bio: "Coffee, live music, and long walks.",
+      }),
+    );
+    expect(mocks.db.update).not.toHaveBeenCalled();
+  });
+
+  it("preserves the Dating bio when older clients omit the optional field", async () => {
+    const existingProfile = {
+      isActive: true,
+      bio: "Saved intro",
+    };
+    const savedProfile = {
+      uid: "dating-test-uid",
+      birthDate: "1995-01-01",
+      gender: "woman",
+      interestedIn: ["man"],
+      minAge: 18,
+      maxAge: 35,
+      maxDistanceKm: 25,
+      bio: "Saved intro",
+      prompts: [],
+      isActive: true,
+    };
+    mocks.chain.limit.mockImplementation(async () =>
+      mocks.selectedTable === datingProfilesTable ? [existingProfile] : [],
+    );
+    let savedValues: Record<string, unknown> | undefined;
+    mocks.db.insert.mockImplementation(
+      () => ({
+        values: (value: Record<string, unknown>) => {
+          savedValues = value;
+          return {
+            onConflictDoUpdate: () => ({
+              returning: vi.fn().mockResolvedValue([savedProfile]),
+            }),
+          };
+        },
+      }) as never,
+    );
+
+    const response = await request(app).put("/api/dating/profile").send({
+      birthDate: "1995-01-01",
+      gender: "woman",
+      interestedIn: ["man"],
+      minAge: 18,
+      maxAge: 35,
+      maxDistanceKm: 25,
+      confirmAdult: true,
+    });
+
+    expect(response.status).toBe(200);
+    expect(savedValues?.bio).toBe("Saved intro");
+    expect(response.body.bio).toBe("Saved intro");
+  });
+
   it("rejects invalid coordinates before storing location", async () => {
     const response = await request(app)
       .get("/api/dating/candidates")
@@ -448,7 +571,7 @@ describe("Dating API safety checks", () => {
           bio: null,
           interests: [],
           age: 31,
-          distance_m: 1_500,
+          distance_m: 150_000,
           is_spotlight: false,
         },
       ],
@@ -474,7 +597,7 @@ describe("Dating API safety checks", () => {
     expect(response.body).toEqual([
       expect.objectContaining({
         uid: "dating-candidate",
-        approximateDistanceKm: 2,
+        approximateDistanceKm: 100,
       }),
     ]);
     expect(response.body[0]).not.toHaveProperty("lat");
@@ -488,6 +611,125 @@ describe("Dating API safety checks", () => {
     );
     expect(JSON.stringify(insertedValues.mock.calls)).not.toContain("13.756331");
     expect(JSON.stringify(insertedValues.mock.calls)).not.toContain("100.501762");
+    const discoveryQuery = mocks.db.execute.mock.calls
+      .map(([statement]) => getSqlText(statement))
+      .find((statement) => statement.includes("WITH me AS"));
+    expect(discoveryQuery).toBeDefined();
+    expect(discoveryQuery).not.toContain("max_distance_km");
+    expect(discoveryQuery).not.toMatch(/WHERE distance_m\s*<=/);
+    expect(discoveryQuery).toMatch(
+      /ORDER BY is_spotlight DESC, distance_m ASC/,
+    );
+  });
+
+  it("does not distance-filter Likes You or Recent Passes", async () => {
+    mocks.subscriptionRows = [
+      {
+        tier: "pro",
+        status: "active",
+        expiryDate: new Date(Date.now() + 30 * 24 * 60 * 60_000),
+      },
+    ];
+    mocks.chain.limit.mockImplementation(async () =>
+      mocks.selectedTable === subscriptionsTable
+        ? mocks.subscriptionRows
+        : mocks.selectedTable === datingProfilesTable
+          ? [{ isActive: true }]
+          : [],
+    );
+
+    const likes = await request(app)
+      .get("/api/dating/likes")
+      .set("x-met-uid", "dating-test-uid");
+    const recentPasses = await request(app)
+      .get("/api/dating/recent-passes")
+      .set("x-met-uid", "dating-test-uid");
+
+    expect(likes.status).toBe(200);
+    expect(recentPasses.status).toBe(200);
+    const relatedQueries = mocks.db.execute.mock.calls
+      .map(([statement]) => getSqlText(statement))
+      .filter((statement) => statement.includes("incoming AS") || statement.includes("recent AS"));
+    expect(relatedQueries).toHaveLength(2);
+    for (const query of relatedQueries) {
+      expect(query).not.toContain("max_distance_km");
+      expect(query).not.toMatch(/distance_m\s*<=/);
+    }
+  });
+
+  it("sends a nearby alert to eligible candidates and respects Dating notification preferences", async () => {
+    const candidateRows = [
+      {
+        uid: "dating-candidate",
+        display_name: "Candidate",
+        photo_url: null,
+        bio: null,
+        interests: [],
+        age: 31,
+        distance_m: 1_500,
+        is_spotlight: false,
+      },
+    ];
+    const notificationProfiles = [
+      {
+        uid: "dating-candidate",
+        pushToken: "dating-nearby-token",
+        notificationPrefs: null,
+        preferredLocale: "en",
+      },
+    ];
+    const configureDiscovery = (
+      notificationPrefs: { notifyDatingActivity?: boolean } | null,
+    ) => {
+      configureDatingDiscoveryDb({
+        candidateRows,
+        notificationProfiles: notificationProfiles.map((profile) => ({
+          ...profile,
+          notificationPrefs,
+        })),
+      });
+      mocks.db.insert.mockImplementation(
+        () =>
+          ({
+            values: vi.fn(() => ({
+              onConflictDoUpdate: vi.fn(() => ({
+                returning: vi.fn().mockResolvedValue([{ uidA: "dating-candidate" }]),
+              })),
+            })),
+          }) as never,
+      );
+    };
+
+    configureDiscovery(null);
+    const allowedResponse = await request(app)
+      .get("/api/dating/candidates")
+      .set("x-met-uid", "dating-location-test")
+      .query({ lat: "13.756331", lng: "100.501762" });
+
+    expect(allowedResponse.status).toBe(200);
+    expect(allowedResponse.body).toEqual(
+      expect.arrayContaining([expect.objectContaining({ uid: "dating-candidate" })]),
+    );
+    await vi.waitFor(() => {
+      expect(mocks.sendPushWithStatus).toHaveBeenCalledWith(
+        "dating-nearby-token",
+        expect.objectContaining({
+          data: { type: "dating_nearby" },
+        }),
+      );
+    });
+
+    vi.clearAllMocks();
+    mocks.sendPushWithStatus.mockResolvedValue({ sent: true });
+    configureDiscovery({ notifyDatingActivity: false });
+    const optedOutResponse = await request(app)
+      .get("/api/dating/candidates")
+      .set("x-met-uid", "dating-location-test")
+      .query({ lat: "13.756331", lng: "100.501762" });
+
+    expect(optedOutResponse.status).toBe(200);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(mocks.sendPushWithStatus).not.toHaveBeenCalled();
   });
 
   it("rejects rapid jumps between distant location cells without updating presence", async () => {
@@ -653,6 +895,18 @@ describe("Dating API safety checks", () => {
     }
   });
 
+  it("allows likes regardless of the legacy mutual-distance setting", async () => {
+    const response = await request(app)
+      .post("/api/dating/swipes")
+      .set("x-met-uid", "dating-user-a")
+      .send({ targetUid: "dating-user-b", direction: "like" });
+
+    expect(response.status).toBe(200);
+    expect(mocks.swipes.get("dating-user-a>dating-user-b")?.direction).toBe("like");
+    const compatibilityQuery = getSqlText(mocks.transactionQueries[1]);
+    expect(compatibilityQuery).not.toMatch(/max_distance_km|LEAST\(/);
+  });
+
   it.each(["plus", "pro"] as const)(
     "does not apply the Free like limit to active %s members",
     async (tier) => {
@@ -791,6 +1045,14 @@ describe("Dating API safety checks", () => {
       { uid: "dating-user-a", pushToken: "token-a", notificationPrefs: null },
       { uid: "dating-user-b", pushToken: "token-b", notificationPrefs: null },
     ];
+    const deliveryOrder: string[] = [];
+    vi.mocked(ensureDatingMatchMirror).mockImplementation(async () => {
+      deliveryOrder.push("mirror");
+    });
+    mocks.sendPushWithStatus.mockImplementation(async () => {
+      deliveryOrder.push("push");
+      return { sent: true };
+    });
 
     const reciprocalLike = await request(app)
       .post("/api/dating/swipes")
@@ -815,6 +1077,29 @@ describe("Dating API safety checks", () => {
         data: { type: "dating_match", chatPeerUid: "dating-user-a" },
       }),
     );
+    expect(deliveryOrder).toEqual(["mirror", "push", "push"]);
+    vi.mocked(ensureDatingMatchMirror).mockResolvedValue(undefined);
+  });
+
+  it("does not send match alerts until the Dating chat mirror is ready", async () => {
+    mocks.swipes.set("dating-user-a>dating-user-b", { direction: "like", id: 1 });
+    mocks.swipes.set("dating-user-b>dating-user-a", { direction: "like", id: 2 });
+    mocks.matchProfiles = [
+      { uid: "dating-user-a", pushToken: "token-a", notificationPrefs: null },
+      { uid: "dating-user-b", pushToken: "token-b", notificationPrefs: null },
+    ];
+    vi.mocked(ensureDatingMatchMirror).mockRejectedValue(
+      new Error("Firestore unavailable"),
+    );
+
+    const response = await request(app)
+      .post("/api/dating/swipes")
+      .set("x-met-uid", "dating-user-b")
+      .send({ targetUid: "dating-user-a", direction: "like" });
+
+    expect(response.status).toBe(503);
+    expect(mocks.sendPushWithStatus).not.toHaveBeenCalled();
+    vi.mocked(ensureDatingMatchMirror).mockResolvedValue(undefined);
   });
 
   it("does not send Dating match alerts when Dating activity is disabled", async () => {
@@ -869,6 +1154,7 @@ describe("Dating API safety checks", () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ peerUid: "dating-user-a", matched: true });
     expect(mocks.matches.size).toBe(1);
+    expect(ensureDatingMatchMirror).toHaveBeenCalled();
     expect(mocks.sendPushWithStatus).not.toHaveBeenCalled();
   });
 

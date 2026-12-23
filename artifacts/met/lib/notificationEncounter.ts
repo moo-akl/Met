@@ -78,6 +78,24 @@ export async function loadNotificationEncounter(
     getPeerRequestState(uid, peerUid).catch(() => null),
   ]);
 
+  // The legacy proximity pipeline records encounters in Postgres, while the
+  // newer pipeline stores them in Firestore. A notification can originate
+  // from either pipeline, so query the REST encounter history when the
+  // Firestore mirror and the local cache are both missing.
+  let serverEncounter:
+    | Awaited<ReturnType<typeof api.listMyEncounters>>[number]
+    | undefined;
+  let serverEncounterError: unknown;
+  if (!metPerson && !cached) {
+    try {
+      serverEncounter = (await api.listMyEncounters({ uid })).find(
+        (encounter) => encounter.observedUid === peerUid,
+      );
+    } catch (error) {
+      serverEncounterError = error;
+    }
+  }
+
   const remoteRevealState =
     request?.status === "accepted"
       ? "connected"
@@ -86,8 +104,9 @@ export async function loadNotificationEncounter(
     remoteRevealState === "connected" ||
     (remoteRevealState === undefined && cached?.status === "connected");
 
-  if (!metPerson && !cached && !remoteRevealState) {
+  if (!metPerson && !cached && !serverEncounter && !remoteRevealState) {
     if (metPersonError) throw metPersonError;
+    if (serverEncounterError) throw serverEncounterError;
     return { status: "unavailable" };
   }
 
@@ -109,11 +128,18 @@ export async function loadNotificationEncounter(
   // New-encounter notifications should resolve to a saved encounter. A
   // connection is also a valid destination even if its proximity mirror has
   // already been cleared (for example, after the user hides their profile).
-  if (!metPerson && !cached && !isConnected) {
+  if (!metPerson && !cached && !serverEncounter && !isConnected) {
     return { status: "unavailable" };
   }
 
-  const lastMet = metPerson?.lastMet ?? cached?.lastSeenAt ?? Date.now();
+  const serverLastMet = serverEncounter
+    ? Date.parse(serverEncounter.lastSeenAt)
+    : undefined;
+  const lastMet =
+    metPerson?.lastMet ??
+    cached?.lastSeenAt ??
+    (Number.isFinite(serverLastMet) ? serverLastMet : undefined) ??
+    Date.now();
   const status =
     isConnected
       ? "connected"
@@ -135,8 +161,17 @@ export async function loadNotificationEncounter(
       bio: profile.bio ?? cached?.bio ?? "",
       socials: profile.socials ?? cached?.socials ?? {},
       interests: profile.interests ?? cached?.interests,
-      encounterCount: metPerson?.metCount ?? cached?.encounterCount ?? 1,
-      firstSeenAt: cached?.firstSeenAt ?? lastMet,
+      encounterCount:
+        metPerson?.metCount ??
+        cached?.encounterCount ??
+        serverEncounter?.encounterCount ??
+        1,
+      firstSeenAt:
+        cached?.firstSeenAt ??
+        (serverEncounter
+          ? Date.parse(serverEncounter.firstSeenAt)
+          : undefined) ??
+        lastMet,
       lastSeenAt: lastMet,
       lastDistanceM: cached?.lastDistanceM ?? 0,
       lastLocation: cached?.lastLocation ?? "",

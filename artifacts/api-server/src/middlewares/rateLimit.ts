@@ -392,6 +392,14 @@ export function createIpRateLimiter(
   const limiter = new RateLimiter(opts);
 
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    // Replit's startup checks can poll this endpoint hundreds of times while
+    // several artifact routes are being verified. Do not let infrastructure
+    // health probes consume the shared per-IP budget for real API requests.
+    if (req.method === "GET" && req.path === "/api/healthz") {
+      next();
+      return;
+    }
+
     // `req.ip` is set by Express using `trust proxy` configuration in app.ts.
     // With `trust proxy: 1`, Express strips the client-injected portion of
     // the X-Forwarded-For chain and returns the IP from the trusted upstream

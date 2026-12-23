@@ -609,6 +609,10 @@ export interface RemoteEncounter {
   lastRssi: number | null;
 }
 
+export interface RemoteEncounterWithProfile extends RemoteEncounter {
+  profile: RemoteProfile;
+}
+
 export interface RecordEncounterResult {
   otherUid: string;
   metCount: number;
@@ -752,6 +756,8 @@ export const api = {
     opts: ApiOptions,
     input: { observedUid: string; rssi?: number | null },
   ) => request<RemoteEncounter>("POST", "/api/encounters", opts, input),
+  listMyEncounters: (opts: ApiOptions) =>
+    request<RemoteEncounterWithProfile[]>("GET", "/api/encounters", opts),
   /**
    * Symmetric Firestore encounter write — replaces logEncounter for the
    * Firestore-backed pipeline. Server writes mirror docs to BOTH users'

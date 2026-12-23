@@ -1,6 +1,7 @@
 jest.mock("../api/client", () => ({
   api: {
     getProfile: jest.fn(),
+    listMyEncounters: jest.fn(),
     listInboundReveals: jest.fn(),
     listOutboundReveals: jest.fn(),
   },
@@ -19,6 +20,7 @@ import {
 import { loadNotificationEncounter } from "../notificationEncounter";
 
 const getProfileMock = api.getProfile as jest.Mock;
+const listMyEncountersMock = api.listMyEncounters as jest.Mock;
 const listInboundRevealsMock = api.listInboundReveals as jest.Mock;
 const listOutboundRevealsMock = api.listOutboundReveals as jest.Mock;
 const getMetPersonMock = getMetPerson as jest.Mock;
@@ -58,6 +60,7 @@ describe("loadNotificationEncounter", () => {
     });
     getPeerRequestStateMock.mockResolvedValue(null);
     getProfileMock.mockResolvedValue(profile);
+    listMyEncountersMock.mockResolvedValue([]);
     listInboundRevealsMock.mockResolvedValue([]);
     listOutboundRevealsMock.mockResolvedValue([]);
   });
@@ -114,6 +117,37 @@ describe("loadNotificationEncounter", () => {
         encounterCount: 3,
         firstSeenAt: 1000,
         lastSeenAt: 1234,
+        status: "encounter",
+      }),
+    });
+  });
+
+  it("recovers a legacy Postgres encounter when its Firestore mirror and cache are missing", async () => {
+    getMetPersonMock.mockResolvedValue(null);
+    listMyEncountersMock.mockResolvedValue([
+      {
+        id: 17,
+        observerUid: "viewer",
+        observedUid: "peer",
+        firstSeenAt: "2026-10-01T10:00:00.000Z",
+        lastSeenAt: "2026-10-02T11:30:00.000Z",
+        encounterCount: 4,
+        lastRssi: -62,
+        profile,
+      },
+    ]);
+
+    const result = await loadNotificationEncounter("viewer", "peer");
+
+    expect(listMyEncountersMock).toHaveBeenCalledWith({ uid: "viewer" });
+    expect(result).toEqual({
+      status: "available",
+      encounter: expect.objectContaining({
+        id: "peer",
+        realName: "Alex",
+        encounterCount: 4,
+        firstSeenAt: Date.parse("2026-10-01T10:00:00.000Z"),
+        lastSeenAt: Date.parse("2026-10-02T11:30:00.000Z"),
         status: "encounter",
       }),
     });
@@ -210,6 +244,16 @@ describe("loadNotificationEncounter", () => {
   it("preserves retryable network failures instead of mislabeling them as removed", async () => {
     const networkError = new Error("offline");
     getMetPersonMock.mockRejectedValue(networkError);
+
+    await expect(loadNotificationEncounter("viewer", "peer")).rejects.toBe(
+      networkError,
+    );
+  });
+
+  it("keeps a failed legacy encounter-history lookup retryable", async () => {
+    getMetPersonMock.mockResolvedValue(null);
+    const networkError = new Error("encounter history offline");
+    listMyEncountersMock.mockRejectedValue(networkError);
 
     await expect(loadNotificationEncounter("viewer", "peer")).rejects.toBe(
       networkError,

@@ -2518,6 +2518,18 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 0,
     gap: 0,
   },
+  secondaryButton: {
+    minHeight: 44,
+    borderWidth: 1,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 16,
+  },
+  secondaryButtonText: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 14,
+  },
   headerRow: {
     flexDirection: "row",
     alignItems: "center",

@@ -27,6 +27,8 @@ export const datingProfilesTable = pgTable(
     interestedIn: text("interested_in").array().notNull(),
     minAge: integer("min_age").notNull().default(18),
     maxAge: integer("max_age").notNull().default(99),
+    bio: text("bio"),
+    /** Legacy setting retained for existing clients; discovery no longer filters by it. */
     maxDistanceKm: integer("max_distance_km").notNull().default(50),
     prompts: jsonb("prompts")
       .$type<Array<{ questionId: string; answer: string }>>()

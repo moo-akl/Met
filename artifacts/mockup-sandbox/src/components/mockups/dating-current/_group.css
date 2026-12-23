@@ -1,0 +1,18 @@
+:root {
+  --met-bg: #f7f5ef;
+  --met-card: #fffdf8;
+  --met-ink: #203c30;
+  --met-muted: #587064;
+  --met-green: #3dcc44;
+  --met-green-soft: #e7f2e2;
+  --met-deep-green: #245a35;
+  --met-line: #dfe4d8;
+  --met-input: #fffdf8;
+  --met-danger: #ef4444;
+  --met-font: "Inter", Arial, sans-serif;
+}
+
+.dating-current,
+.dating-current * {
+  box-sizing: border-box;
+}

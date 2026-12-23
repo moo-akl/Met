@@ -137,12 +137,31 @@ describe("routeNotifTap", () => {
     expect(push).toHaveBeenCalledWith("/dating-chat/user-abc");
   });
 
-  it.each(["dating_like", "dating_nearby"] as const)(
-    "routes %s notifications to Dating discovery",
+  it("opens the Likes You panel for Dating like notifications", () => {
+    const result = routeNotifTap({ type: "dating_like" }, { push });
+    expect(result).toBe(true);
+    expect(push).toHaveBeenCalledWith("/(tabs)/dating?open=likes");
+  });
+
+  it("opens Dating discovery for nearby Dating notifications", () => {
+    const result = routeNotifTap({ type: "dating_nearby" }, { push });
+    expect(result).toBe(true);
+    expect(push).toHaveBeenCalledWith("/(tabs)/dating");
+  });
+
+  it.each(["dating_match", "chat_message"] as const)(
+    "shows an unavailable state when a %s notification has no safe Dating target",
     (type) => {
-      const result = routeNotifTap({ type }, { push });
+      const result = routeNotifTap(
+        type === "dating_match"
+          ? { type }
+          : { type, chatType: "dating" },
+        { push },
+      );
       expect(result).toBe(true);
-      expect(push).toHaveBeenCalledWith("/(tabs)/dating");
+      expect(push).toHaveBeenCalledWith(
+        "/(tabs)/dating?notificationStatus=unavailable",
+      );
     },
   );
 
@@ -465,6 +484,13 @@ describe("setupNotificationListeners", () => {
       "chat messages",
       { type: "chat_message", chatPeerUid: "peer-1" },
     ],
+    ["Dating likes", { type: "dating_like" }],
+    ["nearby Dating alerts", { type: "dating_nearby" }],
+    ["Dating matches", { type: "dating_match", chatPeerUid: "peer-1" }],
+    [
+      "Dating chat messages",
+      { type: "chat_message", chatPeerUid: "peer-1", chatType: "dating" },
+    ],
     [
       "Hangout join requests",
       { type: "hangout_join_request", eventId: "42", eventType: "member" },
@@ -505,6 +531,7 @@ describe("setupNotificationListeners", () => {
     expect(onTap).toHaveBeenCalledTimes(1);
     expect(onTap).toHaveBeenCalledWith(
       expect.objectContaining({ type: "chat_message", chatPeerUid: "peer-1" }),
+      "notif-1",
     );
   });
 
@@ -518,6 +545,7 @@ describe("setupNotificationListeners", () => {
 
     expect(onTap).toHaveBeenCalledWith(
       expect.objectContaining({ type: "reveal_accepted", fromUid: "user-a" }),
+      "notif-2",
     );
   });
 
@@ -531,6 +559,7 @@ describe("setupNotificationListeners", () => {
 
     expect(onTap).toHaveBeenCalledWith(
       expect.objectContaining({ type: "encounter", encounterId: "enc-42" }),
+      "notif-3",
     );
   });
 
@@ -550,8 +579,35 @@ describe("setupNotificationListeners", () => {
         type: "venue_owner_approved",
         placeId: "google-place-1",
       }),
+      "venue-approved-1",
     );
   });
+
+  it.each([
+    ["Dating likes", { type: "dating_like" }, "/(tabs)/dating?open=likes"],
+    ["nearby Dating alerts", { type: "dating_nearby" }, "/(tabs)/dating"],
+    [
+      "Dating matches",
+      { type: "dating_match", chatPeerUid: "peer-warm" },
+      "/dating-chat/peer-warm",
+    ],
+    [
+      "Dating chat messages",
+      { type: "chat_message", chatPeerUid: "peer-warm", chatType: "dating" },
+      "/dating-chat/peer-warm",
+    ],
+  ] as const)(
+    "foreground Dating notification tap routes %s to its destination",
+    (_label, data, expectedPath) => {
+      const push = jest.fn();
+      const onTap = (payload: NotifData) => routeNotifTap(payload, { push });
+
+      setupNotificationListeners(onTap);
+      capturedForegroundListener()(makeResponse("dating-warm-start", data));
+
+      expect(push).toHaveBeenCalledWith(expectedPath);
+    },
+  );
 
   // -------------------------------------------------------------------------
   // Cold-start tap
@@ -570,8 +626,73 @@ describe("setupNotificationListeners", () => {
     expect(onTap).toHaveBeenCalledTimes(1);
     expect(onTap).toHaveBeenCalledWith(
       expect.objectContaining({ type: "chat_message", chatPeerUid: "peer-cold" }),
+      "cold-1",
     );
   });
+
+  it("waits for the consumer to persist a cold-start tap before marking it processed", async () => {
+    let finishQueueing!: () => void;
+    const queued = new Promise<void>((resolve) => {
+      finishQueueing = resolve;
+    });
+    (Notifications.getLastNotificationResponseAsync as jest.Mock).mockResolvedValue(
+      makeResponse("cold-queued-1", {
+        type: "dating_match",
+        chatPeerUid: "peer",
+      }),
+    );
+
+    const onTap = jest.fn(() => queued);
+    setupNotificationListeners(onTap);
+    await flushPromises();
+
+    expect(onTap).toHaveBeenCalledWith(
+      { type: "dating_match", chatPeerUid: "peer" },
+      "cold-queued-1",
+    );
+    expect(saveLastProcessedNotifId).not.toHaveBeenCalled();
+
+    finishQueueing();
+    await flushPromises();
+    expect(saveLastProcessedNotifId).toHaveBeenCalledWith("cold-queued-1");
+  });
+
+  it.each([
+    [
+      "Dating likes",
+      { type: "dating_like" },
+      "/(tabs)/dating?open=likes",
+    ],
+    [
+      "nearby Dating alerts",
+      { type: "dating_nearby" },
+      "/(tabs)/dating",
+    ],
+    [
+      "Dating matches",
+      { type: "dating_match", chatPeerUid: "peer-cold" },
+      "/dating-chat/peer-cold",
+    ],
+    [
+      "Dating chat messages",
+      { type: "chat_message", chatPeerUid: "peer-cold", chatType: "dating" },
+      "/dating-chat/peer-cold",
+    ],
+  ] as const)(
+    "cold-start Dating notification tap routes %s to its destination",
+    async (_label, data, expectedPath) => {
+      (Notifications.getLastNotificationResponseAsync as jest.Mock).mockResolvedValue(
+        makeResponse("dating-cold-start", data),
+      );
+      const push = jest.fn();
+      const onTap = (payload: NotifData) => routeNotifTap(payload, { push });
+
+      setupNotificationListeners(onTap);
+      await flushPromises();
+
+      expect(push).toHaveBeenCalledWith(expectedPath);
+    },
+  );
 
   it("cold-start tap — calls onTap with reveal_accepted data", async () => {
     (Notifications.getLastNotificationResponseAsync as jest.Mock).mockResolvedValue(
@@ -585,6 +706,7 @@ describe("setupNotificationListeners", () => {
 
     expect(onTap).toHaveBeenCalledWith(
       expect.objectContaining({ type: "reveal_accepted", fromUid: "user-cold" }),
+      "cold-2",
     );
   });
 
@@ -600,6 +722,7 @@ describe("setupNotificationListeners", () => {
 
     expect(onTap).toHaveBeenCalledWith(
       expect.objectContaining({ type: "encounter", encounterId: "enc-cold" }),
+      "cold-3",
     );
   });
 
@@ -621,6 +744,7 @@ describe("setupNotificationListeners", () => {
         type: "venue_owner_rejected",
         placeId: "google-place-1",
       }),
+      "venue-rejected-cold",
     );
   });
 
@@ -776,6 +900,7 @@ describe("setupNotificationListeners", () => {
     expect(onTap).toHaveBeenCalledTimes(1);
     expect(onTap).toHaveBeenCalledWith(
       expect.objectContaining({ type: "chat_message", chatPeerUid: "peer-new" }),
+      newId,
     );
     expect(saveLastProcessedNotifId).toHaveBeenCalledWith(newId);
   });
@@ -812,6 +937,7 @@ describe("setupNotificationListeners", () => {
     expect(onTap).toHaveBeenCalledTimes(1);
     expect(onTap).toHaveBeenCalledWith(
       expect.objectContaining({ type: "encounter", encounterId: "enc-err" }),
+      notifId,
     );
   });
 

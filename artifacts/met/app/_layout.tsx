@@ -64,6 +64,12 @@ import {
   routeNotifTap,
   setupNotificationListeners,
 } from "@/lib/notifications";
+import {
+  loadPendingNotificationTaps,
+  removePendingNotificationTap,
+  savePendingNotificationTap,
+  type PendingNotificationTap,
+} from "@/lib/notificationTapQueue";
 import { initReferrals } from "@/lib/referrals";
 import {
   initializeRevenueCat,
@@ -358,8 +364,6 @@ function ChatBannerController({
   );
 }
 
-const pendingNotificationTaps: NotifData[] = [];
-
 /**
  * Hold cold-start and warm-start taps until the authenticated app state is
  * ready. Routing directly from the root effect can race ProfileGate on launch
@@ -373,37 +377,85 @@ function NotificationTapController({
   const router = useRouter();
   const { ready, authedUid, accountLifecycle } = useApp();
   const [pendingVersion, setPendingVersion] = useState(0);
+  const pendingTapsRef = useRef<PendingNotificationTap[]>([]);
+  const acknowledgedWhileLoadingRef = useRef(new Set<string>());
 
   useEffect(() => {
-    return setupNotificationListeners((data) => {
-      pendingNotificationTaps.push(data);
-      if (pendingNotificationTaps.length > 10) pendingNotificationTaps.shift();
-      setPendingVersion((version) => version + 1);
-    }, tappedIdsRef.current);
+    let cancelled = false;
+    void loadPendingNotificationTaps()
+      .then((storedTaps) => {
+        if (cancelled) return;
+        const knownIds = new Set(pendingTapsRef.current.map((tap) => tap.id));
+        for (const tap of storedTaps) {
+          if (
+            !knownIds.has(tap.id) &&
+            !acknowledgedWhileLoadingRef.current.has(tap.id)
+          ) {
+            pendingTapsRef.current.push(tap);
+            knownIds.add(tap.id);
+          }
+        }
+        setPendingVersion((version) => version + 1);
+      })
+      .catch((error) => {
+        console.warn("[notifications] pending taps could not be loaded", error);
+      });
+
+    const unsubscribe = setupNotificationListeners(
+      async (data, notificationId) => {
+        const id =
+          notificationId ??
+          `notification-${Date.now()}-${pendingTapsRef.current.length}`;
+        if (pendingTapsRef.current.some((tap) => tap.id === id)) return;
+        const tap: PendingNotificationTap = { id, data };
+        pendingTapsRef.current.push(tap);
+        try {
+          await savePendingNotificationTap(tap);
+        } catch (error) {
+          console.warn("[notifications] pending tap could not be saved", error);
+          if (!cancelled) setPendingVersion((version) => version + 1);
+          throw error;
+        }
+        if (!cancelled) setPendingVersion((version) => version + 1);
+      },
+      tappedIdsRef.current,
+    );
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
   }, [tappedIdsRef]);
 
   useEffect(() => {
-    const next = pendingNotificationTaps[0];
+    const next = pendingTapsRef.current[0];
     if (!ready || !next) return;
-    const accountReminder = next.type === "account_deletion_reminder";
+    const accountReminder = next.data.type === "account_deletion_reminder";
     if (!accountReminder && (!authedUid || accountLifecycle.status !== "active")) {
       return;
     }
 
-    pendingNotificationTaps.shift();
     try {
-      if (!routeNotifTap(next, router)) {
+      if (!routeNotifTap(next.data as NotifData, router)) {
         console.warn("[notifications] tap payload had no supported destination", {
-          type: next.type ?? "unknown",
+          type: next.data.type ?? "unknown",
         });
       }
+      pendingTapsRef.current.shift();
+      acknowledgedWhileLoadingRef.current.add(next.id);
+      void removePendingNotificationTap(next.id).catch((error) => {
+        console.warn("[notifications] routed tap could not be removed", error);
+      });
     } catch (error) {
       console.warn("[notifications] tap navigation failed", {
-        type: next.type ?? "unknown",
+        type: next.data.type ?? "unknown",
         error,
       });
+      setTimeout(() => {
+        setPendingVersion((version) => version + 1);
+      }, 1_000);
     }
-    if (pendingNotificationTaps.length > 0) {
+    if (pendingTapsRef.current.length > 0) {
       setPendingVersion((version) => version + 1);
     }
   }, [ready, authedUid, accountLifecycle.status, router, pendingVersion]);

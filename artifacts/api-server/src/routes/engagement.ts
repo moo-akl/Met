@@ -1753,6 +1753,7 @@ router.post(
     // ---------------------------------------------------------------------------
     // Firestore encounter guard — the reviewer must have at least one recorded
     // proximity encounter with the receiver (users/{reviewer}/met_people/{receiver}).
+    // A Dating match or chat alone is not proof that the users met.
     // This prevents throwaway accounts from 5-star bombing a target's community
     // standing: creating a fake account and checking in to the same venue is not
     // enough; the two devices must have physically met via BLE/GPS.

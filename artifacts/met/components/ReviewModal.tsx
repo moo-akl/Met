@@ -26,7 +26,7 @@ import Animated, {
 import { SheetHandle } from "@/components/SheetHandle";
 import { useApp } from "@/contexts/AppContext";
 import { useColors } from "@/hooks/useColors";
-import { api } from "@/lib/api/client";
+import { ApiError, api } from "@/lib/api/client";
 import { useT } from "@/lib/i18n";
 import { useSlideUpModal } from "@/hooks/useSlideUpModal";
 
@@ -114,6 +114,7 @@ export function ReviewModal({ visible, receiverUid, receiverName, context = "cha
   const [selectedTags, setSelectedTags] = useState<Set<VibeTagKey>>(new Set());
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const canSubmit = starRating > 0;
 
@@ -132,6 +133,7 @@ export function ReviewModal({ visible, receiverUid, receiverName, context = "cha
   const handleSubmit = async () => {
     if (!canSubmit || !authedUid) return;
     setSubmitting(true);
+    setSubmitError(null);
     try {
       await api.submitReview(
         { uid: authedUid },
@@ -142,12 +144,20 @@ export function ReviewModal({ visible, receiverUid, receiverName, context = "cha
           context,
         },
       );
-    } catch {
-      // best-effort — don't block navigation on failure
-    } finally {
-      setSubmitting(false);
       setSubmitted(true);
       setTimeout(onDone, 900);
+    } catch (error) {
+      const eligibilityDenied =
+        error instanceof ApiError &&
+        (error.message === "encounter_required" ||
+          error.message === "co_location_required");
+      setSubmitError(
+        eligibilityDenied
+          ? t("review.coLocationError")
+          : t("common.tryAgain"),
+      );
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -206,6 +216,14 @@ export function ReviewModal({ visible, receiverUid, receiverName, context = "cha
               <Text style={[styles.blurb, { color: colors.mutedForeground }]}>
                 {t("review.blurb")}
               </Text>
+              {submitError ? (
+                <Text
+                  accessibilityRole="alert"
+                  style={[styles.submitError, { color: colors.destructive }]}
+                >
+                  {submitError}
+                </Text>
+              ) : null}
 
               {/* 5-star picker */}
               <View style={[styles.starCard, { backgroundColor: colors.muted, borderColor: colors.border }]}>
@@ -332,6 +350,12 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: 16,
     lineHeight: 17,
+  },
+  submitError: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 13,
+    textAlign: "center",
+    marginBottom: 12,
   },
   starCard: {
     borderRadius: 14,

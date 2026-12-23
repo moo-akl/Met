@@ -174,6 +174,38 @@ describe("In-memory backend", () => {
   });
 
   describe("IP rate limiter", () => {
+    it("does not count deployment health probes against the client IP limit", async () => {
+      const middleware = createIpRateLimiter({
+        windowMs: 60_000,
+        max: 1,
+        name: "health-probe-test",
+      });
+      const ip = "health-probe-1.2.3.4";
+
+      for (let i = 0; i < 150; i++) {
+        const { nextCalled } = await runMiddleware(
+          middleware,
+          makeReq({ ip, path: "/api/healthz" }),
+          makeRes().res,
+        );
+        expect(nextCalled).toBe(true);
+      }
+
+      const firstApiRequest = await runMiddleware(
+        middleware,
+        makeReq({ ip }),
+        makeRes().res,
+      );
+      const secondApiRequest = await runMiddleware(
+        middleware,
+        makeReq({ ip }),
+        makeRes().res,
+      );
+
+      expect(firstApiRequest.nextCalled).toBe(true);
+      expect(secondApiRequest.nextCalled).toBe(false);
+    });
+
     it("passes requests within the limit and calls next()", async () => {
       const middleware = createIpRateLimiter(ipOpts);
       const req = makeReq({ ip: "1.2.3.4" });

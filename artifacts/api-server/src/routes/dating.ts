@@ -109,7 +109,6 @@ const datingPhotoUploadLimit = createUserRateLimiter({
 
 const EMPTY_STATE = {
   hasProfile: false,
-  bio: "",
   isActive: false,
   birthDate: null,
   age: null,
@@ -117,6 +116,7 @@ const EMPTY_STATE = {
   interestedIn: [],
   minAge: 18,
   maxAge: 99,
+  bio: null,
   maxDistanceKm: 50,
   prompts: [],
   photos: [],
@@ -383,6 +383,7 @@ async function toDatingState(
     interestedIn: profile.interestedIn,
     minAge: profile.minAge,
     maxAge: profile.maxAge,
+    bio: profile.bio,
     maxDistanceKm: profile.maxDistanceKm,
     prompts: profile.prompts ?? [],
     photos,
@@ -432,11 +433,18 @@ router.put("/dating/profile", requireUid, async (req, res): Promise<void> => {
 
   const interests = [...new Set(body.interestedIn)];
   const [existingProfile] = await db
-    .select({ isActive: datingProfilesTable.isActive })
+    .select({
+      isActive: datingProfilesTable.isActive,
+      bio: datingProfilesTable.bio,
+    })
     .from(datingProfilesTable)
     .where(eq(datingProfilesTable.uid, req.uid!))
     .limit(1);
   const isActive = existingProfile?.isActive ?? true;
+  const bio =
+    body.bio === undefined
+      ? existingProfile?.bio ?? null
+      : body.bio?.trim() || null;
   const now = new Date();
   const [profile] = await db
     .insert(datingProfilesTable)
@@ -447,6 +455,7 @@ router.put("/dating/profile", requireUid, async (req, res): Promise<void> => {
       interestedIn: interests,
       minAge: body.minAge,
       maxAge: body.maxAge,
+      bio,
       maxDistanceKm: body.maxDistanceKm,
       prompts: body.prompts ?? [],
       isActive,
@@ -460,6 +469,7 @@ router.put("/dating/profile", requireUid, async (req, res): Promise<void> => {
         interestedIn: interests,
         minAge: body.minAge,
         maxAge: body.maxAge,
+        bio,
         maxDistanceKm: body.maxDistanceKm,
         prompts: body.prompts ?? [],
         isActive,
@@ -879,7 +889,6 @@ router.get(
         profile.interested_in,
         profile.min_age,
         profile.max_age,
-        profile.max_distance_km,
         EXTRACT(YEAR FROM AGE(CURRENT_DATE, profile.birth_date))::int AS age
       FROM dating_profiles profile
       WHERE profile.uid = ${uid} AND profile.is_active = true
@@ -895,12 +904,10 @@ router.get(
         candidate.uid,
         person.display_name,
         person.photo_url,
-        person.bio,
+        candidate.bio,
         person.interests,
         EXTRACT(YEAR FROM AGE(CURRENT_DATE, candidate.birth_date))::int AS age,
         ${distance} AS distance_m,
-        candidate.max_distance_km,
-        me.max_distance_km AS my_max_distance_km,
         spotlight.user_uid IS NOT NULL AS is_spotlight
       FROM dating_profiles candidate
       JOIN profiles person ON person.uid = candidate.uid
@@ -935,7 +942,6 @@ router.get(
     )
     SELECT uid, display_name, photo_url, bio, interests, age, distance_m, is_spotlight
     FROM nearby
-    WHERE distance_m <= LEAST(max_distance_km, my_max_distance_km) * 1000
     ORDER BY is_spotlight DESC, distance_m ASC
     LIMIT 100
   `);
@@ -1002,7 +1008,6 @@ router.get("/dating/likes", requireUid, datingDiscoveryLimit, async (req, res): 
         profile.interested_in,
         profile.min_age,
         profile.max_age,
-        profile.max_distance_km,
         EXTRACT(YEAR FROM AGE(CURRENT_DATE, profile.birth_date))::int AS age,
         location.lat,
         location.lng
@@ -1023,7 +1028,7 @@ router.get("/dating/likes", requireUid, datingDiscoveryLimit, async (req, res): 
         candidate.uid,
         person.display_name,
         person.photo_url,
-        person.bio,
+        candidate.bio,
         person.interests,
         EXTRACT(YEAR FROM AGE(CURRENT_DATE, candidate.birth_date))::int AS age,
         6371000 * acos(LEAST(1, GREATEST(-1,
@@ -1031,8 +1036,6 @@ router.get("/dating/likes", requireUid, datingDiscoveryLimit, async (req, res): 
           cos(radians(location.lng) - radians(me.lng)) +
           sin(radians(me.lat)) * sin(radians(location.lat))
         ))) AS distance_m,
-        candidate.max_distance_km,
-        me.max_distance_km AS my_max_distance_km,
         spotlight.user_uid IS NOT NULL AS is_spotlight,
         liked.created_at AS liked_at
       FROM dating_swipes liked
@@ -1070,7 +1073,6 @@ router.get("/dating/likes", requireUid, datingDiscoveryLimit, async (req, res): 
     )
     SELECT uid, display_name, photo_url, bio, interests, age, distance_m, is_spotlight
     FROM incoming
-    WHERE distance_m <= LEAST(max_distance_km, my_max_distance_km) * 1000
     ORDER BY is_spotlight DESC, liked_at DESC
     LIMIT 50
   `);
@@ -1133,7 +1135,6 @@ router.get("/dating/recent-passes", requireUid, datingDiscoveryLimit, async (req
         profile.interested_in,
         profile.min_age,
         profile.max_age,
-        profile.max_distance_km,
         EXTRACT(YEAR FROM AGE(CURRENT_DATE, profile.birth_date))::int AS age,
         location.lat,
         location.lng
@@ -1154,7 +1155,7 @@ router.get("/dating/recent-passes", requireUid, datingDiscoveryLimit, async (req
         candidate.uid,
         person.display_name,
         person.photo_url,
-        person.bio,
+        candidate.bio,
         person.interests,
         EXTRACT(YEAR FROM AGE(CURRENT_DATE, candidate.birth_date))::int AS age,
         6371000 * acos(LEAST(1, GREATEST(-1,
@@ -1162,8 +1163,6 @@ router.get("/dating/recent-passes", requireUid, datingDiscoveryLimit, async (req
           cos(radians(location.lng) - radians(me.lng)) +
           sin(radians(me.lat)) * sin(radians(location.lat))
         ))) AS distance_m,
-        candidate.max_distance_km,
-        me.max_distance_km AS my_max_distance_km,
         spotlight.user_uid IS NOT NULL AS is_spotlight,
         passed.created_at AS passed_at,
         passed.id AS swipe_id
@@ -1204,8 +1203,7 @@ router.get("/dating/recent-passes", requireUid, datingDiscoveryLimit, async (req
     )
     SELECT uid, display_name, photo_url, bio, interests, age, distance_m, is_spotlight
     FROM recent
-    WHERE distance_m <= LEAST(max_distance_km, my_max_distance_km) * 1000
-      AND (
+    WHERE (
         swipe_id <> (
           SELECT latest.id
           FROM dating_swipes latest
@@ -1385,11 +1383,6 @@ router.post(
           AND target.is_active = true
           AND actor_location.expires_at > ${new Date()}
           AND target_location.expires_at > ${new Date()}
-          AND 6371000 * acos(LEAST(1, GREATEST(-1,
-            cos(radians(actor_location.lat)) * cos(radians(target_location.lat)) *
-            cos(radians(target_location.lng) - radians(actor_location.lng)) +
-            sin(radians(actor_location.lat)) * sin(radians(target_location.lat))
-          ))) <= LEAST(actor.max_distance_km, target.max_distance_km) * 1000
       `);
       if (!compatible.rows[0]?.compatible) {
         return { available: false as const, matched: false, createdMatch: false };
@@ -1590,6 +1583,20 @@ router.post(
       });
       return;
     }
+    if (outcome.matched && outcome.uidA && outcome.uidB) {
+      const mirrorSynced = await syncDatingChatAccess(
+        outcome.uidA,
+        outcome.uidB,
+        outcome.matchedAt!,
+      );
+      if (!mirrorSynced) {
+        res.status(503).json({
+          message: "Your match is saved. Chat is still being prepared; please retry.",
+        });
+        return;
+      }
+    }
+
     if (
       outcome.matched &&
       outcome.createdMatch &&
@@ -1672,19 +1679,6 @@ router.post(
           { error, targetUid },
           "Dating like notification could not be sent",
         );
-      }
-    }
-    if (outcome.matched) {
-      const mirrorSynced = await syncDatingChatAccess(
-        outcome.uidA!,
-        outcome.uidB!,
-        outcome.matchedAt!,
-      );
-      if (!mirrorSynced) {
-        res.status(503).json({
-          message: "Your match is saved. Chat is still being prepared; please retry.",
-        });
-        return;
       }
     }
     res.json(

@@ -237,14 +237,32 @@ export function routeNotifTap(data: NotifData, router: NotifRouter): boolean {
     router.push("/venue-owner");
     return true;
   }
-  if (data.type === "dating_like" || data.type === "dating_nearby") {
+  if (data.type === "dating_like") {
+    router.push("/(tabs)/dating?open=likes");
+    return true;
+  }
+  if (data.type === "dating_nearby") {
     router.push("/(tabs)/dating");
     return true;
   }
-  if (data.type === "dating_match" || data.type === "chat_message") {
-    if (!data.chatPeerUid) return false;
+  if (data.type === "dating_match") {
+    if (!data.chatPeerUid || data.chatPeerUid.includes("/")) {
+      router.push("/(tabs)/dating?notificationStatus=unavailable");
+      return true;
+    }
+    router.push(`/dating-chat/${encodeURIComponent(data.chatPeerUid)}`);
+    return true;
+  }
+  if (data.type === "chat_message") {
+    if (!data.chatPeerUid || data.chatPeerUid.includes("/")) {
+      if (data.chatType === "dating") {
+        router.push("/(tabs)/dating?notificationStatus=unavailable");
+        return true;
+      }
+      return false;
+    }
     router.push(
-      data.type === "dating_match" || data.chatType === "dating"
+      data.chatType === "dating"
         ? `/dating-chat/${encodeURIComponent(data.chatPeerUid)}`
         : `/chat/${encodeURIComponent(data.chatPeerUid)}`,
     );
@@ -383,7 +401,7 @@ export function routeNotifTap(data: NotifData, router: NotifRouter): boolean {
  * heads-up banners that fire both listeners for the same tap).
  */
 export function setupNotificationListeners(
-  onTap: (data: NotifData) => void,
+  onTap: (data: NotifData, notificationId?: string) => void | Promise<void>,
   tappedIds?: Set<string>,
 ): () => void {
   // Track which notification request identifiers we've already routed
@@ -393,23 +411,30 @@ export function setupNotificationListeners(
   // If the caller passes in a shared set, use it so the foreground
   // listener can also see which IDs have been tapped.
   const processed = tappedIds ?? new Set<string>();
-  const dispatch = (
+  const dispatch = async (
     id: string | undefined,
     data: Record<string, unknown> | null | undefined,
-  ) => {
+  ): Promise<void> => {
     if (id) {
       if (processed.has(id)) return;
       processed.add(id);
     }
-    onTap((data ?? {}) as NotifData);
+    try {
+      await onTap((data ?? {}) as NotifData, id);
+    } catch (error) {
+      if (id) processed.delete(id);
+      throw error;
+    }
   };
 
   const tapSub = Notifications.addNotificationResponseReceivedListener(
     (response) => {
-      dispatch(
+      void dispatch(
         response.notification.request.identifier,
         response.notification.request.content.data,
-      );
+      ).catch((error) => {
+        console.warn("[notifications] tap could not be queued", error);
+      });
     },
   );
 
@@ -476,10 +501,11 @@ export function setupNotificationListeners(
         // rather than silently dropping a legitimate tap.
       }
 
-      dispatch(id, resp.notification.request.content.data);
+      await dispatch(id, resp.notification.request.content.data);
 
-      // Persist the ID before attempting the Expo clear so we always have
-      // a record of having processed this notification, even if clear fails.
+      // The tap is durably queued by the consumer before this ID is marked
+      // processed. If sign-in or startup is interrupted, the queue can resume
+      // routing it on the next launch.
       saveLastProcessedNotifId(id).catch(() => {});
 
       const clear = (

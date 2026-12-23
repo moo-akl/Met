@@ -20,8 +20,12 @@ run = "pnpm --filter @workspace/met run dev"
 
 [services.production]
 build = [ "pnpm", "--filter", "@workspace/met", "run", "build" ]
-run = [ "pnpm", "--filter", "@workspace/met", "run", "serve" ]
+[services.production.run]
+args = ["node", "artifacts/met/server/serve.js"]
+
+[services.production.run.env]
+PORT = "25933"
+BASE_PATH = "/expo"
 
 [services.env]
-PORT = "25933"
-BASE_PATH = "/"
+BASE_PATH = "/expo"
