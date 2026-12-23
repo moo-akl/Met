@@ -108,4 +108,38 @@ describe("DatingFullProfileModal", () => {
     await fireEvent.press(getByTestId("dating-full-profile-pass"));
     expect(onSwipe.mock.calls).toEqual([["like"], ["pass"]]);
   });
+
+  it("renders a read-only preview without distance or swipe actions", async () => {
+    const candidate = {
+      uid: "self",
+      displayName: "Alex",
+      age: 29,
+      photoUrl: "https://example.com/one.jpg",
+      photoUrls: ["https://example.com/one.jpg"],
+      bio: "I like live music and coffee.",
+      prompts: [],
+      interests: ["Music"],
+      approximateDistanceKm: 4,
+      isSpotlight: false,
+    };
+
+    const { queryByTestId, getByTestId, queryByText } = await render(
+      <DatingFullProfileModal
+        candidate={candidate}
+        t={(key) => (key === "dating.previewProfile" ? "Profile preview" : key)}
+        topInset={20}
+        bottomInset={24}
+        disabled={false}
+        previewMode
+        onClose={jest.fn()}
+      />,
+    );
+
+    expect(getByTestId("dating-full-profile-title").props.children).toBe(
+      "Profile preview",
+    );
+    expect(queryByTestId("dating-full-profile-like")).toBeNull();
+    expect(queryByTestId("dating-full-profile-pass")).toBeNull();
+    expect(queryByText("dating.aboutDistance")).toBeNull();
+  });
 });

@@ -1,9 +1,49 @@
 import { and, eq, isNotNull } from "drizzle-orm";
 import { db, reviewsTable, userStatsTable } from "@workspace/db";
 
+export type TrustScoreReviewStats = {
+  trustScore: number;
+  reviewCount: number;
+  positiveReviewCount: number;
+  neutralReviewCount: number;
+  negativeReviewCount: number;
+};
+
 /**
- * Recomputes averageRating, reviewCount, and communityStanding for a single
- * user by reading all current review rows where receiverUid matches.
+ * Calculates Trust Score from the current set of saved star reviews.
+ * 4–5 stars add 2, 1–2 stars subtract 5, and 3 stars are neutral.
+ */
+export function calculateTrustScoreReviewStats(
+  reviews: readonly { starRating: number | null }[],
+): TrustScoreReviewStats {
+  const result: TrustScoreReviewStats = {
+    trustScore: 100,
+    reviewCount: 0,
+    positiveReviewCount: 0,
+    neutralReviewCount: 0,
+    negativeReviewCount: 0,
+  };
+
+  for (const review of reviews) {
+    if (review.starRating === null) continue;
+    result.reviewCount += 1;
+    if (review.starRating >= 4) {
+      result.positiveReviewCount += 1;
+      result.trustScore += 2;
+    } else if (review.starRating <= 2) {
+      result.negativeReviewCount += 1;
+      result.trustScore -= 5;
+    } else {
+      result.neutralReviewCount += 1;
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Recomputes averageRating, reviewCount, communityStanding, and Trust Score
+ * for a single user by reading all current review rows where receiverUid matches.
  *
  * Called after:
  *   - a new review is submitted (POST /api/reviews)
@@ -12,6 +52,8 @@ import { db, reviewsTable, userStatsTable } from "@workspace/db";
  *
  * Weight = reviewer trust_score / 100 (defaults to 1.0 when no stats row).
  * communityStanding normalises the weighted avg (1–5) to 0–100.
+ * Trust Score starts at 100; each 4–5 star review adds 2, each 1–2 star
+ * review subtracts 5, and a 3-star review has no effect.
  */
 export async function recalcUserRating(receiverUid: string): Promise<void> {
   const rawReviews = await db
@@ -44,7 +86,9 @@ export async function recalcUserRating(receiverUid: string): Promise<void> {
   }
 
   const newAvgRating = weightTotal > 0 ? weightedSum / weightTotal : 0;
-  const newReviewCount = starReviews.length;
+  const trustScoreStats = calculateTrustScoreReviewStats(starReviews);
+  const newReviewCount = trustScoreStats.reviewCount;
+  const trustScore = trustScoreStats.trustScore;
   const communityStanding = newAvgRating > 0 ? ((newAvgRating - 1) / 4) * 100 : 0;
 
   const [statsRow] = await db
@@ -59,6 +103,7 @@ export async function recalcUserRating(receiverUid: string): Promise<void> {
       .set({
         averageRating: String(parseFloat(newAvgRating.toFixed(2))),
         reviewCount: newReviewCount,
+        trustScore,
         communityStanding,
         updatedAt: new Date(),
       })
@@ -67,7 +112,7 @@ export async function recalcUserRating(receiverUid: string): Promise<void> {
     await db.insert(userStatsTable).values({
       userUid: receiverUid,
       hubStreaks: {},
-      trustScore: 100,
+      trustScore,
       averageRating: String(parseFloat(newAvgRating.toFixed(2))),
       reviewCount: newReviewCount,
       communityStanding,

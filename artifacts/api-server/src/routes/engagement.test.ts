@@ -317,7 +317,7 @@ describe("POST /api/reviews — Firestore encounter guard", () => {
 });
 
 describe("GET /api/users/:uid/stats", () => {
-  it("returns the existing trust score and review count", async () => {
+  it("returns a score derived from saved reviews", async () => {
     dbMocks.chain.limit.mockResolvedValueOnce([
       {
         hubStreaks: { "venue-1": 3 },
@@ -327,6 +327,14 @@ describe("GET /api/users/:uid/stats", () => {
         reviewCount: 6,
       },
     ]);
+    dbMocks.chain.where
+      .mockReturnValueOnce(dbMocks.chain)
+      .mockResolvedValueOnce([
+        { starRating: 5 },
+        { starRating: 4 },
+        { starRating: 3 },
+        { starRating: 2 },
+      ]);
 
     const res = await request(app)
       .get("/api/users/peer-uid/stats")
@@ -335,10 +343,11 @@ describe("GET /api/users/:uid/stats", () => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
       userUid: "peer-uid",
-      trustScore: 164,
-      reviewCount: 6,
+      trustScore: 99,
+      reviewCount: 4,
       averageRating: 4.5,
     });
+    expect(res.body.trustScoreBreakdown).toBeUndefined();
   });
 });
 

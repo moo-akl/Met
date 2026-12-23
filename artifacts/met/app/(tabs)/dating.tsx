@@ -752,14 +752,6 @@ function DatingScreen() {
                   <Text style={[styles.body, { color: colors.mutedForeground }]}>
                     {t("dating.emptyBody")}
                   </Text>
-                  <Pressable
-                    onPress={() => void candidatesQuery.refetch()}
-                    style={[styles.secondaryButton, { borderColor: colors.border }]}
-                  >
-                    <Text style={[styles.secondaryButtonText, { color: colors.foreground }]}>
-                      {t("dating.refresh")}
-                    </Text>
-                  </Pressable>
                 </View>
               )}
             </>
@@ -1164,10 +1156,15 @@ function CandidateCard({
           {trustScore !== undefined && reviewCount !== undefined ? (
             <View
               pointerEvents="none"
-              style={[styles.trustOverlay, { backgroundColor: colors.card }]}
+              style={styles.trustOverlay}
               testID="dating-candidate-trust-overlay"
             >
-              <DatingTrustScore score={trustScore} reviewCount={reviewCount} t={t} />
+              <DatingTrustScore
+                score={trustScore}
+                reviewCount={reviewCount}
+                t={t}
+                compact
+              />
             </View>
           ) : null}
           {candidate.isSpotlight ? (
@@ -1842,7 +1839,7 @@ const styles = StyleSheet.create({
   candidatePhotoIdentity: { position: "absolute", left: 16, right: "44%", bottom: 16 },
   candidateNameOnPhoto: { color: "#fff", fontFamily: "PlayfairDisplay_400Regular", fontSize: 29, lineHeight: 34, textShadowColor: "#0008", textShadowRadius: 8, textShadowOffset: { width: 0, height: 2 } },
   distanceOnPhoto: { color: "#fff", fontFamily: "DMSans_500Medium", fontSize: 11, marginTop: 3, opacity: 0.94, textShadowColor: "#0008", textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 } },
-  trustOverlay: { position: "absolute", right: 14, bottom: 14, zIndex: 5, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 6, maxWidth: "60%" },
+  trustOverlay: { position: "absolute", right: 14, bottom: 14, zIndex: 5, maxWidth: "60%" },
   candidateInfo: { paddingHorizontal: 3, paddingTop: 14, paddingBottom: 16, gap: 12 },
   candidateSpotlight: { position: "absolute", top: 20, right: 20, zIndex: 3, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6, flexDirection: "row", alignItems: "center", gap: 5 },
   candidateSpotlightText: { fontFamily: "Inter_600SemiBold", fontSize: 11, color: "#fff" },

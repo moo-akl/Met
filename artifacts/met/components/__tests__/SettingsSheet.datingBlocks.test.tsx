@@ -24,6 +24,10 @@ jest.mock("react-native-safe-area-context", () => ({
 jest.mock("@tanstack/react-query", () => ({
   ...jest.requireActual("@tanstack/react-query"),
   useQueryClient: () => mockSettingsQueryClient,
+  useQuery: () => ({
+    data: { trustScore: 100, reviewCount: 0 },
+    isLoading: false,
+  }),
 }));
 
 jest.mock("@expo/vector-icons", () => {
@@ -306,4 +310,5 @@ describe("SettingsSheet Dating blocks", () => {
       expect(screen.getByText("settings.datingNoBlockedTitle")).toBeTruthy();
     });
   });
+
 });

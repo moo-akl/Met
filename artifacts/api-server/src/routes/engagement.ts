@@ -34,7 +34,10 @@ import { getVerifiedTier } from "../lib/revenueCat";
 import { adminDb, verifyAppCheckToken } from "../lib/firebaseAdmin";
 import { z } from "zod/v4";
 import { VerifyVenueQrBody } from "@workspace/api-zod";
-import { recalcUserRating } from "../lib/reviewRecalc";
+import {
+  calculateTrustScoreReviewStats,
+  recalcUserRating,
+} from "../lib/reviewRecalc";
 import { getVerifiedExplorerStatuses } from "../lib/verifiedExplorer";
 
 const router: IRouter = Router();
@@ -1682,30 +1685,9 @@ router.post(
 
 // ---------------------------------------------------------------------------
 // POST /api/reviews
-// Submits a peer tag. Adjusts the receiver's trust score (+2 positive / -5 negative).
-// One review per reviewer/receiver pair (enforced by unique index).
+// Saves a peer review after the encounter and co-location checks. Trust Score
+// is recomputed from all saved reviews by recalcUserRating.
 // ---------------------------------------------------------------------------
-
-const POSITIVE_TAGS = new Set([
-  "friendly",
-  "respectful",
-  "funny",
-  "interesting",
-  "helpful",
-  "kind",
-  "trustworthy",
-  "creative",
-  "fun",
-  "genuine",
-]);
-
-const NEGATIVE_TAGS = new Set([
-  "rude",
-  "spam",
-  "inappropriate",
-  "disrespectful",
-  "creepy",
-]);
 
 const ALLOWED_VIBE_TAGS = new Set([
   "kind",
@@ -2183,13 +2165,41 @@ router.get(
       .where(eq(userStatsTable.userUid, uid))
       .limit(1);
 
+    const rawReviews = await db
+      .select({ starRating: reviewsTable.starRating })
+      .from(reviewsTable)
+      .where(
+        and(
+          eq(reviewsTable.receiverUid, uid),
+          isNotNull(reviewsTable.starRating),
+        ),
+      );
+    const trustStats = calculateTrustScoreReviewStats(
+      Array.isArray(rawReviews) ? rawReviews : [],
+    );
+    if (stats && stats.trustScore !== trustStats.trustScore) {
+      await db
+        .update(userStatsTable)
+        .set({ trustScore: trustStats.trustScore, updatedAt: new Date() })
+        .where(eq(userStatsTable.userUid, uid));
+    }
+
     res.json({
       userUid: uid,
       hubStreaks: (stats?.hubStreaks ?? {}) as Record<string, number>,
-      trustScore: stats?.trustScore ?? 100,
+      trustScore: trustStats.trustScore,
       lastStreakUpdate: stats?.lastStreakUpdate?.toISOString() ?? null,
       averageRating: parseFloat((stats?.averageRating as string | null | undefined) ?? "0"),
-      reviewCount: stats?.reviewCount ?? 0,
+      reviewCount: trustStats.reviewCount,
+      ...(req.uid === uid
+        ? {
+            trustScoreBreakdown: {
+              positive: trustStats.positiveReviewCount,
+              neutral: trustStats.neutralReviewCount,
+              negative: trustStats.negativeReviewCount,
+            },
+          }
+        : {}),
     });
   },
 );

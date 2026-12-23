@@ -1147,6 +1147,11 @@ export const api = {
       lastStreakUpdate: string | null;
       averageRating: number;
       reviewCount: number;
+      trustScoreBreakdown?: {
+        positive: number;
+        neutral: number;
+        negative: number;
+      };
     }>("GET", `/api/users/${encodeURIComponent(uid)}/stats`, opts),
   /**
    * Fetch leaderboard for a hub. period defaults to "all_time".

@@ -54,6 +54,10 @@ jest.mock("expo-image-picker", () => ({
 
 jest.mock("@tanstack/react-query", () => ({
   ...jest.requireActual("@tanstack/react-query"),
+  useQuery: () => ({
+    data: { trustScore: 100, reviewCount: 0 },
+    isLoading: false,
+  }),
   useQueryClient: () => mockSettingsQueryClient,
 }));
 
@@ -65,7 +69,6 @@ jest.mock("@expo/vector-icons", () => {
     ),
   };
 });
-
 jest.mock("expo-constants", () => ({
   __esModule: true,
   default: { expoConfig: { version: "1.0.0" } },
@@ -82,6 +85,9 @@ jest.mock("expo-router", () => ({
 jest.mock("@/contexts/AppContext", () => ({
   useApp: () => ({
     profile: {
+      name: "Test User",
+      bio: "A short profile bio",
+      interests: ["Coffee"],
       displayName: "Test User",
       photoUri: "",
       uid: "uid-1",
@@ -128,6 +134,7 @@ jest.mock("@/hooks/useColors", () => ({
     muted: "#eeeeee",
     border: "#dddddd",
     primary: "#00aa00",
+    destructive: "#cf3347",
     primaryForeground: "#ffffff",
     secondary: "#8888ff",
     actionButton: "#888888",
@@ -216,6 +223,7 @@ jest.mock("@workspace/api-client-react", () => ({
     data: {
       hasProfile: true,
       birthDate: "1990-01-01T12:00:00.000Z",
+      age: 35,
       gender: "woman",
       interestedIn: ["man"],
       minAge: 18,
@@ -252,6 +260,23 @@ jest.mock("@/components/DatingProfileSetup", () => {
             : "dating-profile-setup"
         }
       />
+    ),
+  };
+});
+
+jest.mock("@/components/DatingFullProfileModal", () => {
+  const { Text, View } = require("react-native");
+  return {
+    DatingFullProfileModal: ({
+      candidate,
+      previewMode,
+    }: {
+      candidate: { displayName: string };
+      previewMode?: boolean;
+    }) => (
+      <View testID="dating-profile-preview-modal">
+        <Text>{`${previewMode ? "preview" : "profile"}:${candidate.displayName}`}</Text>
+      </View>
     ),
   };
 });
@@ -316,15 +341,13 @@ async function renderSheet(
   onClose = jest.fn(),
   openDatingProfileOnOpen = false,
 ) {
-  await act(async () => {
-    render(
-      <SettingsSheet
-        visible
-        onClose={onClose}
-        openDatingProfileOnOpen={openDatingProfileOnOpen}
-      />,
-    );
-  });
+  await render(
+    <SettingsSheet
+      visible
+      onClose={onClose}
+      openDatingProfileOnOpen={openDatingProfileOnOpen}
+    />,
+  );
   return { onClose };
 }
 
@@ -398,6 +421,9 @@ describe("SettingsSheet — profile and preferences NavRow", () => {
 
     await expandSettingsSection("discovery");
     expect(screen.getByTestId("settings-past-meetings")).toBeTruthy();
+
+    await expandSettingsSection("dating");
+    expect(screen.getByTestId("settings-dating-preview")).toBeTruthy();
   });
 
   it("opens the full Dating profile editor from Settings", async () => {
@@ -411,6 +437,34 @@ describe("SettingsSheet — profile and preferences NavRow", () => {
     await waitFor(() => {
       expect(screen.getByTestId("dating-profile-editor-full")).toBeTruthy();
     });
+  });
+
+  it("shows Leave Dating in the destructive color", async () => {
+    await renderSheet();
+    await expandSettingsSection("dating");
+
+    const leaveRow = screen.getByTestId("settings-leave-dating");
+    const leaveLabel = screen.getByText("settings.leaveDating");
+    expect(leaveRow).toBeTruthy();
+    expect(leaveLabel.props.style).toContainEqual(
+      expect.objectContaining({ color: "#cf3347" }),
+    );
+    expect(screen.getByTestId("feather-log-out")).toBeTruthy();
+  });
+
+  it("opens the Trust Score explanation from Dating settings", async () => {
+    await renderSheet();
+    await expandSettingsSection("dating");
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("settings-dating-trust-score-info"));
+    });
+
+    expect(
+      screen.getByTestId("settings-dating-trust-score-details"),
+    ).toBeTruthy();
+    expect(screen.getByText("dating.trustInfoCalculation")).toBeTruthy();
+    expect(screen.getByText("dating.trustInfoImprove")).toBeTruthy();
   });
 
   it("opens the editor directly when starting Dating setup", async () => {
@@ -473,7 +527,6 @@ describe("SettingsSheet — profile and preferences NavRow", () => {
     expect(mockRouterPush).toHaveBeenCalledWith("/permissions");
   });
 });
-
 describe("SettingsSheet — event history NavRow", () => {
   it("shows Past Meetings as the only history entry", async () => {
     await renderSheet();

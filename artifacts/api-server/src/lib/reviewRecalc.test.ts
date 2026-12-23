@@ -40,7 +40,10 @@ vi.mock("@workspace/db", () => ({
 // Import the real helper — NOT mocked.
 // ---------------------------------------------------------------------------
 
-import { recalcUserRating } from "./reviewRecalc";
+import {
+  calculateTrustScoreReviewStats,
+  recalcUserRating,
+} from "./reviewRecalc";
 
 // ---------------------------------------------------------------------------
 // Setup
@@ -68,6 +71,25 @@ beforeEach(() => {
 // ---------------------------------------------------------------------------
 
 describe("recalcUserRating", () => {
+  it("calculates score and review breakdown from the current saved reviews", () => {
+    expect(
+      calculateTrustScoreReviewStats([
+        { starRating: 5 },
+        { starRating: 4 },
+        { starRating: 3 },
+        { starRating: 2 },
+        { starRating: 1 },
+        { starRating: null },
+      ]),
+    ).toEqual({
+      trustScore: 94,
+      reviewCount: 5,
+      positiveReviewCount: 2,
+      neutralReviewCount: 1,
+      negativeReviewCount: 2,
+    });
+  });
+
   it("writes averageRating=0, reviewCount=0, communityStanding=0 when no reviews remain", async () => {
     // The reviews query ends with .where() — resolve it to [] (no reviews left).
     // The stats row query uses .limit() — resolve to an existing row (UPDATE path).
@@ -85,6 +107,7 @@ describe("recalcUserRating", () => {
       expect.objectContaining({
         averageRating: "0",
         reviewCount: 0,
+        trustScore: 100,
         communityStanding: 0,
       }),
     );
@@ -105,6 +128,7 @@ describe("recalcUserRating", () => {
         userUid: "newuser",
         averageRating: "0",
         reviewCount: 0,
+        trustScore: 100,
         communityStanding: 0,
       }),
     );
@@ -129,6 +153,7 @@ describe("recalcUserRating", () => {
       expect.objectContaining({
         averageRating: "4",
         reviewCount: 1,
+        trustScore: 102,
         communityStanding: 75,
       }),
     );
@@ -152,7 +177,46 @@ describe("recalcUserRating", () => {
       expect.objectContaining({
         averageRating: "5",
         reviewCount: 1,
+        trustScore: 102,
         communityStanding: 100,
+      }),
+    );
+  });
+
+  it("recomputes Trust Score from saved reviews without double-counting edits", async () => {
+    const reviews = [
+      { starRating: 5, reviewerUid: "positive" },
+      { starRating: 4, reviewerUid: "positive-two" },
+      { starRating: 3, reviewerUid: "neutral" },
+      { starRating: 2, reviewerUid: "negative" },
+      { starRating: 1, reviewerUid: "negative-two" },
+    ];
+
+    dbMocks.selectChain.where
+      .mockResolvedValueOnce(reviews)
+      .mockReturnThis()
+      .mockReturnThis()
+      .mockReturnThis()
+      .mockReturnThis()
+      .mockReturnThis()
+      .mockReturnThis();
+
+    dbMocks.selectChain.limit
+      .mockResolvedValueOnce([{ trustScore: 100 }])
+      .mockResolvedValueOnce([{ trustScore: 100 }])
+      .mockResolvedValueOnce([{ trustScore: 100 }])
+      .mockResolvedValueOnce([{ trustScore: 100 }])
+      .mockResolvedValueOnce([{ trustScore: 100 }])
+      .mockResolvedValueOnce([{ userUid: "alice", trustScore: 100 }]);
+
+    await recalcUserRating("alice");
+
+    // 100 + 2 + 2 + 0 - 5 - 5. Recomputing from rows means an edited
+    // review replaces its prior value instead of applying another delta.
+    expect(dbMocks.updateChain.set).toHaveBeenCalledWith(
+      expect.objectContaining({
+        trustScore: 94,
+        reviewCount: 5,
       }),
     );
   });

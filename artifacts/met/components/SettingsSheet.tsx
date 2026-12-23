@@ -19,12 +19,13 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ActionSheet } from "@/components/ActionSheet";
 import { Avatar } from "@/components/Avatar";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import DatingProfileSetup from "@/components/DatingProfileSetup";
+import { DatingFullProfileModal } from "@/components/DatingFullProfileModal";
 import { SheetHandle } from "@/components/SheetHandle";
 import { PhotoVerifier } from "@/components/PhotoVerifier";
 import { TierBadge } from "@/components/TierBadge";
@@ -32,6 +33,7 @@ import { useApp } from "@/contexts/AppContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { api, type DatingBlockSummary } from "@/lib/api/client";
 import {
+  type DatingCandidate,
   deleteDatingProfile,
   deleteDatingProfilePhoto,
   saveDatingProfile,
@@ -77,7 +79,8 @@ type SheetView =
   | "feedback"
   | "privacy"
   | "terms"
-  | "datingPreferences";
+  | "datingPreferences"
+  | "datingPreview";
 
 type SettingsSectionId = "discovery" | "preferences" | "dating" | "account";
 
@@ -313,6 +316,15 @@ export function SettingsSheet({
   const datingProfileQuery = useGetDatingProfile({
     query: { enabled: visible },
   });
+  const datingTrustQuery = useQuery({
+    queryKey: ["dating-self-trust-score", authedUid],
+    queryFn: () =>
+      api.getUserStats({ uid: authedUid ?? "" }, authedUid ?? ""),
+    enabled: visible && !!authedUid && datingProfileQuery.data?.hasProfile === true,
+    staleTime: 5 * 60 * 1000,
+  });
+  const [datingPreviewCandidate, setDatingPreviewCandidate] =
+    useState<DatingCandidate | null>(null);
   const [leavingDating, setLeavingDating] = useState(false);
   const [savingDatingPreferences, setSavingDatingPreferences] = useState(false);
   const [isDatingPhotoBusy, setIsDatingPhotoBusy] = useState(false);
@@ -391,6 +403,7 @@ export function SettingsSheet({
   const [view, setView] = useState<SheetView>("menu");
   const [expandedSettingsSection, setExpandedSettingsSection] =
     useState<SettingsSectionId | null>(null);
+  const [expandedDatingTrustInfo, setExpandedDatingTrustInfo] = useState(false);
   const [datingBlocks, setDatingBlocks] = useState<DatingBlockSummary[]>([]);
   const [datingBlocksLoading, setDatingBlocksLoading] = useState(false);
   const [datingBlocksError, setDatingBlocksError] = useState(false);
@@ -571,6 +584,8 @@ export function SettingsSheet({
 
   const close = () => {
     setView("menu");
+    setDatingPreviewCandidate(null);
+    setExpandedDatingTrustInfo(false);
     setConfirmDelete(false);
     setDeletingAccount(false);
     setReverifying(false);
@@ -581,6 +596,37 @@ export function SettingsSheet({
     setRtlNotice(false);
     setPendingLang(null);
     onClose();
+  };
+
+  const openDatingPreview = () => {
+    const datingProfile = datingProfileQuery.data;
+    if (
+      !authedUid ||
+      !profile ||
+      !datingProfile?.hasProfile ||
+      typeof datingProfile.age !== "number"
+    ) {
+      return;
+    }
+
+    const photoUrls = [...(datingProfile.photos ?? [])]
+      .sort((left, right) => left.position - right.position)
+      .map((photo) => photo.photoUrl)
+      .filter(Boolean);
+
+    setDatingPreviewCandidate({
+      uid: authedUid,
+      displayName: profile.name,
+      age: datingProfile.age,
+      photoUrl: photoUrls[0] ?? null,
+      photoUrls,
+      bio: profile.bio || null,
+      prompts: datingProfile.prompts ?? [],
+      interests: profile.interests ?? [],
+      approximateDistanceKm: 0,
+      isSpotlight: false,
+    });
+    setView("datingPreview");
   };
 
   const appVersion =
@@ -697,6 +743,8 @@ export function SettingsSheet({
         return t("settings.aboutTerms");
       case "datingPreferences":
         return t("dating.profileAndPreferences");
+      case "datingPreview":
+        return t("dating.previewProfile");
     }
   })();
 
@@ -706,15 +754,16 @@ export function SettingsSheet({
       transparent
       animationType="fade"
       onRequestClose={() => {
-        if (view === "datingPreferences") {
+        if (view === "datingPreferences" || view === "datingPreview") {
           setView("menu");
+          setDatingPreviewCandidate(null);
           return;
         }
         close();
       }}
     >
       <View style={styles.backdrop}>
-        {view !== "datingPreferences" ? (
+        {view !== "datingPreferences" && view !== "datingPreview" ? (
           <Pressable style={{ flex: 1 }} onPress={close} />
         ) : null}
         <View
@@ -724,12 +773,15 @@ export function SettingsSheet({
               backgroundColor: colors.card,
               paddingBottom: insets.bottom + webBot + 20,
             },
-            view === "datingPreferences" && styles.datingPreferencesSheet,
+            (view === "datingPreferences" || view === "datingPreview") &&
+              styles.datingPreferencesSheet,
           ]}
         >
-          {view !== "datingPreferences" ? <SheetHandle /> : null}
+          {view !== "datingPreferences" && view !== "datingPreview" ? (
+            <SheetHandle />
+          ) : null}
 
-          {view !== "datingPreferences" ? (
+          {view !== "datingPreferences" && view !== "datingPreview" ? (
             <View style={styles.headerRow}>
               {view !== "menu" ? (
                 <Pressable onPress={() => setView("menu")} hitSlop={12}>
@@ -747,7 +799,23 @@ export function SettingsSheet({
             </View>
           ) : null}
 
-          {view === "datingPreferences" ? (
+          {view === "datingPreview" && datingPreviewCandidate ? (
+            <DatingFullProfileModal
+              candidate={datingPreviewCandidate}
+              trustScore={datingTrustQuery.data?.trustScore ?? 100}
+              reviewCount={datingTrustQuery.data?.reviewCount ?? 0}
+              t={t}
+              topInset={insets.top}
+              bottomInset={insets.bottom}
+              disabled={false}
+              previewMode
+              embedded
+              onClose={() => {
+                setDatingPreviewCandidate(null);
+                setView("menu");
+              }}
+            />
+          ) : view === "datingPreferences" ? (
             datingProfileQuery.isLoading ? (
               <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
                 <ActivityIndicator color={colors.primary} />
@@ -1059,11 +1127,166 @@ export function SettingsSheet({
 
                   {datingProfileQuery.data?.hasProfile ? (
                     <NavRow
-                      icon="heart"
+                      icon="eye"
+                      label={t("dating.previewProfile")}
+                      sub={t("dating.previewProfileSub")}
+                      testID="settings-dating-preview"
+                      onPress={openDatingPreview}
+                      colors={colors}
+                      accent
+                    />
+                  ) : null}
+
+                  <NavRow
+                    icon="help-circle"
+                    label={t("dating.trustInfoTitle")}
+                    sub={t("dating.trustInfoSub")}
+                    testID="settings-dating-trust-score-info"
+                    onPress={() =>
+                      setExpandedDatingTrustInfo((expanded) => !expanded)
+                    }
+                    colors={colors}
+                  />
+                  {expandedDatingTrustInfo ? (
+                    <View
+                      testID="settings-dating-trust-score-details"
+                      style={{
+                        backgroundColor: colors.card,
+                        borderColor: colors.border,
+                        borderWidth: StyleSheet.hairlineWidth,
+                        borderRadius: 16,
+                        padding: 16,
+                        gap: 10,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color: colors.foreground,
+                          fontFamily: "Inter_600SemiBold",
+                          fontSize: 14,
+                        }}
+                      >
+                        {t("dating.trustInfoSummary")}
+                      </Text>
+                      <View style={{ gap: 4 }}>
+                        <Text
+                          style={{
+                            color: colors.primary,
+                            fontFamily: "Inter_600SemiBold",
+                            fontSize: 12,
+                          }}
+                        >
+                          {t("dating.trustInfoCurrentTitle")}
+                        </Text>
+                        <Text
+                          style={{
+                            color: colors.foreground,
+                            fontFamily: "Inter_500Medium",
+                            fontSize: 13,
+                          }}
+                        >
+                          {t("dating.trustInfoCurrent", {
+                            score: datingTrustQuery.data?.trustScore ?? 100,
+                            count: datingTrustQuery.data?.reviewCount ?? 0,
+                          })}
+                        </Text>
+                        {datingTrustQuery.data?.trustScoreBreakdown ? (
+                          <Text
+                            style={{
+                              color: colors.mutedForeground,
+                              fontFamily: "Inter_400Regular",
+                              fontSize: 13,
+                              lineHeight: 19,
+                            }}
+                          >
+                            {t("dating.trustInfoBreakdown", {
+                              positive:
+                                datingTrustQuery.data.trustScoreBreakdown.positive,
+                              neutral:
+                                datingTrustQuery.data.trustScoreBreakdown.neutral,
+                              negative:
+                                datingTrustQuery.data.trustScoreBreakdown.negative,
+                            })}
+                          </Text>
+                        ) : null}
+                        {(datingTrustQuery.data?.reviewCount ?? 0) === 0 &&
+                        (datingTrustQuery.data?.trustScore ?? 100) === 100 ? (
+                          <Text
+                            style={{
+                              color: colors.mutedForeground,
+                              fontFamily: "Inter_400Regular",
+                              fontSize: 13,
+                              lineHeight: 19,
+                            }}
+                          >
+                            {t("dating.trustInfoNoReviews")}
+                          </Text>
+                        ) : null}
+                      </View>
+                      <View style={{ gap: 4 }}>
+                        <Text
+                          style={{
+                            color: colors.primary,
+                            fontFamily: "Inter_600SemiBold",
+                            fontSize: 12,
+                          }}
+                        >
+                          {t("dating.trustInfoCalculationTitle")}
+                        </Text>
+                        <Text
+                          style={{
+                            color: colors.mutedForeground,
+                            fontFamily: "Inter_400Regular",
+                            fontSize: 13,
+                            lineHeight: 19,
+                          }}
+                        >
+                          {t("dating.trustInfoCalculation")}
+                        </Text>
+                      </View>
+                      <View style={{ gap: 4 }}>
+                        <Text
+                          style={{
+                            color: colors.primary,
+                            fontFamily: "Inter_600SemiBold",
+                            fontSize: 12,
+                          }}
+                        >
+                          {t("dating.trustInfoImproveTitle")}
+                        </Text>
+                        <Text
+                          style={{
+                            color: colors.mutedForeground,
+                            fontFamily: "Inter_400Regular",
+                            fontSize: 13,
+                            lineHeight: 19,
+                          }}
+                        >
+                          {t("dating.trustInfoImprove")}
+                        </Text>
+                      </View>
+                      <Text
+                        style={{
+                          color: colors.mutedForeground,
+                          fontFamily: "Inter_400Regular",
+                          fontSize: 13,
+                          lineHeight: 19,
+                        }}
+                      >
+                        {t("dating.trustInfoVerifiedReviews")}
+                      </Text>
+                    </View>
+                  ) : null}
+
+                  {datingProfileQuery.data?.hasProfile ? (
+                    <NavRow
+                      icon="log-out"
                       label={t("settings.leaveDating")}
                       sub={t("settings.leaveDatingSub")}
+                      testID="settings-leave-dating"
                       onPress={requestLeaveDating}
                       colors={colors}
+                      destructive
                     />
                   ) : null}
                 </>
@@ -2416,6 +2639,7 @@ function NavRow({
   testID,
   colors,
   accent = false,
+  destructive = false,
 }: {
   icon: React.ComponentProps<typeof Feather>["name"];
   label: string;
@@ -2424,7 +2648,13 @@ function NavRow({
   testID?: string;
   colors: ReturnType<typeof useColors>;
   accent?: boolean;
+  destructive?: boolean;
 }) {
+  const accentColor = destructive
+    ? colors.destructive
+    : accent
+      ? colors.primary
+      : colors.foreground;
   return (
     <Pressable
       testID={testID}
@@ -2432,24 +2662,41 @@ function NavRow({
       style={({ pressed }) => [
         styles.row,
         {
-          backgroundColor: accent ? colors.primarySoft : colors.muted,
-          borderColor: accent ? colors.primary : colors.border,
+          backgroundColor: destructive
+            ? `${colors.destructive}12`
+            : accent
+              ? colors.primarySoft
+              : colors.muted,
+          borderColor: destructive
+            ? `${colors.destructive}55`
+            : accent
+              ? colors.primary
+              : colors.border,
           opacity: pressed ? 0.7 : 1,
         },
       ]}
     >
-      <View style={[styles.rowIcon, { backgroundColor: colors.background }]}>
+      <View
+        style={[
+          styles.rowIcon,
+          {
+            backgroundColor: destructive
+              ? `${colors.destructive}18`
+              : colors.background,
+          },
+        ]}
+      >
         <Feather
           name={icon}
           size={18}
-          color={accent ? colors.primary : colors.foreground}
+          color={accentColor}
         />
       </View>
       <View style={{ flex: 1 }}>
         <Text
           style={[
             styles.rowLabel,
-            { color: accent ? colors.primary : colors.foreground },
+            { color: accentColor },
           ]}
         >
           {label}

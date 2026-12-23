@@ -8,9 +8,15 @@ type Props = {
   score: number;
   reviewCount: number;
   t: (key: string) => string;
+  compact?: boolean;
 };
 
-export function DatingTrustScore({ score, reviewCount, t }: Props) {
+export function DatingTrustScore({
+  score,
+  reviewCount,
+  t,
+  compact = false,
+}: Props) {
   const colors = useColors();
   const reviewContext =
     reviewCount === 0
@@ -20,11 +26,21 @@ export function DatingTrustScore({ score, reviewCount, t }: Props) {
         )}`;
 
   return (
-    <View style={styles.container} testID="dating-trust-summary">
-      <TrustScoreBadge score={score} size="sm" showScore />
-      <Text style={[styles.reviewContext, { color: colors.mutedForeground }]}>
-        {reviewContext}
-      </Text>
+    <View
+      style={[styles.container, compact && styles.compact]}
+      testID="dating-trust-summary"
+    >
+      <TrustScoreBadge
+        score={score}
+        size="sm"
+        showScore
+        showTierLabel={!compact}
+      />
+      {!compact ? (
+        <Text style={[styles.reviewContext, { color: colors.mutedForeground }]}>
+          {reviewContext}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -35,6 +51,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     flexWrap: "wrap",
     gap: 7,
+  },
+  compact: {
+    flexWrap: "nowrap",
+    gap: 0,
   },
   reviewContext: {
     fontFamily: "Inter_500Medium",

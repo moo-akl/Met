@@ -42,9 +42,15 @@ interface Props {
   score: number;
   size?: "sm" | "md";
   showScore?: boolean;
+  showTierLabel?: boolean;
 }
 
-export function TrustScoreBadge({ score, size = "sm", showScore = false }: Props) {
+export function TrustScoreBadge({
+  score,
+  size = "sm",
+  showScore = false,
+  showTierLabel = true,
+}: Props) {
   const tier = getTier(score);
   const cfg = TIER_CONFIG[tier];
   const isSmall = size === "sm";
@@ -88,14 +94,16 @@ export function TrustScoreBadge({ score, size = "sm", showScore = false }: Props
           {score}
         </Text>
       ) : null}
-      <Text
-        style={[
-          styles.label,
-          { color: cfg.text, fontSize: isSmall ? 11 : 13 },
-        ]}
-      >
-        {cfg.label}
-      </Text>
+      {showTierLabel ? (
+        <Text
+          style={[
+            styles.label,
+            { color: cfg.text, fontSize: isSmall ? 11 : 13 },
+          ]}
+        >
+          {cfg.label}
+        </Text>
+      ) : null}
     </Animated.View>
   );
 }

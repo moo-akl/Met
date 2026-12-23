@@ -23,8 +23,10 @@ type Props = {
   topInset: number;
   bottomInset: number;
   disabled: boolean;
+  previewMode?: boolean;
+  embedded?: boolean;
   onClose: () => void;
-  onSwipe: (direction: "like" | "pass") => void;
+  onSwipe?: (direction: "like" | "pass") => void;
 };
 
 export function DatingFullProfileModal({
@@ -35,6 +37,8 @@ export function DatingFullProfileModal({
   topInset,
   bottomInset,
   disabled,
+  previewMode = false,
+  embedded = false,
   onClose,
   onSwipe,
 }: Props) {
@@ -48,14 +52,8 @@ export function DatingFullProfileModal({
         ? [candidate.photoUrl]
         : [];
 
-  return (
-    <Modal
-      visible
-      animationType="slide"
-      presentationStyle="fullScreen"
-      onRequestClose={onClose}
-    >
-      <View style={[styles.screen, { backgroundColor: colors.background }]}>
+  const content = (
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
         <View style={[styles.header, { paddingTop: Math.max(topInset, 12) + 6 }]}>
           <Pressable
             onPress={onClose}
@@ -65,8 +63,11 @@ export function DatingFullProfileModal({
           >
             <Feather name="x" size={21} color={colors.foreground} />
           </Pressable>
-          <Text style={[styles.headerTitle, { color: colors.foreground }]}>
-            {t("dating.profile")}
+          <Text
+            testID="dating-full-profile-title"
+            style={[styles.headerTitle, { color: colors.foreground }]}
+          >
+            {previewMode ? t("dating.previewProfile") : t("dating.profile")}
           </Text>
           <View style={styles.close} />
         </View>
@@ -131,11 +132,13 @@ export function DatingFullProfileModal({
               <Text style={[styles.name, { color: colors.foreground }]}>
                 {candidate.displayName}, {candidate.age}
               </Text>
-              <Text style={[styles.distance, { color: colors.mutedForeground }]}>
-                {t("dating.aboutDistance", {
-                  count: candidate.approximateDistanceKm,
-                })}
-              </Text>
+              {!previewMode ? (
+                <Text style={[styles.distance, { color: colors.mutedForeground }]}>
+                  {t("dating.aboutDistance", {
+                    count: candidate.approximateDistanceKm,
+                  })}
+                </Text>
+              ) : null}
             </View>
             {candidate.interests.length > 0 ? (
               <View style={styles.interests}>
@@ -171,46 +174,60 @@ export function DatingFullProfileModal({
           </View>
         </ScrollView>
 
-        <View
-          style={[
-            styles.actions,
-            {
-              paddingBottom: Math.max(bottomInset, 12) + 10,
-            },
-          ]}
-        >
-          <Pressable
-            onPress={() => onSwipe("pass")}
-            disabled={disabled}
-            accessibilityRole="button"
-            accessibilityLabel={t("dating.pass")}
-            testID="dating-full-profile-pass"
-            style={({ pressed }) => [
-              styles.action,
+        {!previewMode && onSwipe ? (
+          <View
+            style={[
+              styles.actions,
               {
-                opacity: disabled || pressed ? 0.65 : 1,
+                paddingBottom: Math.max(bottomInset, 12) + 10,
               },
             ]}
           >
-            <Feather name="x" size={34} color={colors.destructive} />
-          </Pressable>
-          <Pressable
-            onPress={() => onSwipe("like")}
-            disabled={disabled}
-            accessibilityRole="button"
-            accessibilityLabel={t("dating.like")}
-            testID="dating-full-profile-like"
-            style={({ pressed }) => [
-              styles.action,
-              {
-                opacity: disabled || pressed ? 0.65 : 1,
-              },
-            ]}
-          >
-            <Feather name="heart" size={30} color={colors.primary} />
-          </Pressable>
-        </View>
-      </View>
+            <Pressable
+              onPress={() => onSwipe("pass")}
+              disabled={disabled}
+              accessibilityRole="button"
+              accessibilityLabel={t("dating.pass")}
+              testID="dating-full-profile-pass"
+              style={({ pressed }) => [
+                styles.action,
+                {
+                  opacity: disabled || pressed ? 0.65 : 1,
+                },
+              ]}
+            >
+              <Feather name="x" size={34} color={colors.destructive} />
+            </Pressable>
+            <Pressable
+              onPress={() => onSwipe("like")}
+              disabled={disabled}
+              accessibilityRole="button"
+              accessibilityLabel={t("dating.like")}
+              testID="dating-full-profile-like"
+              style={({ pressed }) => [
+                styles.action,
+                {
+                  opacity: disabled || pressed ? 0.65 : 1,
+                },
+              ]}
+            >
+              <Feather name="heart" size={30} color={colors.primary} />
+            </Pressable>
+          </View>
+        ) : null}
+    </View>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <Modal
+      visible
+      animationType="slide"
+      presentationStyle="fullScreen"
+      onRequestClose={onClose}
+    >
+      {content}
     </Modal>
   );
 }
