@@ -22,6 +22,7 @@ import {
 } from "@workspace/api-client-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Location from "expo-location";
+import { LinearGradient } from "expo-linear-gradient";
 import {
   Stack,
   useFocusEffect,
@@ -655,14 +656,9 @@ function DatingScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.discoveryHeader}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.heading, { color: colors.foreground }]}>
-                {datingProfile.isActive ? t("dating.discoverTitle") : t("dating.pausedTitle")}
-              </Text>
-              <Text style={[styles.body, { color: colors.mutedForeground }]}>
-                {datingProfile.isActive ? t("dating.discoverBody") : t("dating.pausedBody")}
-              </Text>
-            </View>
+            <Text style={[styles.discoverySortLabel, { color: colors.mutedForeground }]}>
+              {datingProfile.isActive ? t("dating.discoverTitle") : t("dating.pausedTitle")}
+            </Text>
             <View style={styles.headerActions}>
               <Pressable
                 accessibilityRole="button"
@@ -1177,6 +1173,27 @@ function CandidateCard({
             <Feather name="user" size={64} color={colors.mutedForeground} />
           </Pressable>
         )}
+        <LinearGradient
+          pointerEvents="none"
+          colors={["transparent", "rgba(12, 22, 16, 0.72)"]}
+          locations={[0.08, 1]}
+          style={[styles.candidatePhotoGradient, { height: Math.min(photoHeight * 0.34, 210) }]}
+        />
+        <View pointerEvents="none" style={styles.candidatePhotoSummary}>
+          <View style={styles.candidatePhotoIdentity}>
+            <Text style={styles.candidateNameOnPhoto} numberOfLines={1}>
+              {candidate.displayName}, {candidate.age}
+            </Text>
+            <Text style={styles.distanceOnPhoto}>
+              {t("dating.aboutDistance", { count: candidate.approximateDistanceKm })}
+            </Text>
+          </View>
+          {trustScore !== undefined && reviewCount !== undefined ? (
+            <View style={[styles.trustOverlay, { backgroundColor: colors.card }]}>
+              <DatingTrustScore score={trustScore} reviewCount={reviewCount} t={t} />
+            </View>
+          ) : null}
+        </View>
         {photoUrls.length > 1 ? (
           <>
             <View
@@ -1229,21 +1246,6 @@ function CandidateCard({
           <Feather name="more-horizontal" size={21} color="#fff" />
         </Pressable>
         <View style={styles.candidateInfo}>
-          <View style={styles.candidateTopLine}>
-            <Text style={[styles.candidateName, { color: colors.foreground }]} numberOfLines={1}>
-              {candidate.displayName}, {candidate.age}
-            </Text>
-            <Text style={[styles.distanceBadge, { color: colors.mutedForeground }]}>
-              {t("dating.aboutDistance", { count: candidate.approximateDistanceKm })}
-            </Text>
-          </View>
-          {trustScore !== undefined && reviewCount !== undefined ? (
-            <DatingTrustScore
-              score={trustScore}
-              reviewCount={reviewCount}
-              t={t}
-            />
-          ) : null}
           {candidate.bio ? (
             <Text style={[styles.candidateBio, { color: colors.mutedForeground }]} numberOfLines={3}>
               {candidate.bio}
@@ -1837,7 +1839,7 @@ export default DatingTab;
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  content: { paddingHorizontal: 20, paddingTop: 12, gap: 12 },
+  content: { paddingHorizontal: 16, paddingTop: 8, gap: 10 },
   introCard: { borderRadius: 24, borderWidth: 1, padding: 22, gap: 10 },
   heartMark: { width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center" },
   heading: { fontFamily: "Inter_700Bold", fontSize: 23, lineHeight: 29 },
@@ -1861,25 +1863,29 @@ const styles = StyleSheet.create({
   primaryButtonText: { fontFamily: "Inter_600SemiBold", fontSize: 15, color: "#fff" },
   secondaryButton: { minHeight: 44, borderRadius: 14, borderWidth: 1, paddingHorizontal: 16, alignItems: "center", justifyContent: "center", marginTop: 12 },
   secondaryButtonText: { fontFamily: "Inter_600SemiBold", fontSize: 14 },
-  discoveryHeader: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 4 },
-  headerActions: { flexDirection: "row", alignItems: "center", gap: 5 },
+  discoveryHeader: { minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 2 },
+  discoverySortLabel: { fontFamily: "DMSans_500Medium", fontSize: 12, letterSpacing: 0.1 },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: 6 },
   headerShortcutCircle: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   iconButton: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   permissionCard: { borderWidth: 1, borderRadius: 22, padding: 20, gap: 10, alignItems: "flex-start" },
   errorText: { fontFamily: "Inter_500Medium", fontSize: 13, lineHeight: 18 },
   cardPlaceholder: { minHeight: 260, borderRadius: 24, borderWidth: 1, borderStyle: "dashed", alignItems: "center", justifyContent: "center", padding: 24, gap: 12 },
-  candidateCard: { borderRadius: 26, overflow: "hidden" },
+  candidateCard: { borderRadius: 23, overflow: "hidden" },
   candidatePhoto: { width: "100%", height: 270, borderRadius: 24 },
   candidatePhotoPlaceholder: { width: "100%", height: 270, borderRadius: 24, alignItems: "center", justifyContent: "center" },
+  candidatePhotoGradient: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  candidatePhotoSummary: { position: "absolute", left: 15, right: 14, bottom: 16, flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 10 },
+  candidatePhotoIdentity: { flex: 1, paddingBottom: 2 },
+  candidateNameOnPhoto: { color: "#fff", fontFamily: "PlayfairDisplay_400Regular", fontSize: 29, lineHeight: 34, textShadowColor: "#0008", textShadowRadius: 8, textShadowOffset: { width: 0, height: 2 } },
+  distanceOnPhoto: { color: "#fff", fontFamily: "DMSans_500Medium", fontSize: 11, marginTop: 3, opacity: 0.94, textShadowColor: "#0008", textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 } },
+  trustOverlay: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 5, maxWidth: "55%" },
   photoPageDots: { position: "absolute", top: 258, alignSelf: "center", flexDirection: "row", gap: 5, zIndex: 3 },
   photoPageDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#fff" },
   photoNextButton: { position: "absolute", top: 128, right: 20, zIndex: 4, width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: "#0007" },
-  candidateInfo: { paddingHorizontal: 6, paddingTop: 14, paddingBottom: 6, gap: 8 },
+  candidateInfo: { paddingHorizontal: 3, paddingTop: 12, paddingBottom: 6, gap: 8 },
   candidateSpotlight: { position: "absolute", top: 20, right: 20, zIndex: 3, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6, flexDirection: "row", alignItems: "center", gap: 5 },
   candidateSpotlightText: { fontFamily: "Inter_600SemiBold", fontSize: 11, color: "#fff" },
-  candidateTopLine: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  candidateName: { flex: 1, fontFamily: "Inter_700Bold", fontSize: 21 },
-  distanceBadge: { fontFamily: "Inter_500Medium", fontSize: 12 },
   candidateBio: { fontFamily: "Inter_400Regular", fontSize: 14, lineHeight: 20 },
   candidatePrompt: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 9, gap: 3 },
   candidatePromptQuestion: { fontFamily: "Inter_600SemiBold", fontSize: 11 },

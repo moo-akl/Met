@@ -54,7 +54,6 @@ const PROMPT_IDS: PromptId[] = [
   "greenFlag",
   "askMeAbout",
 ];
-const STEP_FALLBACKS = ["Your details", "Your kind of connection", "A little more you"];
 const STEP_KEYS = ["dating.wizardBasics", "dating.wizardPreferences", "dating.wizardPrompts"];
 const MIN_AGE = 18;
 const MAX_AGE = 100;
@@ -345,30 +344,24 @@ export default function DatingProfileSetup({
             <Text style={[styles.stepOverline, { color: colors.mutedForeground }]}>
               {tr("dating.wizardStep", `STEP ${step + 1} OF 3`, { current: step + 1, total: 3 })}
             </Text>
-            <Text style={[styles.progressPercent, { color: colors.primary }]}>
-              {Math.round(((step + 1) / 3) * 100)}%
+            <Text style={[styles.stepCount, { color: colors.primary }]}>
+              0{step + 1} <Text style={{ color: colors.mutedForeground }}>/ 03</Text>
             </Text>
           </View>
           <View
-            style={[styles.progressTrack, { backgroundColor: colors.border }]}
+            style={styles.progressTrack}
             accessibilityRole="progressbar"
             accessibilityLabel={tr("dating.wizardStep", `Step ${step + 1} of 3`, { current: step + 1, total: 3 })}
             accessibilityValue={{ min: 1, max: 3, now: step + 1 }}
           >
-            <View style={[styles.progressFill, { width: `${((step + 1) / 3) * 100}%`, backgroundColor: colors.primary }]} />
-          </View>
-          <View style={styles.stepLabels}>
             {STEP_KEYS.map((key, index) => (
-              <Text
+              <View
                 key={key}
                 style={[
-                  styles.stepLabel,
-                  { color: index === step ? colors.foreground : colors.mutedForeground },
-                  index === step && styles.currentStepLabel,
+                  styles.progressSegment,
+                  { backgroundColor: index <= step ? colors.primary : colors.border },
                 ]}
-              >
-                {label(key, STEP_FALLBACKS[index])}
-              </Text>
+              />
             ))}
           </View>
         </View> : null}
@@ -376,8 +369,8 @@ export default function DatingProfileSetup({
         <Animated.View style={{ opacity: entrance, transform: [{ translateY: entrance.interpolate({ inputRange: [0.72, 1], outputRange: [8, 0] }) }] }}>
           {step === 0 ? (
             <View>
-               <Text style={[styles.eyebrow, { color: colors.primary }]}>{label("dating.wizardStep1Eyebrow", "01 / INTRODUCTION")}</Text>
-               <Text style={[styles.heading, { color: colors.foreground }]}>{label("dating.wizardStep1Heading", "Start with the essentials.")}</Text>
+               <Text style={[styles.eyebrow, { color: colors.primary }]}>{label("dating.wizardStep1Eyebrow", "01 — THE INTRODUCTION")}</Text>
+               <Text style={[styles.heading, { color: colors.foreground }]}>{label("dating.wizardStep1Heading", "Start with the real you.")}</Text>
               <Text style={[styles.subheading, { color: colors.mutedForeground }]}>
                  {label("dating.wizardStep1Subheading", "Dating is opt-in, for adults, and built around thoughtful introductions nearby.")}
               </Text>
@@ -516,8 +509,8 @@ export default function DatingProfileSetup({
 
           {step === 1 ? (
             <View>
-               <Text style={[styles.eyebrow, { color: colors.primary }]}>{label("dating.wizardStep2Eyebrow", "02 / DISCOVERY")}</Text>
-               <Text style={[styles.heading, { color: colors.foreground }]}>{label("dating.wizardStep2Heading", "Who feels like your people?")}</Text>
+                <Text style={[styles.eyebrow, { color: colors.primary }]}>{label("dating.wizardStep2Eyebrow", "02 — THE KIND OF CONNECTION")}</Text>
+                <Text style={[styles.heading, { color: colors.foreground }]}>{label("dating.wizardStep2Heading", "Who might feel like home?")}</Text>
               <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <Text style={fieldLabelStyle}>{label("dating.lookingFor", "Show me")}</Text>
                  <Text style={[styles.helper, { color: colors.mutedForeground }]}>{label("dating.wizardChooseOneOrMore", "Choose one or more.")}</Text>
@@ -549,8 +542,8 @@ export default function DatingProfileSetup({
 
           {step === 2 ? (
             <View>
-               <Text style={[styles.eyebrow, { color: colors.primary }]}>{label("dating.wizardStep3Eyebrow", "03 / CONVERSATION")}</Text>
-               <Text style={[styles.heading, { color: colors.foreground }]}>{label("dating.wizardStep3Heading", "Give them a good first question.")}</Text>
+                <Text style={[styles.eyebrow, { color: colors.primary }]}>{label("dating.wizardStep3Eyebrow", "03 — A LITTLE MORE YOU")}</Text>
+                <Text style={[styles.heading, { color: colors.foreground }]}>{label("dating.wizardStep3Heading", "Leave a little something to ask.")}</Text>
               <Text style={[styles.subheading, { color: colors.mutedForeground }]}>
                  {label("dating.wizardStep3Subheading", "Pick up to three prompts. Keep it yours; a sentence is plenty.")}
               </Text>
@@ -774,11 +767,11 @@ const styles = StyleSheet.create({
   atmosphere: { ...StyleSheet.absoluteFillObject },
   artwork: {
     position: "absolute",
-    width: 300,
-    height: 220,
-    top: 82,
-    right: -96,
-    opacity: 0.72,
+    width: 245,
+    height: 180,
+    top: 88,
+    right: -118,
+    opacity: 0.42,
   },
   orb: { position: "absolute", borderRadius: 999, opacity: 0.23 },
   orbOne: { width: 280, height: 280, top: -140, right: -100 },
@@ -788,67 +781,64 @@ const styles = StyleSheet.create({
   topTitle: { fontSize: 16, fontWeight: "700", letterSpacing: -0.25 },
   scroll: { flex: 1 },
   content: { paddingHorizontal: 20, paddingTop: 10 },
-  progressHeader: { marginBottom: 30 },
+  progressHeader: { marginBottom: 22 },
   progressTopline: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
-  stepOverline: { fontSize: 11, fontWeight: "800", letterSpacing: 1.3 },
-  progressPercent: { fontSize: 12, fontWeight: "700", fontVariant: ["tabular-nums"] },
-  progressTrack: { height: 4, borderRadius: 4, overflow: "hidden" },
-  progressFill: { height: 4, borderRadius: 4 },
-  stepLabels: { flexDirection: "row", justifyContent: "space-between", marginTop: 11 },
-  stepLabel: { fontSize: 11, fontWeight: "500" },
-  currentStepLabel: { fontWeight: "700" },
-  eyebrow: { fontSize: 10, fontWeight: "800", letterSpacing: 1.5, marginBottom: 9 },
-  heading: { fontSize: 29, lineHeight: 35, fontWeight: "700", letterSpacing: -0.8, maxWidth: 340 },
-  subheading: { fontSize: 14, lineHeight: 21, marginTop: 9, marginBottom: 22, maxWidth: 380 },
-  panel: { borderWidth: 1, borderRadius: 22, padding: 18 },
-  fieldLabel: { fontSize: 14, fontWeight: "700", letterSpacing: -0.15 },
-  dateButton: { height: 52, marginTop: 10, borderWidth: 1, borderRadius: 14, flexDirection: "row", alignItems: "center", paddingHorizontal: 14, gap: 11 },
-  dateText: { flex: 1, fontSize: 14, fontWeight: "500" },
-  spacedLabel: { marginTop: 22 },
+  stepOverline: { fontFamily: "DMSans_700Bold", fontSize: 10, letterSpacing: 1.1 },
+  stepCount: { fontFamily: "DMSans_600SemiBold", fontSize: 12, fontVariant: ["tabular-nums"], letterSpacing: 0.7 },
+  progressTrack: { height: 3, flexDirection: "row", gap: 5 },
+  progressSegment: { flex: 1, height: 3, borderRadius: 3 },
+  eyebrow: { fontFamily: "DMSans_700Bold", fontSize: 10, letterSpacing: 1.4, marginBottom: 9 },
+  heading: { fontFamily: "PlayfairDisplay_400Regular", fontSize: 33, lineHeight: 39, letterSpacing: -0.35, maxWidth: 340 },
+  subheading: { fontFamily: "DMSans_400Regular", fontSize: 14, lineHeight: 21, marginTop: 9, marginBottom: 22, maxWidth: 380 },
+  panel: { borderWidth: 0, borderRadius: 0, padding: 0 },
+  fieldLabel: { fontFamily: "DMSans_700Bold", fontSize: 13, letterSpacing: 0.1 },
+  dateButton: { height: 50, marginTop: 9, borderWidth: 0, borderBottomWidth: 1, borderRadius: 0, flexDirection: "row", alignItems: "center", paddingHorizontal: 1, gap: 11 },
+  dateText: { flex: 1, fontFamily: "DMSans_500Medium", fontSize: 14 },
+  spacedLabel: { marginTop: 24 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 9, marginTop: 11 },
   choiceChip: { minHeight: 40, borderWidth: 1, borderRadius: 22, flexDirection: "row", alignItems: "center", paddingHorizontal: 13, gap: 6 },
-  choiceText: { fontSize: 13, fontWeight: "600" },
-  photoPanel: { borderWidth: 1, borderRadius: 22, padding: 18, marginTop: 13 },
+  choiceText: { fontFamily: "DMSans_600SemiBold", fontSize: 12 },
+  photoPanel: { borderWidth: 0, borderRadius: 0, padding: 0, marginTop: 22 },
   photoHeadingRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  photoHint: { fontSize: 12, lineHeight: 17, marginTop: 4 },
-  photoCount: { fontSize: 12, fontWeight: "700", fontVariant: ["tabular-nums"] },
-  photoGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 14 },
-  photoTile: { width: 88, height: 104, borderRadius: 14, overflow: "hidden" },
+  photoHint: { fontFamily: "DMSans_400Regular", fontSize: 11, lineHeight: 16, marginTop: 4 },
+  photoCount: { fontFamily: "DMSans_600SemiBold", fontSize: 11, fontVariant: ["tabular-nums"] },
+  photoGrid: { flexDirection: "row", flexWrap: "wrap", gap: 9, marginTop: 12 },
+  photoTile: { width: 72, height: 82, borderRadius: 12, overflow: "hidden" },
   photoImage: { width: "100%", height: "100%" },
   removePhoto: { position: "absolute", top: 6, right: 6, width: 25, height: 25, borderRadius: 13, alignItems: "center", justifyContent: "center" },
-  addPhotoTile: { width: 88, height: 104, borderWidth: 1, borderStyle: "dashed", borderRadius: 14, alignItems: "center", justifyContent: "center", gap: 7 },
-  addPhotoText: { fontSize: 11, fontWeight: "700" },
-  limitTile: { width: 88, height: 104, borderWidth: 1, borderRadius: 14, alignItems: "center", justifyContent: "center", gap: 6, paddingHorizontal: 7 },
-  limitText: { fontSize: 10, fontWeight: "600", textAlign: "center" },
+  addPhotoTile: { width: 72, height: 82, borderWidth: 1, borderStyle: "dashed", borderRadius: 12, alignItems: "center", justifyContent: "center", gap: 6 },
+  addPhotoText: { fontFamily: "DMSans_700Bold", fontSize: 10 },
+  limitTile: { width: 72, height: 82, borderWidth: 1, borderRadius: 12, alignItems: "center", justifyContent: "center", gap: 6, paddingHorizontal: 7 },
+  limitText: { fontFamily: "DMSans_600SemiBold", fontSize: 10, textAlign: "center" },
   consent: { flexDirection: "row", alignItems: "center", gap: 11, paddingHorizontal: 4, paddingVertical: 17 },
   checkbox: { width: 22, height: 22, borderWidth: 1.5, borderRadius: 7, alignItems: "center", justifyContent: "center" },
-  consentText: { flex: 1, fontSize: 13, lineHeight: 19 },
-  helper: { fontSize: 12, lineHeight: 17, marginTop: 4 },
+  consentText: { flex: 1, fontFamily: "DMSans_400Regular", fontSize: 12, lineHeight: 18 },
+  helper: { fontFamily: "DMSans_400Regular", fontSize: 11, lineHeight: 16, marginTop: 5 },
   rangeHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  rangeValue: { fontSize: 14, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  rangeValue: { fontFamily: "DMSans_700Bold", fontSize: 13, fontVariant: ["tabular-nums"] },
   stepperRow: { flexDirection: "row", gap: 10, marginTop: 11 },
-  stepper: { flex: 1, borderWidth: 1, borderRadius: 15, padding: 11 },
-  stepperTitle: { fontSize: 11, fontWeight: "600", marginBottom: 9 },
+  stepper: { flex: 1, borderWidth: 0, borderRadius: 13, padding: 11 },
+  stepperTitle: { fontFamily: "DMSans_500Medium", fontSize: 10, marginBottom: 9 },
   stepperControl: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   stepperButton: { width: 31, height: 31, borderRadius: 10, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  ageValue: { fontSize: 20, fontWeight: "700", fontVariant: ["tabular-nums"] },
-  promptPanel: { borderWidth: 1, borderRadius: 22, padding: 17 },
+  ageValue: { fontFamily: "DMSans_700Bold", fontSize: 19, fontVariant: ["tabular-nums"] },
+  promptPanel: { borderWidth: 0, borderRadius: 0, padding: 0 },
   promptCounterRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  promptList: { gap: 8, marginTop: 13 },
-  promptItem: { gap: 8 },
-  promptChoice: { minHeight: 48, borderWidth: 1, borderRadius: 13, flexDirection: "row", alignItems: "center", paddingHorizontal: 11, gap: 10 },
-  promptCheck: { height: 19, width: 19, borderWidth: 1.5, borderRadius: 7, alignItems: "center", justifyContent: "center" },
-  promptChoiceText: { flex: 1, fontSize: 13, fontWeight: "600" },
-  answerWrap: { borderWidth: 1, borderRadius: 15, padding: 13, gap: 10 },
-  promptAnswerInput: { minHeight: 100, borderWidth: 1, borderRadius: 13, padding: 12, fontSize: 14, lineHeight: 21 },
-  answerInput: { minHeight: 132, borderWidth: 1, borderRadius: 15, padding: 13, fontSize: 14, lineHeight: 21 },
-  bioInput: { minHeight: 96, marginTop: 10 },
-  characterCount: { textAlign: "right", marginTop: 7, fontSize: 11, fontVariant: ["tabular-nums"] },
+  promptList: { gap: 0, marginTop: 13 },
+  promptItem: { gap: 7 },
+  promptChoice: { minHeight: 56, borderWidth: 0, borderBottomWidth: 1, borderRadius: 0, flexDirection: "row", alignItems: "center", paddingHorizontal: 4, gap: 11 },
+  promptCheck: { height: 19, width: 19, borderWidth: 1.5, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  promptChoiceText: { flex: 1, fontFamily: "PlayfairDisplay_400Regular", fontSize: 16, lineHeight: 21 },
+  answerWrap: { borderWidth: 0, borderRadius: 15, padding: 14, gap: 10 },
+  promptAnswerInput: { minHeight: 95, borderWidth: 1, borderRadius: 13, padding: 12, fontFamily: "DMSans_400Regular", fontSize: 13, lineHeight: 20 },
+  answerInput: { minHeight: 112, borderWidth: 0, borderBottomWidth: 1, borderRadius: 0, padding: 13, fontFamily: "DMSans_400Regular", fontSize: 14, lineHeight: 21 },
+  bioInput: { minHeight: 82, marginTop: 8 },
+  characterCount: { textAlign: "right", marginTop: 7, fontFamily: "DMSans_400Regular", fontSize: 10, fontVariant: ["tabular-nums"] },
   notice: { flexDirection: "row", gap: 9, alignItems: "flex-start", padding: 12, borderRadius: 13, marginTop: 14 },
   noticeText: { flex: 1, fontSize: 12, lineHeight: 18, fontWeight: "500" },
-  footer: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 22 },
-  backButton: { minHeight: 52, paddingHorizontal: 15, borderWidth: 1, borderRadius: 16, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
-  backText: { fontSize: 14, fontWeight: "700" },
-  nextButton: { minHeight: 52, flex: 1, borderRadius: 16, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 9 },
-  nextText: { fontSize: 14, fontWeight: "800" },
+  footer: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 18 },
+  backButton: { minHeight: 50, paddingHorizontal: 14, borderWidth: 1, borderRadius: 15, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
+  backText: { fontFamily: "DMSans_600SemiBold", fontSize: 13 },
+  nextButton: { minHeight: 50, flex: 1, borderRadius: 15, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 9 },
+  nextText: { fontFamily: "DMSans_700Bold", fontSize: 13, letterSpacing: 0.1 },
 });
