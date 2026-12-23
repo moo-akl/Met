@@ -27,6 +27,7 @@ describe("refreshDatingQueries", () => {
         interests: [],
         approximateDistanceKm: 1,
         isSpotlight: false,
+        isPhotoVerified: false,
       },
     ]);
     client.setQueryData(getGetDatingMatchesQueryKey(), []);
@@ -44,6 +45,7 @@ describe("refreshDatingQueries", () => {
         interests: [],
         approximateDistanceKm: 1,
         isSpotlight: false,
+        isPhotoVerified: false,
       },
     ]);
     client.setQueryData([...DATING_RECENT_PASSES_QUERY_KEY, "uid-alice"], [
@@ -56,6 +58,7 @@ describe("refreshDatingQueries", () => {
         interests: [],
         approximateDistanceKm: 1,
         isSpotlight: false,
+        isPhotoVerified: false,
       },
     ]);
 

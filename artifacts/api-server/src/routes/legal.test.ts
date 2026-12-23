@@ -308,7 +308,7 @@ describe("public terms", () => {
     const res = await request(app).get("/terms");
 
     expect(res.status).toBe(200);
-    expect(res.text).toContain("Last updated December 7, 2026");
+    expect(res.text).toContain("Last updated December 23, 2026");
     expect(res.text).toContain("at least 18 years old");
     expect(res.text).toContain("Some features use foreground location access");
     expect(res.text).toContain("coordinates supplied when the check-in is recorded");
@@ -485,7 +485,7 @@ describe("venue manager policy drafts", () => {
 
     expect(res.status).toBe(200);
     expect(res.text).toContain("Venue Manager Terms");
-    expect(res.text).toContain("Last updated December 7, 2026");
+    expect(res.text).toContain("Last updated December 23, 2026");
     expect(res.text).toContain("10 genuine guest check-ins");
     expect(res.text).not.toContain("legal entity");
     expect(res.text).not.toContain("governing jurisdiction");
@@ -495,7 +495,7 @@ describe("venue manager policy drafts", () => {
     const res = await request(app).get("/venue-manager-privacy");
 
     expect(res.status).toBe(200);
-    expect(res.text).toContain("Last updated December 7, 2026");
+    expect(res.text).toContain("Last updated December 23, 2026");
     expect(res.text).toContain("top-visitor counts");
     expect(res.text).toContain("last check-in time");
     expect(res.text).toContain("do not show visitors’ raw GPS coordinates");

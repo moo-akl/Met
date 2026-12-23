@@ -134,6 +134,45 @@ export const fr: LocaleTree = {
 
   dating: {
     title: "Rencontres",
+    photoVerifiedBadge: "Photo vérifiée",
+    photoVerificationTitle: "Vérification des photos Rencontres",
+    photoVerificationSettingsDescription:
+      "Un administrateur Met compare un selfie privé à vos photos Rencontres. Cela ne vérifie pas une pièce d’identité officielle et ne prouve pas que la photo est prise en direct. Cette vérification ne modifie pas votre score de confiance.",
+    photoVerificationNotStarted: "Non vérifiée",
+    photoVerificationPending: "En attente de vérification",
+    photoVerificationApproved: "Photo vérifiée",
+    photoVerificationRejected: "Un nouveau selfie est nécessaire",
+    photoVerificationCancelled: "Demande annulée",
+    photoVerificationStale: "Photos Rencontres modifiées",
+    photoVerificationWaiting: "Un administrateur Met vérifie votre selfie.",
+    photoVerificationReviewNote: "Note de vérification : {{reason}}",
+    photoVerificationStart: "Vérifier mes photos Rencontres",
+    photoVerificationResubmit: "Prendre un nouveau selfie",
+    photoVerificationCancelRequest: "Annuler la demande",
+    photoVerificationCameraPermissionTitle: "Autorisation de la caméra requise",
+    photoVerificationCameraPermissionBody:
+      "Autorisez l’accès à la caméra pour prendre un nouveau selfie à vérifier.",
+    photoVerificationOpenSettings: "Ouvrir les réglages",
+    photoVerificationCaptureFailed:
+      "Impossible de prendre ou d’envoyer votre selfie. Réessayez.",
+    photoVerificationSubmittedTitle: "Selfie envoyé",
+    photoVerificationSubmittedBody:
+      "Votre selfie privé attend une vérification manuelle.",
+    photoVerificationCancelTitle: "Annuler la vérification de la photo ?",
+    photoVerificationCancelBody:
+      "La demande en attente sera annulée et le selfie privé supprimé.",
+    photoVerificationCleanupPendingTitle: "Demande annulée",
+    photoVerificationCleanupPendingBody:
+      "Le selfie n’a pas encore pu être supprimé. Il n’est plus accessible pour la vérification et une nouvelle tentative sera effectuée.",
+    photoVerificationModalTitle: "Vérifier vos photos Rencontres",
+    photoVerificationInstructions:
+      "Prenez maintenant un nouveau selfie avec la caméra avant. Un administrateur Met autorisé le comparera à vos photos Rencontres actuelles. Cette comparaison manuelle ne vérifie pas une pièce d’identité officielle et ne prouve pas que l’image est prise en direct.",
+    photoVerificationPrivacyTitle: "Utilisation de votre selfie",
+    photoVerificationPrivacy:
+      "Seuls les administrateurs Met autorisés peuvent le consulter. La comparaison est manuelle, sans identification automatisée. Le selfie est stocké de façon privée et supprimé après la décision. En cas d’échec, il devient inaccessible pour la vérification et une nouvelle suppression est signalée. Nous conservons le résultat et la date.",
+    photoVerificationConsent:
+      "J’accepte d’envoyer ce selfie à Met pour une vérification manuelle. Je comprends que cela ne vérifie pas une pièce d’identité officielle ni ne prouve que l’image est prise en direct, et que le selfie sera supprimé après la décision.",
+    photoVerificationOpenCamera: "Ouvrir la caméra avant",
     profile: "Profil",
     matchOptions: "Options du match",
     openProfile: "Voir le profil complet",

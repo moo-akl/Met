@@ -1,4 +1,9 @@
-type DatingPushKind = "like" | "nearby" | "match";
+type DatingPushKind =
+  | "like"
+  | "nearby"
+  | "match"
+  | "photoVerificationApproved"
+  | "photoVerificationRejected";
 
 type Copy = { title: string; body: string };
 
@@ -13,6 +18,14 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
       title: "It's a match!",
       body: "You both liked each other. Start chatting on Met.",
     },
+    photoVerificationApproved: {
+      title: "Dating photo review complete",
+      body: "Your Dating photos were approved. Open Dating settings to see your status.",
+    },
+    photoVerificationRejected: {
+      title: "Dating photo review complete",
+      body: "Your Dating photos were not approved. Open Dating settings to see the review note.",
+    },
   },
   es: {
     like: { title: "Le gustas a alguien", body: "Abre Citas para descubrir quién." },
@@ -23,6 +36,14 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
     match: {
       title: "¡Hicieron match!",
       body: "Se gustaron mutuamente. Empiecen a chatear en Met.",
+    },
+    photoVerificationApproved: {
+      title: "Revisión de fotos de Citas completada",
+      body: "Tus fotos de Citas fueron aprobadas. Abre los ajustes de Citas para ver el estado.",
+    },
+    photoVerificationRejected: {
+      title: "Revisión de fotos de Citas completada",
+      body: "Tus fotos de Citas no fueron aprobadas. Abre los ajustes de Citas para ver la nota.",
     },
   },
   fr: {
@@ -35,6 +56,14 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
       title: "C'est un match !",
       body: "Vous vous êtes plu tous les deux. Commencez à discuter sur Met.",
     },
+    photoVerificationApproved: {
+      title: "Vérification des photos Rencontres terminée",
+      body: "Vos photos Rencontres ont été approuvées. Ouvrez les réglages Rencontres pour voir le statut.",
+    },
+    photoVerificationRejected: {
+      title: "Vérification des photos Rencontres terminée",
+      body: "Vos photos Rencontres n'ont pas été approuvées. Ouvrez les réglages Rencontres pour voir la note.",
+    },
   },
   pt: {
     like: { title: "Alguém curtiu você", body: "Abra Encontros para descobrir quem." },
@@ -45,6 +74,14 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
     match: {
       title: "Deu match!",
       body: "Vocês curtiram um ao outro. Comecem a conversar no Met.",
+    },
+    photoVerificationApproved: {
+      title: "Revisão das fotos de Dating concluída",
+      body: "Suas fotos de Dating foram aprovadas. Abra as configurações de Dating para ver o status.",
+    },
+    photoVerificationRejected: {
+      title: "Revisão das fotos de Dating concluída",
+      body: "Suas fotos de Dating não foram aprovadas. Abra as configurações de Dating para ver a observação.",
     },
   },
   nl: {
@@ -57,6 +94,14 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
       title: "Jullie hebben een match!",
       body: "Jullie vinden elkaar leuk. Begin een gesprek op Met.",
     },
+    photoVerificationApproved: {
+      title: "Dating-fotobeoordeling afgerond",
+      body: "Je Dating-foto's zijn goedgekeurd. Open de Dating-instellingen om je status te bekijken.",
+    },
+    photoVerificationRejected: {
+      title: "Dating-fotobeoordeling afgerond",
+      body: "Je Dating-foto's zijn niet goedgekeurd. Open de Dating-instellingen om de opmerking te bekijken.",
+    },
   },
   ru: {
     like: { title: "Вы кому-то нравитесь", body: "Откройте «Знакомства», чтобы узнать кому." },
@@ -67,6 +112,14 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
     match: {
       title: "У вас взаимная симпатия!",
       body: "Вы понравились друг другу. Начните общаться в Met.",
+    },
+    photoVerificationApproved: {
+      title: "Проверка фото для знакомств завершена",
+      body: "Ваши фото для знакомств одобрены. Откройте настройки знакомств, чтобы увидеть статус.",
+    },
+    photoVerificationRejected: {
+      title: "Проверка фото для знакомств завершена",
+      body: "Ваши фото для знакомств не одобрены. Откройте настройки знакомств, чтобы прочитать примечание.",
     },
   },
   vi: {
@@ -79,6 +132,14 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
       title: "Hai bạn đã thích nhau!",
       body: "Cả hai đều thích nhau. Bắt đầu trò chuyện trên Met.",
     },
+    photoVerificationApproved: {
+      title: "Đã hoàn tất xét duyệt ảnh hẹn hò",
+      body: "Ảnh hẹn hò của bạn đã được duyệt. Mở cài đặt Hẹn hò để xem trạng thái.",
+    },
+    photoVerificationRejected: {
+      title: "Đã hoàn tất xét duyệt ảnh hẹn hò",
+      body: "Ảnh hẹn hò của bạn chưa được duyệt. Mở cài đặt Hẹn hò để xem ghi chú.",
+    },
   },
   zh: {
     like: { title: "有人喜欢你", body: "打开约会，看看是谁。" },
@@ -89,6 +150,14 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
     match: {
       title: "你们互相喜欢！",
       body: "你们都喜欢对方。现在就去 Met 聊聊吧。",
+    },
+    photoVerificationApproved: {
+      title: "约会照片审核已完成",
+      body: "你的约会照片已通过审核。打开约会设置查看状态。",
+    },
+    photoVerificationRejected: {
+      title: "约会照片审核已完成",
+      body: "你的约会照片未通过审核。打开约会设置查看说明。",
     },
   },
   ar: {
@@ -101,6 +170,14 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
       title: "إعجاب متبادل!",
       body: "أعجب كل منكما بالآخر. ابدآ الدردشة على Met.",
     },
+    photoVerificationApproved: {
+      title: "اكتملت مراجعة صور التعارف",
+      body: "تمت الموافقة على صور التعارف. افتح إعدادات التعارف لمعرفة الحالة.",
+    },
+    photoVerificationRejected: {
+      title: "اكتملت مراجعة صور التعارف",
+      body: "لم تتم الموافقة على صور التعارف. افتح إعدادات التعارف لقراءة الملاحظة.",
+    },
   },
   th: {
     like: { title: "มีคนกดถูกใจคุณ", body: "เปิดส่วนหาคู่เพื่อดูว่าเป็นใคร" },
@@ -111,6 +188,14 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
     match: {
       title: "คุณถูกใจกันและกัน!",
       body: "ทั้งคู่ถูกใจกันแล้ว เริ่มแชทบน Met ได้เลย",
+    },
+    photoVerificationApproved: {
+      title: "ตรวจสอบรูปโปรไฟล์หาคู่เสร็จแล้ว",
+      body: "รูปโปรไฟล์หาคู่ของคุณผ่านการอนุมัติแล้ว เปิดการตั้งค่าหาคู่เพื่อดูสถานะ",
+    },
+    photoVerificationRejected: {
+      title: "ตรวจสอบรูปโปรไฟล์หาคู่เสร็จแล้ว",
+      body: "รูปโปรไฟล์หาคู่ของคุณยังไม่ได้รับอนุมัติ เปิดการตั้งค่าหาคู่เพื่ออ่านหมายเหตุ",
     },
   },
 };

@@ -134,6 +134,45 @@ export const vi: LocaleTree = {
 
   dating: {
     title: "Hẹn hò",
+    photoVerifiedBadge: "Ảnh đã xác minh",
+    photoVerificationTitle: "Xác minh ảnh Hẹn hò",
+    photoVerificationSettingsDescription:
+      "Quản trị viên Met sẽ so sánh ảnh selfie riêng tư với ảnh Hẹn hò của bạn. Việc này không xác minh giấy tờ tùy thân chính thức, không chứng minh ảnh được chụp trực tiếp và không thay đổi Điểm tin cậy của bạn.",
+    photoVerificationNotStarted: "Chưa xác minh",
+    photoVerificationPending: "Đang chờ xét duyệt",
+    photoVerificationApproved: "Ảnh đã xác minh",
+    photoVerificationRejected: "Cần ảnh selfie mới",
+    photoVerificationCancelled: "Đã hủy yêu cầu",
+    photoVerificationStale: "Ảnh Hẹn hò đã thay đổi",
+    photoVerificationWaiting: "Quản trị viên Met đang xét duyệt ảnh selfie của bạn.",
+    photoVerificationReviewNote: "Ghi chú xét duyệt: {{reason}}",
+    photoVerificationStart: "Xác minh ảnh Hẹn hò",
+    photoVerificationResubmit: "Chụp ảnh selfie mới",
+    photoVerificationCancelRequest: "Hủy yêu cầu",
+    photoVerificationCameraPermissionTitle: "Cần quyền truy cập camera",
+    photoVerificationCameraPermissionBody:
+      "Cho phép truy cập camera để chụp ảnh selfie mới gửi xét duyệt.",
+    photoVerificationOpenSettings: "Mở Cài đặt",
+    photoVerificationCaptureFailed:
+      "Không thể chụp hoặc gửi ảnh selfie. Vui lòng thử lại.",
+    photoVerificationSubmittedTitle: "Đã gửi ảnh selfie",
+    photoVerificationSubmittedBody:
+      "Ảnh selfie riêng tư của bạn đang chờ xét duyệt thủ công.",
+    photoVerificationCancelTitle: "Hủy xét duyệt ảnh?",
+    photoVerificationCancelBody:
+      "Yêu cầu đang chờ sẽ bị hủy và ảnh selfie riêng tư sẽ được xóa.",
+    photoVerificationCleanupPendingTitle: "Đã hủy yêu cầu",
+    photoVerificationCleanupPendingBody:
+      "Chưa thể xóa ảnh selfie. Ảnh không còn được dùng để xét duyệt và hệ thống sẽ thử xóa lại.",
+    photoVerificationModalTitle: "Xác minh ảnh Hẹn hò",
+    photoVerificationInstructions:
+      "Hãy chụp ảnh selfie mới bằng camera trước. Quản trị viên Met được ủy quyền sẽ so sánh ảnh này với ảnh Hẹn hò hiện tại của bạn. Việc so sánh thủ công không xác minh giấy tờ tùy thân chính thức hay chứng minh ảnh được chụp trực tiếp.",
+    photoVerificationPrivacyTitle: "Cách xử lý ảnh selfie",
+    photoVerificationPrivacy:
+      "Chỉ quản trị viên Met được ủy quyền mới có thể xem ảnh. Việc so sánh được thực hiện thủ công, không dùng hệ thống nhận diện danh tính tự động. Ảnh selfie được lưu riêng tư và xóa sau khi có quyết định. Nếu xóa thất bại, ảnh sẽ không còn dùng để xét duyệt và được đánh dấu để thử xóa lại. Met lưu kết quả và ngày xét duyệt.",
+    photoVerificationConsent:
+      "Tôi đồng ý gửi ảnh selfie này cho Met để xét duyệt thủ công. Tôi hiểu việc này không xác minh giấy tờ tùy thân chính thức hay chứng minh ảnh được chụp trực tiếp, và ảnh sẽ bị xóa sau khi có quyết định.",
+    photoVerificationOpenCamera: "Mở camera trước",
     profile: "Hồ sơ",
     matchOptions: "Tùy chọn kết đôi",
     openProfile: "Xem hồ sơ đầy đủ",

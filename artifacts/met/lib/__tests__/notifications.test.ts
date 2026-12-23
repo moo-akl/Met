@@ -149,6 +149,17 @@ describe("routeNotifTap", () => {
     expect(push).toHaveBeenCalledWith("/(tabs)/dating");
   });
 
+  it("opens the Dating settings review status for verification decisions", () => {
+    const result = routeNotifTap(
+      { type: "dating_photo_verification_decision" },
+      { push },
+    );
+    expect(result).toBe(true);
+    expect(push).toHaveBeenCalledWith(
+      "/(tabs)/dating?openSettings=photoVerification",
+    );
+  });
+
   it.each(["dating_match", "chat_message"] as const)(
     "shows an unavailable state when a %s notification has no safe Dating target",
     (type) => {

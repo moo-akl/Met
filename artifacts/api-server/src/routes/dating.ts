@@ -23,6 +23,7 @@ import {
   datingEntitlementEventsTable,
   datingMatchesTable,
   datingNearbyNoticesTable,
+  datingPhotoVerificationRequestsTable,
   datingPresenceTable,
   datingProfilePhotosTable,
   datingProfilesTable,
@@ -64,6 +65,13 @@ import {
   isDatingPaidTier,
 } from "../lib/datingEntitlements";
 import { getDatingPushCopy } from "../lib/datingPushCopy";
+import {
+  cancelPendingDatingPhotoVerification,
+  createDatingPhotoFingerprint,
+  deleteDatingPhotoVerificationEvidence,
+  getDatingPhotoVerificationState,
+  getDatingVerificationPhotoSet,
+} from "../lib/datingPhotoVerification";
 
 const router: IRouter = Router();
 const datingSwipeLimit = createUserRateLimiter({
@@ -106,6 +114,16 @@ const datingPhotoUploadLimit = createUserRateLimiter({
   max: 8,
   windowMs: 60 * 60_000,
 });
+const datingPhotoVerificationSubmitLimit = createUserRateLimiter({
+  name: "dating-photo-verification-submit",
+  max: 3,
+  windowMs: 24 * 60 * 60_000,
+});
+const datingPhotoVerificationStatusLimit = createUserRateLimiter({
+  name: "dating-photo-verification-status",
+  max: 120,
+  windowMs: 60 * 60_000,
+});
 
 const EMPTY_STATE = {
   hasProfile: false,
@@ -124,6 +142,10 @@ const EMPTY_STATE = {
 
 const DatingPhotoUploadBody = z.object({
   base64: z.string().min(64).max(8 * 1024 * 1024),
+});
+const DatingPhotoVerificationSubmitBody = z.object({
+  base64: z.string().min(64).max(5 * 1024 * 1024),
+  consent: z.literal(true),
 });
 
 function datingImageType(buffer: Buffer): "jpeg" | "png" | null {
@@ -164,7 +186,7 @@ async function addDatingCandidateDetails<
 >(candidates: T[]) {
   if (candidates.length === 0) return [];
   const uids = [...new Set(candidates.map((candidate) => candidate.uid))];
-  const [photos, profileRows] = await Promise.all([
+  const [photos, profileRows, verificationRows] = await Promise.all([
     db
       .select({
         uid: datingProfilePhotosTable.uid,
@@ -185,6 +207,19 @@ async function addDatingCandidateDetails<
       })
       .from(datingProfilesTable)
       .where(inArray(datingProfilesTable.uid, uids)),
+    db
+      .select({
+        uid: datingPhotoVerificationRequestsTable.uid,
+        photoFingerprint:
+          datingPhotoVerificationRequestsTable.photoFingerprint,
+      })
+      .from(datingPhotoVerificationRequestsTable)
+      .where(
+        and(
+          inArray(datingPhotoVerificationRequestsTable.uid, uids),
+          eq(datingPhotoVerificationRequestsTable.status, "approved"),
+        ),
+      ),
   ]);
   const photosByUid = new Map<string, string[]>();
   for (const photo of photos) {
@@ -195,12 +230,27 @@ async function addDatingCandidateDetails<
   const promptsByUid = new Map(
     profileRows.map((profile) => [profile.uid, profile.prompts ?? []]),
   );
+  const approvedFingerprintsByUid = new Map<string, Set<string>>();
+  for (const row of verificationRows) {
+    const fingerprints =
+      approvedFingerprintsByUid.get(row.uid) ?? new Set<string>();
+    fingerprints.add(row.photoFingerprint);
+    approvedFingerprintsByUid.set(row.uid, fingerprints);
+  }
   return candidates.map((candidate) => ({
     ...candidate,
     photoUrls:
       photosByUid.get(candidate.uid) ??
       (candidate.photoUrl ? [candidate.photoUrl] : []),
     prompts: promptsByUid.get(candidate.uid) ?? [],
+    isPhotoVerified: (
+      approvedFingerprintsByUid.get(candidate.uid) ?? new Set<string>()
+    ).has(
+      createDatingPhotoFingerprint(
+        photosByUid.get(candidate.uid) ??
+          (candidate.photoUrl ? [candidate.photoUrl] : []),
+      ),
+    ),
   }));
 }
 
@@ -413,6 +463,209 @@ router.get("/dating/profile", requireUid, async (req, res): Promise<void> => {
     .limit(1);
   res.json(await toDatingState(profile, req.uid!, req.accountId));
 });
+
+router.get(
+  "/dating/photo-verification",
+  requireUid,
+  datingPhotoVerificationStatusLimit,
+  async (req, res): Promise<void> => {
+    res.set("Cache-Control", "private, no-store, max-age=0");
+    res.json(await getDatingPhotoVerificationState(req.uid!));
+  },
+);
+
+router.post(
+  "/dating/photo-verification",
+  requireUid,
+  datingPhotoVerificationSubmitLimit,
+  async (req, res): Promise<void> => {
+    const parsed = DatingPhotoVerificationSubmitBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        message: "A selfie and verification consent are required.",
+      });
+      return;
+    }
+    const [profile] = await db
+      .select({ uid: datingProfilesTable.uid })
+      .from(datingProfilesTable)
+      .where(eq(datingProfilesTable.uid, req.uid!))
+      .limit(1);
+    if (!profile) {
+      res.status(403).json({ message: "Set up a Dating profile first." });
+      return;
+    }
+
+    const buffer = Buffer.from(parsed.data.base64, "base64");
+    const isJpeg =
+      buffer.length >= 3 &&
+      buffer[0] === 0xff &&
+      buffer[1] === 0xd8 &&
+      buffer[2] === 0xff;
+    if (!isJpeg || buffer.length > 4 * 1024 * 1024) {
+      res.status(415).json({
+        message: "Take a new selfie using the in-app camera.",
+      });
+      return;
+    }
+
+    const { urls, fingerprint } = await getDatingVerificationPhotoSet(req.uid!);
+    if (urls.length === 0) {
+      res.status(422).json({
+        message: "Add at least one Dating profile photo before verifying.",
+      });
+      return;
+    }
+
+    const uid = req.uid!;
+    const requestId = randomUUID();
+    const objectPath =
+      `dating-photo-verification/${encodeURIComponent(uid)}/${requestId}.jpg`;
+    const file = adminStorage().bucket().file(objectPath);
+    try {
+      await file.save(buffer, {
+        resumable: false,
+        metadata: {
+          contentType: "image/jpeg",
+          cacheControl: "private, no-store, max-age=0",
+        },
+      });
+    } catch (error) {
+      req.log?.error?.({ error, uid }, "Private Dating selfie upload failed");
+      res.status(500).json({ message: "Selfie upload failed. Please try again." });
+      return;
+    }
+
+    try {
+      const result = await db.transaction(async (tx) => {
+        await tx.execute(sql`
+          SELECT pg_advisory_xact_lock(hashtextextended(${uid}, 0))
+        `);
+        const [approved] = await tx
+          .select({ id: datingPhotoVerificationRequestsTable.id })
+          .from(datingPhotoVerificationRequestsTable)
+          .where(
+            and(
+              eq(datingPhotoVerificationRequestsTable.uid, uid),
+              eq(datingPhotoVerificationRequestsTable.status, "approved"),
+              eq(datingPhotoVerificationRequestsTable.photoFingerprint, fingerprint),
+            ),
+          )
+          .limit(1);
+        if (approved) return { kind: "approved" as const };
+
+        const [pending] = await tx
+          .select({
+            id: datingPhotoVerificationRequestsTable.id,
+            evidenceObjectPath:
+              datingPhotoVerificationRequestsTable.evidenceObjectPath,
+            photoFingerprint:
+              datingPhotoVerificationRequestsTable.photoFingerprint,
+          })
+          .from(datingPhotoVerificationRequestsTable)
+          .where(
+            and(
+              eq(datingPhotoVerificationRequestsTable.uid, uid),
+              eq(datingPhotoVerificationRequestsTable.status, "pending"),
+            ),
+          )
+          .limit(1);
+        if (pending?.photoFingerprint === fingerprint) {
+          return { kind: "pending" as const };
+        }
+        if (pending) {
+          await tx
+            .update(datingPhotoVerificationRequestsTable)
+            .set({
+              status: "stale",
+              decidedAt: new Date(),
+              decidedBy: "system",
+              decisionNote: "Dating photos changed before review.",
+            })
+            .where(
+              and(
+                eq(datingPhotoVerificationRequestsTable.id, pending.id),
+                eq(datingPhotoVerificationRequestsTable.status, "pending"),
+              ),
+            );
+        }
+        const [created] = await tx
+          .insert(datingPhotoVerificationRequestsTable)
+          .values({
+            uid,
+            status: "pending",
+            evidenceObjectPath: objectPath,
+            photoFingerprint: fingerprint,
+          })
+          .returning({ id: datingPhotoVerificationRequestsTable.id });
+        return {
+          kind: "created" as const,
+          previousId: pending?.id ?? null,
+          previousPath: pending?.evidenceObjectPath ?? null,
+          id: created.id,
+        };
+      });
+
+      if (result.kind !== "created") {
+        await file.delete().catch(() => {});
+        res.status(409).json({
+          message:
+            result.kind === "approved"
+              ? "These Dating photos are already verified."
+              : "A selfie is already waiting for review.",
+        });
+        return;
+      }
+
+      if (result.previousId && result.previousPath) {
+        try {
+          await deleteDatingPhotoVerificationEvidence(
+            result.previousId,
+            result.previousPath,
+          );
+        } catch (error) {
+          req.log?.warn?.(
+            { error, uid, requestId: result.previousId },
+            "Old private Dating selfie needs admin cleanup",
+          );
+        }
+      }
+
+      res
+        .status(201)
+        .set("Cache-Control", "private, no-store, max-age=0")
+        .json(await getDatingPhotoVerificationState(uid));
+    } catch (error) {
+      await file.delete().catch(() => {});
+      req.log?.error?.({ error, uid }, "Dating photo verification request failed");
+      res.status(500).json({ message: "Selfie submission failed. Please retry." });
+    }
+  },
+);
+
+router.delete(
+  "/dating/photo-verification",
+  requireUid,
+  datingPhotoVerificationStatusLimit,
+  async (req, res): Promise<void> => {
+    try {
+      const cancelled = await cancelPendingDatingPhotoVerification(
+        req.uid!,
+        "user",
+      );
+      if (!cancelled) {
+        res.status(404).json({ message: "No pending selfie to cancel." });
+        return;
+      }
+      res.status(204).send();
+    } catch (error) {
+      req.log?.error?.({ error, uid: req.uid }, "Dating selfie cancellation cleanup failed");
+      res.status(503).json({
+        message: "The request was cancelled, but private cleanup needs a retry.",
+      });
+    }
+  },
+);
 
 router.put("/dating/profile", requireUid, async (req, res): Promise<void> => {
   const parsed = SaveDatingProfileBody.safeParse(req.body);
@@ -719,6 +972,19 @@ router.delete("/dating/profile", requireUid, async (req, res): Promise<void> => 
   } catch {
     res.status(503).json({
       message: "Dating chat access could not be safely closed. Please retry.",
+    });
+    return;
+  }
+
+  try {
+    await cancelPendingDatingPhotoVerification(uid, "dating-profile-deleted");
+  } catch (error) {
+    req.log?.error?.(
+      { error, uid },
+      "Dating profile deletion could not remove its pending selfie",
+    );
+    res.status(503).json({
+      message: "The private verification selfie could not be removed. Please retry.",
     });
     return;
   }

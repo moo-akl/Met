@@ -102,3 +102,4 @@
 - [Google Play child-safety approval](google-play-child-safety-approval.md) — Google Play accepted Met's child-safety update; this does not establish Apple App Store approval.
 - [CodeQL rate-limit findings](codeql-rate-limit-findings.md) — Current CodeQL analysis misses custom global limiters; verify API coverage before treating these alerts as gaps.
 - [Shared Dating profile fields](dating-shared-profile-fields.md) — Dating discovery uses the main Profile bio and interests; edit those shared fields in Profile, not separately in Dating.
+- [Dating manual photo review](dating-manual-photo-review.md) — Selfie-to-profile comparison is manual, private, deleted after the decision, and separate from Trust Score.

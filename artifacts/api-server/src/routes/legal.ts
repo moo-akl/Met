@@ -97,7 +97,7 @@ const SUPPORT_EMAIL = "metapp.contact@gmail.com";
 const COMPANY_NAME = "Met";
 const APP_NAME = "Met: Plans, Hangouts & Events";
 const PLAY_LISTING_NAME = APP_NAME;
-const LAST_UPDATED = "December 7, 2026";
+const LAST_UPDATED = "December 23, 2026";
 
 const baseStyles = `
   :root {
@@ -339,6 +339,7 @@ const privacyHtml = layout(
   <ul>
     <li><strong>Account data</strong>: your email address (when you sign up with email), or a unique identifier from your Apple/Google account if you use those sign-in options.</li>
     <li><strong>Profile data</strong>: your name, bio, photo, social links, interests, and other profile details you choose to provide.</li>
+    <li><strong>Dating photo verification</strong>: if you opt in, a selfie captured in the app is stored privately for an authorized Met administrator to compare manually with your current Dating photos. This manual photo comparison does not verify a government ID, prove liveness, or use automated identity matching. The selfie is deleted after a decision; we retain the outcome and review date. If deletion fails, it is blocked from review and flagged for retry.</li>
     <li><strong>Location and proximity data</strong>: when you grant foreground location permission and enable nearby visibility, the app sends your current location to Met’s API for GPS-based matching. The API updates one latest presence point rather than building a route history; nearby matching ignores it after 15 minutes without an update, and turning visibility off clears it. GPS-based matching runs while the app is active; Bluetooth discovery may continue in the background on supported devices. Met does not build a continuous GPS route history.</li>
     <li><strong>Venue check-ins</strong>: location-based check-in records include the venue and time and may include the coordinates supplied when the check-in is recorded. These discrete visit records support verification, venue lists, rewards, and related features; they are separate from continuous GPS tracking.</li>
     <li><strong>Venue guest lists and reports</strong>: approved venue owners and managers may see guest profile details shown in the venue guest list, such as display name, photo, bio, and interests, along with visit counts and last check-in time. Venue dashboards can show visit trends, top visitors, and RSVP totals. Met’s venue guest lists and dashboards do not display visitors’ raw GPS coordinates.</li>
@@ -377,7 +378,7 @@ const privacyHtml = layout(
   <p>These providers process data to provide their services to Met. We do not sell your personal data.</p>
 
   <h2>6. How long we keep your data</h2>
-  <p>We keep account and activity data while your account is active. A current presence point is updated rather than stored as a continuous route; the nearby service ignores it after 15 minutes without an update, and turning visibility off clears it. Discrete venue check-ins and content you post are retained while your account is active unless removed earlier. Event photos are scheduled for removal 12 hours after an event ends; Plan chat photos and voice messages are scheduled for removal after 12 hours. Guestbook entries do not automatically expire, but can be removed through account deletion or moderation.</p>
+  <p>We keep account and activity data while your account is active. Dating verification selfies are private and deleted after a decision; we retain the outcome and review date. If deletion fails, the selfie is no longer available for review and administrators can retry cleanup. A current presence point is updated rather than stored as a continuous route; the nearby service ignores it after 15 minutes without an update, and turning visibility off clears it. Discrete venue check-ins and content you post are retained while your account is active unless removed earlier. Event photos are scheduled for removal 12 hours after an event ends; Plan chat photos and voice messages are scheduled for removal after 12 hours. Guestbook entries do not automatically expire, but can be removed through account deletion or moderation.</p>
   <p>When you request account deletion in Settings, we hide the account and retain account data, activity, event-creation history, and subscription association for 30 days so you can restore it by signing in with the same account. After 30 days, we delete account-linked data and user content. A Network record you created is not automatically deleted with your account; its name, description, location, and internal creator reference may remain after your membership is removed. If you manage a venue, the deletion flow lets you choose whether its venue profile is kept or deleted; a venue profile you choose to keep remains separate from the personal account. Deleting a Met account does not cancel an Apple App Store or Google Play subscription; cancel it through the store if you do not want future renewals.</p>
 
   <h2>7. Your rights</h2>

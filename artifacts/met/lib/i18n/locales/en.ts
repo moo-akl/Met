@@ -141,6 +141,45 @@ export const en = {
 
   dating: {
     title: "Dating",
+    photoVerifiedBadge: "Photo verified",
+    photoVerificationTitle: "Dating photo verification",
+    photoVerificationSettingsDescription:
+      "A private selfie is compared with your Dating photos by a Met admin. This is not a government-ID or liveness check and does not change your Trust Score.",
+    photoVerificationNotStarted: "Not verified",
+    photoVerificationPending: "Waiting for review",
+    photoVerificationApproved: "Photo verified",
+    photoVerificationRejected: "Needs another selfie",
+    photoVerificationCancelled: "Request cancelled",
+    photoVerificationStale: "Dating photos changed",
+    photoVerificationWaiting: "A Met admin is reviewing your selfie.",
+    photoVerificationReviewNote: "Review note: {{reason}}",
+    photoVerificationStart: "Verify my Dating photos",
+    photoVerificationResubmit: "Take a new selfie",
+    photoVerificationCancelRequest: "Cancel request",
+    photoVerificationCameraPermissionTitle: "Camera permission needed",
+    photoVerificationCameraPermissionBody:
+      "Allow camera access to take a new selfie for review.",
+    photoVerificationOpenSettings: "Open Settings",
+    photoVerificationCaptureFailed:
+      "We couldn't capture or send your selfie. Please try again.",
+    photoVerificationSubmittedTitle: "Selfie submitted",
+    photoVerificationSubmittedBody:
+      "Your private selfie is waiting for manual review.",
+    photoVerificationCancelTitle: "Cancel photo review?",
+    photoVerificationCancelBody:
+      "This cancels the pending request and removes its private selfie.",
+    photoVerificationCleanupPendingTitle: "Request cancelled",
+    photoVerificationCleanupPendingBody:
+      "The selfie could not be removed yet. It is no longer available for review and cleanup will be retried.",
+    photoVerificationModalTitle: "Verify your Dating photos",
+    photoVerificationInstructions:
+      "Take a fresh selfie now with the front camera. An authorized Met admin will compare it with your current Dating photos. This manual photo comparison does not verify a government ID or prove liveness.",
+    photoVerificationPrivacyTitle: "How your selfie is handled",
+    photoVerificationPrivacy:
+      "Only authorized Met admins can review it. It is compared manually, with no automated identity matching. The selfie is stored privately and deleted after a decision. If deletion fails, it is blocked from review and flagged for retry. We keep the review outcome and date.",
+    photoVerificationConsent:
+      "I agree to send this selfie to Met for manual review. I understand this does not verify a government ID or prove liveness, and the selfie is deleted after a decision.",
+    photoVerificationOpenCamera: "Open front camera",
     profile: "Profile",
     matchOptions: "Match options",
     openProfile: "View full profile",

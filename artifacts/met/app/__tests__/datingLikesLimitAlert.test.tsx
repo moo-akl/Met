@@ -27,6 +27,8 @@ var mockGetCurrentPositionAsync: jest.Mock;
 var mockRequestLocationPermission: jest.Mock;
 // eslint-disable-next-line no-var
 var mockLocationPermission: { granted: boolean };
+// eslint-disable-next-line no-var
+var mockRouteParams: Record<string, unknown>;
 
 jest.mock("@expo/vector-icons", () => {
   const { View } = require("react-native");
@@ -56,7 +58,7 @@ jest.mock("expo-router", () => ({
   Stack: { Screen: () => null },
   useFocusEffect: (callback: () => void) =>
     require("react").useEffect(callback, [callback]),
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: () => mockRouteParams,
   useRouter: () => ({ push: mockRouterPush, setParams: jest.fn() }),
 }));
 
@@ -126,6 +128,19 @@ jest.mock("@/components/DatingFullProfileModal", () => ({
 jest.mock("@/components/DatingTrustScore", () => ({
   DatingTrustScore: () => null,
 }));
+jest.mock("@/components/SettingsSheet", () => ({
+  SettingsSheet: (props: Record<string, unknown>) => {
+    const { View } = require("react-native");
+    return props.visible ? (
+      <View
+        testID="dating-settings-sheet"
+        accessibilityValue={{
+          text: String(props.openDatingSectionOnOpen === true),
+        }}
+      />
+    ) : null;
+  },
+}));
 jest.mock("@/components/DatingProfileSetup", () => ({
   __esModule: true,
   default: () => null,
@@ -151,6 +166,7 @@ const candidate = {
   interests: [],
   approximateDistanceKm: 3,
   isSpotlight: false,
+  isPhotoVerified: false,
 };
 
 const translations: Record<string, string> = {
@@ -193,6 +209,7 @@ beforeEach(() => {
   });
   mockRequestLocationPermission = jest.fn().mockResolvedValue({ granted: true });
   mockLocationPermission = { granted: true };
+  mockRouteParams = {};
   mockProfileQuery = makeProfile();
   mockQueryClient = {
     invalidateQueries: jest.fn().mockResolvedValue(undefined),
@@ -231,6 +248,15 @@ async function renderDatingScreen() {
 }
 
 describe("Dating free-like reset alert", () => {
+  it("opens Dating settings after a photo review notification tap", async () => {
+    mockRouteParams = { openSettings: "photoVerification" };
+    const view = await renderDatingScreen();
+
+    expect(view.getByTestId("dating-settings-sheet").props.accessibilityValue).toEqual({
+      text: "true",
+    });
+  });
+
   it("shows the localized device-local reset date when Free likes run out", async () => {
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
     const resetAt = new Date(Date.now() + 60 * 60_000).toISOString();

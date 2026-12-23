@@ -134,6 +134,42 @@ export const zh: LocaleTree = {
 
   dating: {
     title: "约会",
+    photoVerifiedBadge: "照片已验证",
+    photoVerificationTitle: "约会照片验证",
+    photoVerificationSettingsDescription:
+      "Met 管理员会将你的私人自拍与约会资料照片进行比对。这不是政府身份证件验证，也不能证明照片是实时拍摄的，而且不会改变你的信任分数。",
+    photoVerificationNotStarted: "尚未验证",
+    photoVerificationPending: "等待审核",
+    photoVerificationApproved: "照片已验证",
+    photoVerificationRejected: "需要新的自拍",
+    photoVerificationCancelled: "请求已取消",
+    photoVerificationStale: "约会照片已更改",
+    photoVerificationWaiting: "Met 管理员正在审核你的自拍。",
+    photoVerificationReviewNote: "审核说明：{{reason}}",
+    photoVerificationStart: "验证约会照片",
+    photoVerificationResubmit: "重新拍摄自拍",
+    photoVerificationCancelRequest: "取消请求",
+    photoVerificationCameraPermissionTitle: "需要相机权限",
+    photoVerificationCameraPermissionBody:
+      "请允许使用相机，以拍摄新的审核自拍。",
+    photoVerificationOpenSettings: "打开设置",
+    photoVerificationCaptureFailed: "无法拍摄或发送自拍，请重试。",
+    photoVerificationSubmittedTitle: "自拍已提交",
+    photoVerificationSubmittedBody: "你的私人自拍正在等待人工审核。",
+    photoVerificationCancelTitle: "取消照片审核？",
+    photoVerificationCancelBody: "这会取消待处理请求并删除私人自拍。",
+    photoVerificationCleanupPendingTitle: "请求已取消",
+    photoVerificationCleanupPendingBody:
+      "暂时无法删除自拍。审核人员已无法查看，系统将再次尝试删除。",
+    photoVerificationModalTitle: "验证约会照片",
+    photoVerificationInstructions:
+      "现在请使用前置摄像头拍摄新的自拍。经授权的 Met 管理员会将其与你当前的约会照片进行比对。人工比对不会验证政府身份证件，也无法证明照片是实时拍摄的。",
+    photoVerificationPrivacyTitle: "自拍的处理方式",
+    photoVerificationPrivacy:
+      "只有经授权的 Met 管理员可以审核。照片由人工比对，不使用自动身份匹配。自拍会私密存储，并在作出决定后删除。如果删除失败，审核人员将无法查看，系统会标记并重试删除。我们会保留审核结果和日期。",
+    photoVerificationConsent:
+      "我同意将此自拍发送给 Met 进行人工审核。我了解这不会验证政府身份证件，也不能证明照片是实时拍摄的，并且自拍会在作出决定后删除。",
+    photoVerificationOpenCamera: "打开前置摄像头",
     profile: "个人资料",
     matchOptions: "配对选项",
     openProfile: "查看完整资料",

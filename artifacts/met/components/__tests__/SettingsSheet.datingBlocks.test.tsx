@@ -183,6 +183,17 @@ jest.mock("@workspace/api-client-react", () => ({
     },
     refetch: jest.fn(),
   }),
+  useGetDatingPhotoVerification: () => ({
+    data: {
+      status: "not_started",
+      canSubmit: true,
+      canCancel: false,
+      submittedAt: null,
+      decidedAt: null,
+      reason: null,
+    },
+    isLoading: false,
+  }),
 }));
 
 jest.mock("@/components/KeyboardAwareScrollViewCompat", () => {
@@ -218,6 +229,14 @@ jest.mock("@/components/Avatar", () => {
 jest.mock("@/components/PhotoVerifier", () => {
   const { View } = require("react-native");
   return { PhotoVerifier: () => <View testID="photo-verifier" /> };
+});
+jest.mock("@/components/DatingPhotoVerificationCard", () => {
+  const { View } = require("react-native");
+  return {
+    DatingPhotoVerificationCard: () => (
+      <View testID="dating-photo-verification-card" />
+    ),
+  };
 });
 
 jest.mock("@/components/TierBadge", () => {

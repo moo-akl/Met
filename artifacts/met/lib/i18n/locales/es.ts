@@ -134,6 +134,44 @@ export const es: LocaleTree = {
 
   dating: {
     title: "Citas",
+    photoVerifiedBadge: "Foto verificada",
+    photoVerificationTitle: "Verificación de fotos de Citas",
+    photoVerificationSettingsDescription:
+      "Un administrador de Met compara un selfie privado con tus fotos de Citas. No verifica un documento oficial ni demuestra que la foto sea en directo, y no cambia tu puntuación de confianza.",
+    photoVerificationNotStarted: "Sin verificar",
+    photoVerificationPending: "Pendiente de revisión",
+    photoVerificationApproved: "Foto verificada",
+    photoVerificationRejected: "Necesitas otro selfie",
+    photoVerificationCancelled: "Solicitud cancelada",
+    photoVerificationStale: "Las fotos de Citas cambiaron",
+    photoVerificationWaiting: "Un administrador de Met está revisando tu selfie.",
+    photoVerificationReviewNote: "Nota de revisión: {{reason}}",
+    photoVerificationStart: "Verificar mis fotos de Citas",
+    photoVerificationResubmit: "Hacer otro selfie",
+    photoVerificationCancelRequest: "Cancelar solicitud",
+    photoVerificationCameraPermissionTitle: "Se necesita permiso para la cámara",
+    photoVerificationCameraPermissionBody:
+      "Permite el acceso a la cámara para hacer un selfie nuevo para la revisión.",
+    photoVerificationOpenSettings: "Abrir Ajustes",
+    photoVerificationCaptureFailed: "No pudimos hacer o enviar tu selfie. Inténtalo de nuevo.",
+    photoVerificationSubmittedTitle: "Selfie enviado",
+    photoVerificationSubmittedBody:
+      "Tu selfie privado está pendiente de revisión manual.",
+    photoVerificationCancelTitle: "¿Cancelar la revisión de la foto?",
+    photoVerificationCancelBody:
+      "Esto cancela la solicitud pendiente y elimina el selfie privado.",
+    photoVerificationCleanupPendingTitle: "Solicitud cancelada",
+    photoVerificationCleanupPendingBody:
+      "Aún no se pudo eliminar el selfie. Ya no está disponible para revisión y se volverá a intentar.",
+    photoVerificationModalTitle: "Verifica tus fotos de Citas",
+    photoVerificationInstructions:
+      "Haz ahora un selfie nuevo con la cámara frontal. Un administrador autorizado de Met lo comparará con tus fotos actuales de Citas. Esta comparación manual no verifica un documento oficial ni demuestra que la imagen sea en directo.",
+    photoVerificationPrivacyTitle: "Cómo se trata tu selfie",
+    photoVerificationPrivacy:
+      "Solo los administradores autorizados de Met pueden revisarlo. La comparación es manual y no usa identificación automatizada. El selfie se guarda de forma privada y se elimina tras la decisión. Si falla el borrado, deja de estar disponible para revisión y se marca para volver a intentarlo. Conservamos el resultado y la fecha.",
+    photoVerificationConsent:
+      "Acepto enviar este selfie a Met para una revisión manual. Entiendo que no verifica un documento oficial ni demuestra que la imagen sea en directo, y que se eliminará tras la decisión.",
+    photoVerificationOpenCamera: "Abrir cámara frontal",
     profile: "Perfil",
     matchOptions: "Opciones del match",
     openProfile: "Ver perfil completo",

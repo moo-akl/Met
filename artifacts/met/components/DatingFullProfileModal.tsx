@@ -79,17 +79,29 @@ export function DatingFullProfileModal({
         >
           <View style={styles.firstPhotoSection} testID="dating-full-profile-intro">
             {photoUrls.length > 0 ? (
-              <Image
-                testID="dating-full-profile-first-photo"
-                source={{ uri: photoUrls[0] }}
-                style={[styles.photo, { height: photoHeight }]}
-                contentFit="cover"
-                cachePolicy="memory-disk"
-                accessibilityLabel={t("dating.fullProfilePhoto", {
-                  current: 1,
-                  total: photoUrls.length,
-                })}
-              />
+              <View style={{ position: "relative" }}>
+                <Image
+                  testID="dating-full-profile-first-photo"
+                  source={{ uri: photoUrls[0] }}
+                  style={[styles.photo, { height: photoHeight }]}
+                  contentFit="cover"
+                  cachePolicy="memory-disk"
+                  accessibilityLabel={t("dating.fullProfilePhoto", {
+                    current: 1,
+                    total: photoUrls.length,
+                  })}
+                />
+                {candidate.isPhotoVerified ? (
+                  <View
+                    accessible
+                    accessibilityLabel={t("dating.photoVerifiedBadge")}
+                    testID="dating-full-profile-photo-verified"
+                    style={styles.photoVerifiedBadge}
+                  >
+                    <Feather name="check" size={16} color="#FFFFFF" />
+                  </View>
+                ) : null}
+              </View>
             ) : (
               <View style={[styles.photoPlaceholder, { backgroundColor: colors.muted, height: photoHeight }]}>
                 <Feather name="user" size={74} color={colors.mutedForeground} />
@@ -254,6 +266,19 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 14, gap: 14, paddingBottom: 22 },
   firstPhotoSection: { gap: 14 },
   photo: { width: "100%", height: 380, borderRadius: 22 },
+  photoVerifiedBadge: {
+    position: "absolute",
+    top: 14,
+    left: 14,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "#14804A",
+    borderWidth: 2,
+    borderColor: "rgba(255,255,255,0.92)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   photoPlaceholder: {
     width: "100%",
     height: 380,

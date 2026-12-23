@@ -6,6 +6,7 @@ export * from "./encounters";
 export * from "./presence";
 export * from "./reveals";
 export * from "./dating";
+export * from "./datingPhotoVerification";
 export * from "./referrals";
 export * from "./networks";
 export * from "./engagement";

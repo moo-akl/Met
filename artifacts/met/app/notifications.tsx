@@ -48,7 +48,13 @@ function notificationIcon(type: string | undefined): React.ComponentProps<typeof
   if (type?.startsWith("hangout_") || type === "event_reminder" || type === "venue_event_notification") {
     return "calendar";
   }
-  if (type === "reveal_accepted" || type === "reveal_request") return "heart";
+  if (
+    type === "reveal_accepted" ||
+    type === "reveal_request" ||
+    type === "dating_photo_verification_decision"
+  ) {
+    return "heart";
+  }
   return "bell";
 }
 

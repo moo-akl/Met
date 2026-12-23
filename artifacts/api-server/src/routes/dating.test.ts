@@ -300,6 +300,7 @@ function configureDatingDiscoveryDb(options: {
     options.presence ? [options.presence] : [],
     [],
     [],
+    [],
     options.notificationProfiles ?? [],
   ];
   mocks.db.select.mockImplementation(

@@ -80,6 +80,12 @@ import type {
   DatingCandidatesResponse,
   DatingMatchesResponse,
   DatingPhotoUploadInput,
+  DatingPhotoVerificationAdminDetail,
+  DatingPhotoVerificationAdminList,
+  DatingPhotoVerificationAdminListItem,
+  DatingPhotoVerificationDecisionInput,
+  DatingPhotoVerificationState,
+  DatingPhotoVerificationSubmitInput,
   DatingProfileInput,
   DatingProfilePhoto,
   DatingProfileState,
@@ -141,6 +147,7 @@ import type {
   LinkGmailBounceToVenueOutreachInput,
   LinkGmailBounceToVenueOutreachResult,
   ListAdminOpenStreetMapAttractionsParams,
+  ListDatingPhotoVerificationsParams,
   ListNetworksParams,
   ListVenueApplicationsParams,
   LocalEventReminderInput,
@@ -2685,6 +2692,269 @@ export const useDeleteDatingProfile = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getDeleteDatingProfileMutationOptions(options), queryClient);
+    }
+
+export const getGetDatingPhotoVerificationUrl = () => {
+
+
+
+
+  return `/api/dating/photo-verification`
+}
+
+/**
+ * @summary Get the current user's manual Dating photo verification status
+ */
+export const getDatingPhotoVerification = async ( options?: Parameters<typeof customFetch>[1]): Promise<DatingPhotoVerificationState> => {
+
+  return customFetch<DatingPhotoVerificationState>(getGetDatingPhotoVerificationUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDatingPhotoVerificationQueryKey = () => {
+    return [
+    `/api/dating/photo-verification`
+    ] as const;
+    }
+
+
+export const getGetDatingPhotoVerificationQueryOptions = <TData = Awaited<ReturnType<typeof getDatingPhotoVerification>>, TError = ErrorType<Error>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingPhotoVerification>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDatingPhotoVerificationQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDatingPhotoVerification>>> = ({ signal }) => getDatingPhotoVerification({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDatingPhotoVerification>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDatingPhotoVerificationQueryResult = NonNullable<Awaited<ReturnType<typeof getDatingPhotoVerification>>>
+export type GetDatingPhotoVerificationQueryError = ErrorType<Error>
+
+
+export function useGetDatingPhotoVerification<TData = Awaited<ReturnType<typeof getDatingPhotoVerification>>, TError = ErrorType<Error>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingPhotoVerification>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDatingPhotoVerification>>,
+          TError,
+          Awaited<ReturnType<typeof getDatingPhotoVerification>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDatingPhotoVerification<TData = Awaited<ReturnType<typeof getDatingPhotoVerification>>, TError = ErrorType<Error>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingPhotoVerification>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDatingPhotoVerification>>,
+          TError,
+          Awaited<ReturnType<typeof getDatingPhotoVerification>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDatingPhotoVerification<TData = Awaited<ReturnType<typeof getDatingPhotoVerification>>, TError = ErrorType<Error>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingPhotoVerification>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get the current user's manual Dating photo verification status
+ */
+
+export function useGetDatingPhotoVerification<TData = Awaited<ReturnType<typeof getDatingPhotoVerification>>, TError = ErrorType<Error>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingPhotoVerification>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDatingPhotoVerificationQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSubmitDatingPhotoVerificationUrl = () => {
+
+
+
+
+  return `/api/dating/photo-verification`
+}
+
+/**
+ * @summary Submit a private camera selfie for manual review
+ */
+export const submitDatingPhotoVerification = async (datingPhotoVerificationSubmitInput: DatingPhotoVerificationSubmitInput, options?: Parameters<typeof customFetch>[1]): Promise<DatingPhotoVerificationState> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<DatingPhotoVerificationState>(getSubmitDatingPhotoVerificationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(datingPhotoVerificationSubmitInput)
+  }
+);}
+
+
+
+
+
+export const getSubmitDatingPhotoVerificationMutationKey = () => ['submitDatingPhotoVerification'] as const;
+
+export const getSubmitDatingPhotoVerificationMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitDatingPhotoVerification>>, TError,SubmitDatingPhotoVerificationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof submitDatingPhotoVerification>>, TError,SubmitDatingPhotoVerificationMutationVariables, TContext> => {
+
+const mutationKey = getSubmitDatingPhotoVerificationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitDatingPhotoVerification>>, SubmitDatingPhotoVerificationMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  submitDatingPhotoVerification(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SubmitDatingPhotoVerificationMutationResult = NonNullable<Awaited<ReturnType<typeof submitDatingPhotoVerification>>>
+    export type SubmitDatingPhotoVerificationMutationBody = BodyType<DatingPhotoVerificationSubmitInput>
+    export type SubmitDatingPhotoVerificationMutationError = ErrorType<Error>
+    export type SubmitDatingPhotoVerificationMutationVariables = {data: BodyType<DatingPhotoVerificationSubmitInput>}
+
+    /**
+ * @summary Submit a private camera selfie for manual review
+ */
+export const useSubmitDatingPhotoVerification = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitDatingPhotoVerification>>, TError,SubmitDatingPhotoVerificationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof submitDatingPhotoVerification>>,
+        TError,
+        SubmitDatingPhotoVerificationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSubmitDatingPhotoVerificationMutationOptions(options), queryClient);
+    }
+
+export const getCancelDatingPhotoVerificationUrl = () => {
+
+
+
+
+  return `/api/dating/photo-verification`
+}
+
+/**
+ * @summary Cancel a pending photo verification and remove its private selfie
+ */
+export const cancelDatingPhotoVerification = async ( options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getCancelDatingPhotoVerificationUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getCancelDatingPhotoVerificationMutationKey = () => ['cancelDatingPhotoVerification'] as const;
+
+export const getCancelDatingPhotoVerificationMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelDatingPhotoVerification>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelDatingPhotoVerification>>, TError,void, TContext> => {
+
+const mutationKey = getCancelDatingPhotoVerificationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelDatingPhotoVerification>>, void> = () => {
+
+
+          return  cancelDatingPhotoVerification(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelDatingPhotoVerificationMutationResult = NonNullable<Awaited<ReturnType<typeof cancelDatingPhotoVerification>>>
+
+    export type CancelDatingPhotoVerificationMutationError = ErrorType<Error>
+
+
+    /**
+ * @summary Cancel a pending photo verification and remove its private selfie
+ */
+export const useCancelDatingPhotoVerification = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelDatingPhotoVerification>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof cancelDatingPhotoVerification>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getCancelDatingPhotoVerificationMutationOptions(options), queryClient);
     }
 
 export const getUploadDatingProfilePhotoUrl = () => {
@@ -20412,6 +20682,378 @@ export const useDeleteVenueEmailTemplate = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getDeleteVenueEmailTemplateMutationOptions(options), queryClient);
+    }
+
+export const getListDatingPhotoVerificationsUrl = (params?: ListDatingPhotoVerificationsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/venue-owner/dating-photo-verifications?${stringifiedParams}` : `/api/admin/venue-owner/dating-photo-verifications`
+}
+
+/**
+ * @summary List Dating photo-verification requests for manual review
+ */
+export const listDatingPhotoVerifications = async (params?: ListDatingPhotoVerificationsParams, options?: Parameters<typeof customFetch>[1]): Promise<DatingPhotoVerificationAdminList> => {
+
+  return customFetch<DatingPhotoVerificationAdminList>(getListDatingPhotoVerificationsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListDatingPhotoVerificationsQueryKey = (params?: ListDatingPhotoVerificationsParams,) => {
+    return [
+    `/api/admin/venue-owner/dating-photo-verifications`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListDatingPhotoVerificationsQueryOptions = <TData = Awaited<ReturnType<typeof listDatingPhotoVerifications>>, TError = ErrorType<Error>>(params?: ListDatingPhotoVerificationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDatingPhotoVerifications>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListDatingPhotoVerificationsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listDatingPhotoVerifications>>> = ({ signal }) => listDatingPhotoVerifications(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listDatingPhotoVerifications>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListDatingPhotoVerificationsQueryResult = NonNullable<Awaited<ReturnType<typeof listDatingPhotoVerifications>>>
+export type ListDatingPhotoVerificationsQueryError = ErrorType<Error>
+
+
+export function useListDatingPhotoVerifications<TData = Awaited<ReturnType<typeof listDatingPhotoVerifications>>, TError = ErrorType<Error>>(
+ params: undefined |  ListDatingPhotoVerificationsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDatingPhotoVerifications>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listDatingPhotoVerifications>>,
+          TError,
+          Awaited<ReturnType<typeof listDatingPhotoVerifications>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListDatingPhotoVerifications<TData = Awaited<ReturnType<typeof listDatingPhotoVerifications>>, TError = ErrorType<Error>>(
+ params?: ListDatingPhotoVerificationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDatingPhotoVerifications>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listDatingPhotoVerifications>>,
+          TError,
+          Awaited<ReturnType<typeof listDatingPhotoVerifications>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListDatingPhotoVerifications<TData = Awaited<ReturnType<typeof listDatingPhotoVerifications>>, TError = ErrorType<Error>>(
+ params?: ListDatingPhotoVerificationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDatingPhotoVerifications>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Dating photo-verification requests for manual review
+ */
+
+export function useListDatingPhotoVerifications<TData = Awaited<ReturnType<typeof listDatingPhotoVerifications>>, TError = ErrorType<Error>>(
+ params?: ListDatingPhotoVerificationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDatingPhotoVerifications>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListDatingPhotoVerificationsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetDatingPhotoVerificationReviewUrl = (requestId: number,) => {
+
+
+
+
+  return `/api/admin/venue-owner/dating-photo-verifications/${requestId}`
+}
+
+/**
+ * @summary Get one pending request and a short-lived private selfie URL
+ */
+export const getDatingPhotoVerificationReview = async (requestId: number, options?: Parameters<typeof customFetch>[1]): Promise<DatingPhotoVerificationAdminDetail> => {
+
+  return customFetch<DatingPhotoVerificationAdminDetail>(getGetDatingPhotoVerificationReviewUrl(requestId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDatingPhotoVerificationReviewQueryKey = (requestId: number,) => {
+    return [
+    `/api/admin/venue-owner/dating-photo-verifications/${requestId}`
+    ] as const;
+    }
+
+
+export const getGetDatingPhotoVerificationReviewQueryOptions = <TData = Awaited<ReturnType<typeof getDatingPhotoVerificationReview>>, TError = ErrorType<void>>(requestId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingPhotoVerificationReview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDatingPhotoVerificationReviewQueryKey(requestId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDatingPhotoVerificationReview>>> = ({ signal }) => getDatingPhotoVerificationReview(requestId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: requestId !== null && requestId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDatingPhotoVerificationReview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDatingPhotoVerificationReviewQueryResult = NonNullable<Awaited<ReturnType<typeof getDatingPhotoVerificationReview>>>
+export type GetDatingPhotoVerificationReviewQueryError = ErrorType<void>
+
+
+export function useGetDatingPhotoVerificationReview<TData = Awaited<ReturnType<typeof getDatingPhotoVerificationReview>>, TError = ErrorType<void>>(
+ requestId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingPhotoVerificationReview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDatingPhotoVerificationReview>>,
+          TError,
+          Awaited<ReturnType<typeof getDatingPhotoVerificationReview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDatingPhotoVerificationReview<TData = Awaited<ReturnType<typeof getDatingPhotoVerificationReview>>, TError = ErrorType<void>>(
+ requestId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingPhotoVerificationReview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDatingPhotoVerificationReview>>,
+          TError,
+          Awaited<ReturnType<typeof getDatingPhotoVerificationReview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDatingPhotoVerificationReview<TData = Awaited<ReturnType<typeof getDatingPhotoVerificationReview>>, TError = ErrorType<void>>(
+ requestId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingPhotoVerificationReview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get one pending request and a short-lived private selfie URL
+ */
+
+export function useGetDatingPhotoVerificationReview<TData = Awaited<ReturnType<typeof getDatingPhotoVerificationReview>>, TError = ErrorType<void>>(
+ requestId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingPhotoVerificationReview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDatingPhotoVerificationReviewQueryOptions(requestId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDecideDatingPhotoVerificationUrl = (requestId: number,) => {
+
+
+
+
+  return `/api/admin/venue-owner/dating-photo-verifications/${requestId}/decision`
+}
+
+/**
+ * @summary Approve or reject a Dating photo-verification request
+ */
+export const decideDatingPhotoVerification = async (requestId: number,
+    datingPhotoVerificationDecisionInput: DatingPhotoVerificationDecisionInput, options?: Parameters<typeof customFetch>[1]): Promise<DatingPhotoVerificationAdminListItem> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<DatingPhotoVerificationAdminListItem>(getDecideDatingPhotoVerificationUrl(requestId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(datingPhotoVerificationDecisionInput)
+  }
+);}
+
+
+
+
+
+export const getDecideDatingPhotoVerificationMutationKey = () => ['decideDatingPhotoVerification'] as const;
+
+export const getDecideDatingPhotoVerificationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideDatingPhotoVerification>>, TError,DecideDatingPhotoVerificationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof decideDatingPhotoVerification>>, TError,DecideDatingPhotoVerificationMutationVariables, TContext> => {
+
+const mutationKey = getDecideDatingPhotoVerificationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof decideDatingPhotoVerification>>, DecideDatingPhotoVerificationMutationVariables> = (props) => {
+          const {requestId,data} = props ?? {};
+
+          return  decideDatingPhotoVerification(requestId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DecideDatingPhotoVerificationMutationResult = NonNullable<Awaited<ReturnType<typeof decideDatingPhotoVerification>>>
+    export type DecideDatingPhotoVerificationMutationBody = BodyType<DatingPhotoVerificationDecisionInput>
+    export type DecideDatingPhotoVerificationMutationError = ErrorType<void>
+    export type DecideDatingPhotoVerificationMutationVariables = {requestId: number;data: BodyType<DatingPhotoVerificationDecisionInput>}
+
+    /**
+ * @summary Approve or reject a Dating photo-verification request
+ */
+export const useDecideDatingPhotoVerification = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideDatingPhotoVerification>>, TError,DecideDatingPhotoVerificationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof decideDatingPhotoVerification>>,
+        TError,
+        DecideDatingPhotoVerificationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDecideDatingPhotoVerificationMutationOptions(options), queryClient);
+    }
+
+export const getRetryDatingPhotoVerificationEvidenceDeletionUrl = (requestId: number,) => {
+
+
+
+
+  return `/api/admin/venue-owner/dating-photo-verifications/${requestId}/evidence`
+}
+
+/**
+ * @summary Retry deleting private evidence after a completed decision
+ */
+export const retryDatingPhotoVerificationEvidenceDeletion = async (requestId: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getRetryDatingPhotoVerificationEvidenceDeletionUrl(requestId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRetryDatingPhotoVerificationEvidenceDeletionMutationKey = () => ['retryDatingPhotoVerificationEvidenceDeletion'] as const;
+
+export const getRetryDatingPhotoVerificationEvidenceDeletionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryDatingPhotoVerificationEvidenceDeletion>>, TError,RetryDatingPhotoVerificationEvidenceDeletionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof retryDatingPhotoVerificationEvidenceDeletion>>, TError,RetryDatingPhotoVerificationEvidenceDeletionMutationVariables, TContext> => {
+
+const mutationKey = getRetryDatingPhotoVerificationEvidenceDeletionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof retryDatingPhotoVerificationEvidenceDeletion>>, RetryDatingPhotoVerificationEvidenceDeletionMutationVariables> = (props) => {
+          const {requestId} = props ?? {};
+
+          return  retryDatingPhotoVerificationEvidenceDeletion(requestId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RetryDatingPhotoVerificationEvidenceDeletionMutationResult = NonNullable<Awaited<ReturnType<typeof retryDatingPhotoVerificationEvidenceDeletion>>>
+
+    export type RetryDatingPhotoVerificationEvidenceDeletionMutationError = ErrorType<void>
+    export type RetryDatingPhotoVerificationEvidenceDeletionMutationVariables = {requestId: number}
+
+    /**
+ * @summary Retry deleting private evidence after a completed decision
+ */
+export const useRetryDatingPhotoVerificationEvidenceDeletion = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryDatingPhotoVerificationEvidenceDeletion>>, TError,RetryDatingPhotoVerificationEvidenceDeletionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof retryDatingPhotoVerificationEvidenceDeletion>>,
+        TError,
+        RetryDatingPhotoVerificationEvidenceDeletionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRetryDatingPhotoVerificationEvidenceDeletionMutationOptions(options), queryClient);
     }
 
 export const getSendManualVenueEmailUrl = () => {

@@ -26,8 +26,8 @@ import { Avatar } from "@/components/Avatar";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import DatingProfileSetup from "@/components/DatingProfileSetup";
 import { DatingFullProfileModal } from "@/components/DatingFullProfileModal";
+import { DatingPhotoVerificationCard } from "@/components/DatingPhotoVerificationCard";
 import { SheetHandle } from "@/components/SheetHandle";
-import { PhotoVerifier } from "@/components/PhotoVerifier";
 import { TierBadge } from "@/components/TierBadge";
 import { useApp } from "@/contexts/AppContext";
 import { useTheme } from "@/contexts/ThemeContext";
@@ -39,6 +39,7 @@ import {
   saveDatingProfile,
   submitAppFeedback,
   uploadDatingProfilePhoto,
+  useGetDatingPhotoVerification,
   useGetDatingProfile,
 } from "@workspace/api-client-react";
 import { refreshDatingQueries } from "@/lib/datingQueries";
@@ -68,6 +69,7 @@ type Props = {
   visible: boolean;
   onClose: () => void;
   openDatingProfileOnOpen?: boolean;
+  openDatingSectionOnOpen?: boolean;
 };
 
 type SheetView =
@@ -93,12 +95,14 @@ const RATE_URL_IOS = "";
 const RATE_URL_ANDROID = "";
 
 const PRIVACY_POLICY = `Privacy Policy for Met: Plans, Hangouts & Events
-Last Updated: December 7, 2026
+Last Updated: December 23, 2026
 
 This policy explains what information Met uses, why it is used, when it may be shared with service providers, and how long it is kept.
 
 1. Information We Collect
 Account and profile information: Email or sign-in identifier, name, bio, photo, social links, interests, and other profile details you choose to provide.
+
+Dating photo verification: If you choose verification, Met receives a new selfie captured in the app and an authorized administrator compares it manually with your current Dating photos. This does not verify government ID, prove liveness, or use automated identity matching. The selfie is stored privately and deleted after a decision; we keep the decision and date. If deletion fails, it is blocked from review and flagged for retry.
 
 Location and proximity: When you grant foreground location permission and enable nearby visibility, the app sends your current location to Met’s API for GPS-based matching. The API updates one latest presence point rather than building a route history; nearby matching ignores it after 15 minutes without an update, and turning visibility off clears it. GPS matching runs while the app is active; Bluetooth discovery may continue in the background on supported devices. Met does not build a continuous GPS route history.
 
@@ -148,7 +152,7 @@ Photon by Komoot: Receives text entered for event-location searches.
 Phone's built-in geocoder: Receives search text only when you choose device address search.
 
 5. Data Retention & Account Deletion
-We keep account and activity data while your account is active. Event photos are scheduled for removal 12 hours after an event ends; Plan chat photos and voice messages are scheduled for removal after 12 hours. Guestbook entries do not automatically expire, but can be removed through account deletion or moderation.
+We keep account and activity data while your account is active. Dating verification selfies are private and deleted after a decision; only the outcome and review date remain. If deletion fails, the selfie is no longer available to reviewers and is flagged for retry. Event photos are scheduled for removal 12 hours after an event ends; Plan chat photos and voice messages are scheduled for removal after 12 hours. Guestbook entries do not automatically expire, but can be removed through account deletion or moderation.
 
 When you request account deletion in Settings, your account is hidden and its data is kept for 30 days so you can restore it by signing in with the same account. After 30 days, Met deletes account-linked data and user content. A Network record you created is not automatically deleted with your account; its name, description, location, and an internal creator reference may remain after your membership is removed. If you manage a venue, the deletion flow lets you choose whether its venue profile is kept or deleted; a venue profile you choose to keep remains separate from your personal account. Deleting your Met account does not cancel an Apple App Store or Google Play subscription.
 
@@ -256,22 +260,6 @@ function rangeLabel(t: (k: string) => string, r: DiscoveryRange): string {
   }
 }
 
-function formatVerifiedDate(
-  ts: number,
-  lang: string,
-  recentlyLabel: string,
-): string {
-  try {
-    return new Date(ts).toLocaleDateString(lang, {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-  } catch {
-    return recentlyLabel;
-  }
-}
-
 function formatSubscriptionDate(
   value: string | null | undefined,
   lang: string,
@@ -294,6 +282,7 @@ export function SettingsSheet({
   visible,
   onClose,
   openDatingProfileOnOpen = false,
+  openDatingSectionOnOpen = false,
 }: Props) {
   const colors = useColors();
   const { theme, toggleTheme, isDark } = useTheme();
@@ -311,10 +300,14 @@ export function SettingsSheet({
     signOutAndClear,
     preferences,
     updatePreferences,
-    markPhotoVerified,
   } = useApp();
   const datingProfileQuery = useGetDatingProfile({
     query: { enabled: visible },
+  });
+  const datingPhotoVerificationQuery = useGetDatingPhotoVerification({
+    query: {
+      enabled: visible && datingProfileQuery.data?.hasProfile === true,
+    },
   });
   const datingTrustQuery = useQuery({
     queryKey: ["dating-self-trust-score", authedUid],
@@ -418,7 +411,6 @@ export function SettingsSheet({
   // null = not yet asked, true = keep venue profile, false = delete venue profile too
   const [keepVenueProfile, setKeepVenueProfile] = useState<boolean | null>(null);
   const [deletingAccount, setDeletingAccount] = useState(false);
-  const [reverifying, setReverifying] = useState(false);
   const [signOutConfirm, setSignOutConfirm] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   // Signed-in account snapshot for the "Signed in as ..." row. Refreshed
@@ -433,10 +425,13 @@ export function SettingsSheet({
       setExpandedSettingsSection(null);
       return;
     }
-    if (openDatingProfileOnOpen) {
+    if (openDatingSectionOnOpen) {
+      setView("menu");
+      setExpandedSettingsSection("dating");
+    } else if (openDatingProfileOnOpen) {
       setView("datingPreferences");
     }
-  }, [visible, openDatingProfileOnOpen]);
+  }, [visible, openDatingProfileOnOpen, openDatingSectionOnOpen]);
 
   const loadDatingBlocks = useCallback(
     async (signal?: AbortSignal) => {
@@ -588,7 +583,6 @@ export function SettingsSheet({
     setExpandedDatingTrustInfo(false);
     setConfirmDelete(false);
     setDeletingAccount(false);
-    setReverifying(false);
     setSignOutConfirm(false);
     setSigningOut(false);
     setRangeMenuOpen(false);
@@ -625,6 +619,8 @@ export function SettingsSheet({
       interests: profile.interests ?? [],
       approximateDistanceKm: 0,
       isSpotlight: false,
+      isPhotoVerified:
+        datingPhotoVerificationQuery.data?.status === "approved",
     });
     setView("datingPreview");
   };
@@ -1137,6 +1133,13 @@ export function SettingsSheet({
                     />
                   ) : null}
 
+                  {datingProfileQuery.data?.hasProfile ? (
+                    <DatingPhotoVerificationCard
+                      colors={colors}
+                      enabled={visible}
+                    />
+                  ) : null}
+
                   <NavRow
                     icon="help-circle"
                     label={t("dating.trustInfoTitle")}
@@ -1445,80 +1448,6 @@ export function SettingsSheet({
                   <Feather name="chevron-right" size={20} color="#92400E" />
                 </Pressable>
               ) : null}
-
-              <Pressable
-                onPress={() => {
-                  if (profile?.photoUri) setReverifying(true);
-                }}
-                style={({ pressed }) => [
-                  styles.row,
-                  {
-                    backgroundColor: colors.muted,
-                    borderColor: colors.border,
-                    opacity: pressed ? 0.7 : 1,
-                  },
-                ]}
-              >
-                  <View
-                    style={[
-                      styles.rowIcon,
-                      { backgroundColor: colors.background },
-                    ]}
-                  >
-                    <Feather
-                      name="check-circle"
-                      size={18}
-                      color={
-                        profile?.verified ? colors.primary : colors.mutedForeground
-                      }
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <View
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 6,
-                      }}
-                    >
-                      <Text
-                        style={[styles.rowLabel, { color: colors.foreground }]}
-                      >
-                        {t("settings.verifiedPhoto")}
-                      </Text>
-                      {profile?.verified ? (
-                        <View
-                          style={[
-                            styles.verifiedDot,
-                            { backgroundColor: colors.primary },
-                          ]}
-                        >
-                          <Feather name="check" size={8} color="#FFFFFF" />
-                        </View>
-                      ) : null}
-                    </View>
-                    <Text
-                      style={[styles.rowSub, { color: colors.mutedForeground }]}
-                    >
-                      {profile?.photoVerifiedAt
-                        ? t("settings.verifiedPhotoLast", {
-                            date: formatVerifiedDate(
-                              profile.photoVerifiedAt,
-                              lang,
-                              t("common.recently"),
-                            ),
-                          })
-                        : profile?.verified
-                          ? t("settings.verifiedPhotoTapReverify")
-                          : t("settings.verifiedPhotoTapVerify")}
-                    </Text>
-                  </View>
-                  <Text style={[styles.rowAction, { color: colors.primary }]}>
-                  {profile?.verified
-                    ? t("settings.reverify")
-                    : t("settings.verify")}
-                </Text>
-              </Pressable>
 
               <NavRow
                 icon="slash"
@@ -2507,16 +2436,6 @@ export function SettingsSheet({
           icon: opt === 0 ? "archive" : "clock",
           onPress: () => updatePreferences({ autoCleanupDays: opt }),
         }))}
-      />
-
-      <PhotoVerifier
-        visible={reverifying}
-        uri={reverifying ? (profile?.photoUri ?? null) : null}
-        onCancel={() => setReverifying(false)}
-        onVerified={async () => {
-          await markPhotoVerified();
-          setReverifying(false);
-        }}
       />
 
       {pendingLang ? (

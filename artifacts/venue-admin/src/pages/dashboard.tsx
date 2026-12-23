@@ -83,6 +83,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Label } from "@/components/ui/label";
 import AgentsPanel from "@/components/AgentsPanel";
 import ContentReportsPanel from "@/components/ContentReportsPanel";
+import DatingPhotoVerificationPanel from "@/components/DatingPhotoVerificationPanel";
 import AdminManagedVenuePanel from "@/components/AdminManagedVenuePanel";
 import { OpenStreetMapAttractionImportDialog } from "@/components/OpenStreetMapAttractionImportDialog";
 import VenueActivationPolicyPanel from "@/components/VenueActivationPolicyPanel";
@@ -311,7 +312,12 @@ export default function Dashboard() {
 
   // Sales-agent management
   const [adminView, setAdminView] = useState<
-    "applications" | "agents" | "content-reports" | "outreach-history" | "intro-profiles"
+    | "applications"
+    | "agents"
+    | "content-reports"
+    | "dating-photo-verification"
+    | "outreach-history"
+    | "intro-profiles"
   >("applications");
   const [outreachHistorySearch, setOutreachHistorySearch] = useState("");
   const [registrationDraftDialogOpen, setRegistrationDraftDialogOpen] = useState(false);
@@ -1635,6 +1641,9 @@ export default function Dashboard() {
               <Button variant={adminView === "content-reports" ? "secondary" : "ghost"} size="sm" onClick={() => setAdminView("content-reports")} data-testid="nav-content-reports" aria-current={adminView === "content-reports" ? "page" : undefined}>
                 <Flag className="mr-1.5 h-4 w-4" />Content Reports
               </Button>
+              <Button variant={adminView === "dating-photo-verification" ? "secondary" : "ghost"} size="sm" onClick={() => setAdminView("dating-photo-verification")} data-testid="nav-dating-photo-verification" aria-current={adminView === "dating-photo-verification" ? "page" : undefined}>
+                <UserCheck className="mr-1.5 h-4 w-4" />Dating Verification
+              </Button>
               <Button variant={adminView === "intro-profiles" ? "secondary" : "ghost"} size="sm" onClick={() => setAdminView("intro-profiles")} data-testid="nav-intro-profiles" aria-current={adminView === "intro-profiles" ? "page" : undefined}>
                 <FileText className="mr-1.5 h-4 w-4" />Intro Profiles
               </Button>
@@ -2576,6 +2585,53 @@ export default function Dashboard() {
           </div>
           <div className="flex-1 overflow-hidden">
             <ContentReportsPanel />
+          </div>
+        </div>
+      )}
+
+      {adminView === "dating-photo-verification" && (
+        <div className="absolute inset-0 z-20 flex flex-col bg-background">
+          <div className="h-16 px-4 flex items-center justify-between border-b border-border bg-card shrink-0">
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-muted-foreground hover:text-foreground"
+                onClick={() => setAdminView("applications")}
+                title="Back to Applications"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </Button>
+              <div className="flex items-center gap-2 font-bold tracking-tight text-lg">
+                <div className="w-8 h-8 bg-primary text-primary-foreground rounded flex items-center justify-center">
+                  <UserCheck className="w-4 h-4" />
+                </div>
+                Dating Photo Verification
+              </div>
+            </div>
+            <div className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-muted-foreground hover:text-foreground"
+                onClick={() => setPasswordDialogOpen(true)}
+                title="Change password"
+              >
+                <KeyRound className="w-4 h-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-muted-foreground hover:text-foreground"
+                onClick={handleLogout}
+                title="Sign Out"
+              >
+                <LogOut className="w-4 h-4" />
+              </Button>
+            </div>
+          </div>
+          <div className="flex-1 overflow-hidden">
+            <DatingPhotoVerificationPanel />
           </div>
         </div>
       )}

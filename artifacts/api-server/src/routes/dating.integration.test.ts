@@ -3,6 +3,7 @@
  * The suite is skipped when DATABASE_URL is unavailable.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import express from "express";
 import request from "supertest";
 import { and, eq, inArray, or } from "drizzle-orm";
 import {
@@ -11,6 +12,7 @@ import {
   datingEntitlementEventsTable,
   datingMatchesTable,
   datingNearbyNoticesTable,
+  datingPhotoVerificationRequestsTable,
   datingPresenceTable,
   datingProfilePhotosTable,
   datingProfilesTable,
@@ -28,6 +30,8 @@ import {
 
 const firestoreState = vi.hoisted(() => {
   const documents = new Map<string, Record<string, unknown>>();
+  const storageFiles = new Map<string, { data: Buffer; options: unknown }>();
+  const publicStorageFiles = new Set<string>();
   const collectionNames: string[] = [];
   let batchCommitCount = 0;
   let chatDocumentCreateCount = 0;
@@ -114,8 +118,45 @@ const firestoreState = vi.hoisted(() => {
     },
   };
 
+  const storage = {
+    bucket() {
+      return {
+        name: "dating-test-bucket",
+        file(path: string) {
+          return {
+            async save(data: Buffer, options: unknown) {
+              storageFiles.set(path, { data: Buffer.from(data), options });
+            },
+            async delete() {
+              if (!storageFiles.has(path)) {
+                throw Object.assign(new Error("Not found"), { code: 404 });
+              }
+              storageFiles.delete(path);
+              publicStorageFiles.delete(path);
+            },
+            async makePublic() {
+              publicStorageFiles.add(path);
+            },
+            async setMetadata(options: unknown) {
+              storageFiles.set(path, {
+                data: storageFiles.get(path)?.data ?? Buffer.alloc(0),
+                options,
+              });
+            },
+            async getSignedUrl() {
+              return [`https://signed.test/${encodeURIComponent(path)}`];
+            },
+          };
+        },
+      };
+    },
+  };
+
   return {
     firestore,
+    storage,
+    storageFiles,
+    publicStorageFiles,
     documents,
     collectionNames,
     get batchCommitCount() {
@@ -130,6 +171,8 @@ const firestoreState = vi.hoisted(() => {
     sendPushWithStatus,
     reset() {
       documents.clear();
+      storageFiles.clear();
+      publicStorageFiles.clear();
       collectionNames.length = 0;
       batchCommitCount = 0;
       chatDocumentCreateCount = 0;
@@ -165,7 +208,11 @@ vi.mock("../middlewares/rateLimit", () => ({
 
 vi.mock("../lib/firebaseAdmin", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/firebaseAdmin")>();
-  return { ...actual, adminDb: () => firestoreState.firestore };
+  return {
+    ...actual,
+    adminDb: () => firestoreState.firestore,
+    adminStorage: () => firestoreState.storage,
+  };
 });
 
 vi.mock("../lib/push", async (importOriginal) => {
@@ -192,6 +239,7 @@ const likesDistantUid = `${prefix}-likes-distant`;
 const spotlightViewerUid = `${prefix}-spotlight-viewer`;
 const spotlightCandidateUid = `${prefix}-spotlight-candidate`;
 const regularCandidateUid = `${prefix}-regular-candidate`;
+const verificationUid = `${prefix}-verification-user`;
 const entitlementUids = [
   likesSelfUid,
   likesEligibleUid,
@@ -202,10 +250,14 @@ const entitlementUids = [
   spotlightViewerUid,
   spotlightCandidateUid,
   regularCandidateUid,
+  verificationUid,
 ];
 const allUids = [...uids, ...blockUids, ...entitlementUids];
 
 async function cleanup() {
+  await db
+    .delete(datingPhotoVerificationRequestsTable)
+    .where(inArray(datingPhotoVerificationRequestsTable.uid, allUids));
   await db
     .delete(datingEntitlementEventsTable)
     .where(inArray(datingEntitlementEventsTable.userUid, allUids));
@@ -276,6 +328,8 @@ async function cleanup() {
   firestoreState.documents.delete(`users/${uidB}/dating_matches/${uidA}`);
   firestoreState.documents.delete(`users/${blockUidA}/dating_matches/${blockUidB}`);
   firestoreState.documents.delete(`users/${blockUidB}/dating_matches/${blockUidA}`);
+  firestoreState.storageFiles.clear();
+  firestoreState.publicStorageFiles.clear();
   for (const path of firestoreState.documents.keys()) {
     if (path.startsWith("reports/report-")) firestoreState.documents.delete(path);
   }
@@ -284,6 +338,18 @@ async function cleanup() {
 describe.skipIf(!hasDatabase)("Dating API flows (real database)", async () => {
   const { default: app } = await import("../app");
   const api = () => request(app);
+  const { createDatingPhotoVerificationAdminRouter } =
+    await import("./datingPhotoVerificationAdmin");
+  const adminApp = express();
+  adminApp.use(express.json());
+  adminApp.use(
+    "/api/admin/venue-owner/dating-photo-verifications",
+    createDatingPhotoVerificationAdminRouter(
+      (_req, _res, next) => next(),
+      () => "admin:test-reviewer",
+    ),
+  );
+  const adminApi = () => request(adminApp);
 
   beforeAll(async () => {
     await cleanup();
@@ -324,6 +390,12 @@ describe.skipIf(!hasDatabase)("Dating API flows (real database)", async () => {
         interestedIn: ["woman"],
         bio: "Legacy Dating-only bio",
       },
+      {
+        ...commonPreferences,
+        uid: verificationUid,
+        gender: "woman",
+        interestedIn: ["man"],
+      },
     ]);
     const expiresAt = new Date(Date.now() + 20 * 60_000);
     await db.insert(datingPresenceTable).values([
@@ -335,6 +407,13 @@ describe.skipIf(!hasDatabase)("Dating API flows (real database)", async () => {
         uid,
         displayName: `Dating fixture ${uid.slice(prefix.length + 1)}`,
         photoUrl: `https://example.com/${uid}.jpg`,
+        ...(uid === verificationUid
+          ? {
+              pushToken: "dating-photo-verification-token",
+              preferredLocale: "th-TH",
+              notificationPrefs: { notifyDatingActivity: true },
+            }
+          : {}),
       })),
     );
     const entitlementProfiles = [
@@ -1493,5 +1572,174 @@ describe.skipIf(!hasDatabase)("Dating API flows (real database)", async () => {
       .from(userStatsTable)
       .where(eq(userStatsTable.userUid, uidB));
     expect(stats?.trustScore).toBe(73);
+  });
+
+  it("keeps verification selfies private, blocks stale approvals, and supports cancellation", async () => {
+    firestoreState.reset();
+    const jpeg = Buffer.alloc(128);
+    jpeg[0] = 0xff;
+    jpeg[1] = 0xd8;
+    jpeg[2] = 0xff;
+    jpeg[126] = 0xff;
+    jpeg[127] = 0xd9;
+    const base64 = jpeg.toString("base64");
+    const userApi = () => ({
+      get: (path: string) =>
+        api().get(path).set("x-test-uid", verificationUid),
+      post: (path: string) =>
+        api().post(path).set("x-test-uid", verificationUid),
+      delete: (path: string) =>
+        api().delete(path).set("x-test-uid", verificationUid),
+    });
+
+    const missingConsent = await userApi()
+      .post("/api/dating/photo-verification")
+      .send({ base64, consent: false });
+    expect(missingConsent.status).toBe(400);
+    expect(firestoreState.storageFiles.size).toBe(0);
+
+    const firstSubmission = await userApi()
+      .post("/api/dating/photo-verification")
+      .send({ base64, consent: true });
+    expect(firstSubmission.status).toBe(201);
+    expect(firstSubmission.body).toMatchObject({
+      status: "pending",
+      canSubmit: false,
+      canCancel: true,
+      reason: null,
+    });
+    expect(firstSubmission.body).not.toHaveProperty("evidenceObjectPath");
+
+    const firstStoredEntry = [...firestoreState.storageFiles.entries()][0];
+    expect(firstStoredEntry?.[0]).toMatch(
+      /^dating-photo-verification\/.+\/.+\.jpg$/,
+    );
+    expect(firestoreState.publicStorageFiles.has(firstStoredEntry![0])).toBe(false);
+    expect(firstStoredEntry?.[1].options).toMatchObject({
+      resumable: false,
+      metadata: {
+        contentType: "image/jpeg",
+        cacheControl: "private, no-store, max-age=0",
+      },
+    });
+
+    const firstQueue = await adminApi().get(
+      "/api/admin/venue-owner/dating-photo-verifications?status=pending",
+    );
+    expect(firstQueue.status).toBe(200);
+    expect(firstQueue.body).toHaveLength(1);
+    const firstId = firstQueue.body[0].id as number;
+    const firstReview = await adminApi().get(
+      `/api/admin/venue-owner/dating-photo-verifications/${firstId}`,
+    );
+    expect(firstReview.body.evidenceUrl).toMatch(/^https:\/\/signed\.test\//);
+    const firstApproval = await adminApi()
+      .post(
+        `/api/admin/venue-owner/dating-photo-verifications/${firstId}/decision`,
+      )
+      .send({ decision: "approve" });
+    expect(firstApproval.status).toBe(200);
+    expect(firstApproval.body.status).toBe("approved");
+    expect(firestoreState.storageFiles.size).toBe(0);
+    expect(firestoreState.sendPushWithStatus).toHaveBeenNthCalledWith(
+      1,
+      "dating-photo-verification-token",
+      {
+        title: "ตรวจสอบรูปโปรไฟล์หาคู่เสร็จแล้ว",
+        body:
+          "รูปโปรไฟล์หาคู่ของคุณผ่านการอนุมัติแล้ว เปิดการตั้งค่าหาคู่เพื่อดูสถานะ",
+        data: { type: "dating_photo_verification_decision" },
+      },
+    );
+
+    const approvedState = await userApi().get("/api/dating/photo-verification");
+    expect(approvedState.body).toMatchObject({
+      status: "approved",
+      canSubmit: false,
+      canCancel: false,
+    });
+    const duplicateApproval = await userApi()
+      .post("/api/dating/photo-verification")
+      .send({ base64, consent: true });
+    expect(duplicateApproval.status).toBe(409);
+    expect(firestoreState.storageFiles.size).toBe(0);
+
+    await db
+      .update(profilesTable)
+      .set({ photoUrl: "https://example.com/verification-new.jpg" })
+      .where(eq(profilesTable.uid, verificationUid));
+    const changedState = await userApi().get("/api/dating/photo-verification");
+    expect(changedState.body).toMatchObject({
+      status: "stale",
+      canSubmit: true,
+      canCancel: false,
+    });
+
+    const secondSubmission = await userApi()
+      .post("/api/dating/photo-verification")
+      .send({ base64, consent: true });
+    expect(secondSubmission.status).toBe(201);
+    const secondQueue = await adminApi().get(
+      "/api/admin/venue-owner/dating-photo-verifications?status=pending",
+    );
+    const secondId = secondQueue.body[0].id as number;
+
+    await db
+      .update(profilesTable)
+      .set({ photoUrl: "https://example.com/verification-changed-again.jpg" })
+      .where(eq(profilesTable.uid, verificationUid));
+    const changedApproval = await adminApi()
+      .post(
+        `/api/admin/venue-owner/dating-photo-verifications/${secondId}/decision`,
+      )
+      .send({ decision: "approve" });
+    expect(changedApproval.status).toBe(409);
+
+    await db
+      .update(profilesTable)
+      .set({ photoUrl: "https://example.com/verification-new.jpg" })
+      .where(eq(profilesTable.uid, verificationUid));
+    const rejection = await adminApi()
+      .post(
+        `/api/admin/venue-owner/dating-photo-verifications/${secondId}/decision`,
+      )
+      .send({ decision: "reject", reason: "Selfie does not match the profile photos." });
+    expect(rejection.status).toBe(200);
+    expect(rejection.body).toMatchObject({
+      status: "rejected",
+      cleanupPending: false,
+      decisionNote: "Selfie does not match the profile photos.",
+    });
+    expect(firestoreState.sendPushWithStatus).toHaveBeenNthCalledWith(
+      2,
+      "dating-photo-verification-token",
+      {
+        title: "ตรวจสอบรูปโปรไฟล์หาคู่เสร็จแล้ว",
+        body:
+          "รูปโปรไฟล์หาคู่ของคุณยังไม่ได้รับอนุมัติ เปิดการตั้งค่าหาคู่เพื่ออ่านหมายเหตุ",
+        data: { type: "dating_photo_verification_decision" },
+      },
+    );
+    const rejectedState = await userApi().get("/api/dating/photo-verification");
+    expect(rejectedState.body).toMatchObject({
+      status: "rejected",
+      canSubmit: true,
+      reason: "Selfie does not match the profile photos.",
+    });
+    expect(firestoreState.storageFiles.size).toBe(0);
+
+    const thirdSubmission = await userApi()
+      .post("/api/dating/photo-verification")
+      .send({ base64, consent: true });
+    expect(thirdSubmission.status).toBe(201);
+    const cancelled = await userApi().delete("/api/dating/photo-verification");
+    expect(cancelled.status).toBe(204);
+    const cancelledState = await userApi().get("/api/dating/photo-verification");
+    expect(cancelledState.body).toMatchObject({
+      status: "cancelled",
+      canSubmit: true,
+      canCancel: false,
+    });
+    expect(firestoreState.storageFiles.size).toBe(0);
   });
 });

@@ -65,6 +65,7 @@ describe("DatingFullProfileModal", () => {
       interests: ["Music", "Coffee"],
       approximateDistanceKm: 4,
       isSpotlight: false,
+      isPhotoVerified: false,
     };
 
     const { getAllByTestId, getByTestId, getByText } = await render(
@@ -121,6 +122,7 @@ describe("DatingFullProfileModal", () => {
       interests: ["Music"],
       approximateDistanceKm: 4,
       isSpotlight: false,
+      isPhotoVerified: false,
     };
 
     const { queryByTestId, getByTestId, queryByText } = await render(

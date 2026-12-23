@@ -134,6 +134,43 @@ export const ar: LocaleTree = {
 
   dating: {
     title: "التعارف",
+    photoVerifiedBadge: "تم التحقق من الصورة",
+    photoVerificationTitle: "التحقق من صور التعارف",
+    photoVerificationSettingsDescription:
+      "يقارن مشرف من Met صورة شخصية خاصة بصورك في التعارف. هذا لا يتحقق من هوية حكومية ولا يثبت أن الصورة حية، ولا يغيّر درجة ثقتك.",
+    photoVerificationNotStarted: "لم يتم التحقق",
+    photoVerificationPending: "بانتظار المراجعة",
+    photoVerificationApproved: "تم التحقق من الصورة",
+    photoVerificationRejected: "تحتاج إلى صورة شخصية جديدة",
+    photoVerificationCancelled: "تم إلغاء الطلب",
+    photoVerificationStale: "تغيرت صور التعارف",
+    photoVerificationWaiting: "يراجع مشرف من Met صورتك الشخصية.",
+    photoVerificationReviewNote: "ملاحظة المراجعة: {{reason}}",
+    photoVerificationStart: "تحقق من صوري",
+    photoVerificationResubmit: "التقط صورة شخصية جديدة",
+    photoVerificationCancelRequest: "إلغاء الطلب",
+    photoVerificationCameraPermissionTitle: "يلزم السماح بالكاميرا",
+    photoVerificationCameraPermissionBody:
+      "اسمح بالوصول إلى الكاميرا لالتقاط صورة شخصية جديدة للمراجعة.",
+    photoVerificationOpenSettings: "فتح الإعدادات",
+    photoVerificationCaptureFailed: "تعذر التقاط الصورة أو إرسالها. حاول مرة أخرى.",
+    photoVerificationSubmittedTitle: "تم إرسال الصورة",
+    photoVerificationSubmittedBody: "صورتك الخاصة بانتظار المراجعة اليدوية.",
+    photoVerificationCancelTitle: "إلغاء مراجعة الصورة؟",
+    photoVerificationCancelBody:
+      "سيؤدي ذلك إلى إلغاء الطلب المعلق وحذف صورته الشخصية الخاصة.",
+    photoVerificationCleanupPendingTitle: "تم إلغاء الطلب",
+    photoVerificationCleanupPendingBody:
+      "تعذر حذف الصورة بعد. لم تعد متاحة للمراجعة وستتم إعادة محاولة حذفها.",
+    photoVerificationModalTitle: "تحقق من صور التعارف",
+    photoVerificationInstructions:
+      "التقط الآن صورة شخصية جديدة بالكاميرا الأمامية. سيقارن مشرف مخوّل من Met الصورة بصورك الحالية في التعارف. هذه مقارنة يدوية للصور، ولا تتحقق من هوية حكومية أو تثبت أن الصورة حية.",
+    photoVerificationPrivacyTitle: "كيف نتعامل مع صورتك",
+    photoVerificationPrivacy:
+      "لا يراجعها سوى مشرفي Met المخولين. تتم المقارنة يدويًا دون مطابقة آلية للهوية. تُخزن الصورة بشكل خاص وتُحذف بعد القرار. إذا تعذر حذفها، لن تبقى متاحة للمراجعة وسيُعاد فحص حذفها. نحتفظ بنتيجة المراجعة وتاريخها.",
+    photoVerificationConsent:
+      "أوافق على إرسال هذه الصورة إلى Met للمراجعة اليدوية. أفهم أن ذلك لا يتحقق من هوية حكومية ولا يثبت أن الصورة حية، وأن الصورة ستُحذف بعد القرار.",
+    photoVerificationOpenCamera: "فتح الكاميرا الأمامية",
     profile: "الملف الشخصي",
     matchOptions: "خيارات المطابقة",
     openProfile: "عرض الملف الشخصي كاملًا",

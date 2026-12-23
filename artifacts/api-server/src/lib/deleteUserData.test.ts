@@ -143,6 +143,11 @@ vi.mock("@workspace/db", () => ({
     uid: "uid",
     objectPath: "objectPath",
   },
+  datingPhotoVerificationRequestsTable: {
+    _name: "dating_photo_verification_requests",
+    uid: "uid",
+    evidenceObjectPath: "evidenceObjectPath",
+  },
   datingPresenceTable: { _name: "dating_presence" },
   datingSwipesTable: { _name: "dating_swipes" },
   datingEntitlementEventsTable: { _name: "dating_entitlement_events" },

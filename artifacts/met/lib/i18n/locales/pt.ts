@@ -134,6 +134,45 @@ export const pt: LocaleTree = {
 
   dating: {
     title: "Relacionamentos",
+    photoVerifiedBadge: "Foto verificada",
+    photoVerificationTitle: "Verificação de fotos do Dating",
+    photoVerificationSettingsDescription:
+      "Um administrador da Met compara uma selfie privada com suas fotos do Dating. Isso não verifica um documento oficial, não comprova que a foto foi tirada ao vivo e não altera sua pontuação de confiança.",
+    photoVerificationNotStarted: "Não verificada",
+    photoVerificationPending: "Aguardando análise",
+    photoVerificationApproved: "Foto verificada",
+    photoVerificationRejected: "É necessária outra selfie",
+    photoVerificationCancelled: "Solicitação cancelada",
+    photoVerificationStale: "As fotos do Dating mudaram",
+    photoVerificationWaiting: "Um administrador da Met está analisando sua selfie.",
+    photoVerificationReviewNote: "Observação da análise: {{reason}}",
+    photoVerificationStart: "Verificar minhas fotos do Dating",
+    photoVerificationResubmit: "Tirar outra selfie",
+    photoVerificationCancelRequest: "Cancelar solicitação",
+    photoVerificationCameraPermissionTitle: "Permissão da câmera necessária",
+    photoVerificationCameraPermissionBody:
+      "Permita o acesso à câmera para tirar uma nova selfie para análise.",
+    photoVerificationOpenSettings: "Abrir Ajustes",
+    photoVerificationCaptureFailed:
+      "Não foi possível tirar ou enviar sua selfie. Tente novamente.",
+    photoVerificationSubmittedTitle: "Selfie enviada",
+    photoVerificationSubmittedBody:
+      "Sua selfie privada está aguardando análise manual.",
+    photoVerificationCancelTitle: "Cancelar a análise da foto?",
+    photoVerificationCancelBody:
+      "Isso cancela a solicitação pendente e remove a selfie privada.",
+    photoVerificationCleanupPendingTitle: "Solicitação cancelada",
+    photoVerificationCleanupPendingBody:
+      "A selfie ainda não pôde ser removida. Ela não está mais disponível para análise e a remoção será tentada novamente.",
+    photoVerificationModalTitle: "Verifique suas fotos do Dating",
+    photoVerificationInstructions:
+      "Tire agora uma nova selfie usando a câmera frontal. Um administrador autorizado da Met vai compará-la às suas fotos atuais do Dating. Essa comparação manual não verifica um documento oficial nem comprova que a foto foi tirada ao vivo.",
+    photoVerificationPrivacyTitle: "Como sua selfie é tratada",
+    photoVerificationPrivacy:
+      "Somente administradores autorizados da Met podem analisá-la. A comparação é manual e não usa identificação automatizada. A selfie é armazenada em privado e excluída após a decisão. Se a exclusão falhar, ela não ficará disponível para análise e será sinalizada para nova tentativa. Mantemos o resultado e a data.",
+    photoVerificationConsent:
+      "Concordo em enviar esta selfie à Met para análise manual. Entendo que isso não verifica um documento oficial nem comprova que a foto foi tirada ao vivo, e que a selfie será excluída após a decisão.",
+    photoVerificationOpenCamera: "Abrir câmera frontal",
     profile: "Perfil",
     matchOptions: "Opções do match",
     openProfile: "Ver perfil completo",

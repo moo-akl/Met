@@ -39,6 +39,7 @@ import {
   datingMatchesTable,
   datingBlocksTable,
   datingProfilePhotosTable,
+  datingPhotoVerificationRequestsTable,
 } from "@workspace/db";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { adminAuth, adminDb, adminStorage } from "./firebaseAdmin";
@@ -92,10 +93,17 @@ async function deletePostgresUserData(uid: string, accountId?: string): Promise<
       .select({ objectPath: datingProfilePhotosTable.objectPath })
       .from(datingProfilePhotosTable)
       .where(eq(datingProfilePhotosTable.uid, uid));
+    const verificationEvidenceRows = await tx
+      .select({
+        objectPath: datingPhotoVerificationRequestsTable.evidenceObjectPath,
+      })
+      .from(datingPhotoVerificationRequestsTable)
+      .where(eq(datingPhotoVerificationRequestsTable.uid, uid));
     const mediaPaths = [
       ...mediaPathRows.map((row) => row.mediaObjectPath),
       ...uploadPathRows.map((row) => row.objectPath),
       ...datingPhotoPathRows.map((row) => row.objectPath),
+      ...verificationEvidenceRows.map((row) => row.objectPath),
     ].filter((path): path is string => Boolean(path));
 
     await tx.delete(venueGuestbookTable).where(eq(venueGuestbookTable.authorUid, uid));
@@ -284,6 +292,9 @@ async function deletePostgresUserData(uid: string, accountId?: string): Promise<
     await tx
       .delete(datingProfilePhotosTable)
       .where(eq(datingProfilePhotosTable.uid, uid));
+    await tx
+      .delete(datingPhotoVerificationRequestsTable)
+      .where(eq(datingPhotoVerificationRequestsTable.uid, uid));
     await tx.delete(datingProfilesTable).where(eq(datingProfilesTable.uid, uid));
     await tx
       .delete(encountersTable)
@@ -377,7 +388,8 @@ async function deleteStorageAssets(
       .filter(
         (path) =>
           path.startsWith("community-event-plan-media/") ||
-          path.startsWith("dating-profile-photos/"),
+          path.startsWith("dating-profile-photos/") ||
+          path.startsWith("dating-photo-verification/"),
       )
       .map((path) => bucket.file(path));
     await Promise.all(

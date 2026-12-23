@@ -101,6 +101,7 @@ import { getRegistrationDeadline, recordVenueInvitation } from "../lib/venueActi
 import { deleteVenueOwnerProfile } from "../lib/deleteVenueOwnerProfile";
 import { adminAuth, adminStorage } from "../lib/firebaseAdmin";
 import { deleteVenueStorageFiles } from "../lib/deleteVenueStorageFiles";
+import { createDatingPhotoVerificationAdminRouter } from "./datingPhotoVerificationAdmin";
 import {
   EVENT_PHOTO_MAX_COUNT,
   getEventPhotosExpireAt,
@@ -291,6 +292,10 @@ const nativeBranchApplicationInputSchema = venueApplicationInputSchema.omit({
 type VenueApplicationInput = z.infer<typeof venueApplicationInputSchema>;
 
 const router: IRouter = Router();
+router.use(
+  "/admin/venue-owner/dating-photo-verifications",
+  createDatingPhotoVerificationAdminRouter(requireAdminSession, adminActorUid),
+);
 const eventWelcomeNoteStyleSchema = z.object({
   font: z.enum(["classic", "handwritten", "serif"]),
   color: z.enum(["ink", "forest", "soft"]),

@@ -765,6 +765,56 @@ export const DeleteDatingProfileResponse = zod.void()
 
 
 /**
+ * @summary Get the current user's manual Dating photo verification status
+ */
+export const getDatingPhotoVerificationResponseReasonMax = 240;
+
+
+
+export const GetDatingPhotoVerificationResponse = zod.object({
+  "status": zod.enum(['not_started', 'pending', 'approved', 'rejected', 'cancelled', 'stale']),
+  "canSubmit": zod.boolean(),
+  "canCancel": zod.boolean(),
+  "submittedAt": zod.coerce.date().nullable(),
+  "decidedAt": zod.coerce.date().nullable(),
+  "reason": zod.string().max(getDatingPhotoVerificationResponseReasonMax).nullable()
+})
+
+
+/**
+ * @summary Submit a private camera selfie for manual review
+ */
+export const submitDatingPhotoVerificationBodyBase64Min = 64;
+export const submitDatingPhotoVerificationBodyBase64Max = 5242880;
+
+
+
+export const SubmitDatingPhotoVerificationBody = zod.object({
+  "base64": zod.string().min(submitDatingPhotoVerificationBodyBase64Min).max(submitDatingPhotoVerificationBodyBase64Max),
+  "consent": zod.literal(true)
+})
+
+export const submitDatingPhotoVerificationResponseReasonMax = 240;
+
+
+
+export const SubmitDatingPhotoVerificationResponse = zod.object({
+  "status": zod.enum(['not_started', 'pending', 'approved', 'rejected', 'cancelled', 'stale']),
+  "canSubmit": zod.boolean(),
+  "canCancel": zod.boolean(),
+  "submittedAt": zod.coerce.date().nullable(),
+  "decidedAt": zod.coerce.date().nullable(),
+  "reason": zod.string().max(submitDatingPhotoVerificationResponseReasonMax).nullable()
+})
+
+
+/**
+ * @summary Cancel a pending photo verification and remove its private selfie
+ */
+export const CancelDatingPhotoVerificationResponse = zod.void()
+
+
+/**
  * Free users may keep up to three Dating photos. Plus and Pro users have
  * no product cap. Photos are moderated, owned by the authenticated user,
  * and stored separately from the general profile photo.
@@ -857,7 +907,8 @@ export const GetDatingCandidatesResponseItem = zod.object({
   "age": zod.number().int().min(getDatingCandidatesResponseAgeMin).max(getDatingCandidatesResponseAgeMax),
   "interests": zod.array(zod.string()),
   "approximateDistanceKm": zod.number().int().min(1).describe('Coarse display bucket, not exact distance.'),
-  "isSpotlight": zod.boolean()
+  "isSpotlight": zod.boolean(),
+  "isPhotoVerified": zod.boolean()
 })
 export const GetDatingCandidatesResponse = zod.array(GetDatingCandidatesResponseItem)
 
@@ -891,7 +942,8 @@ export const GetDatingLikesResponseItem = zod.object({
   "age": zod.number().int().min(getDatingLikesResponseAgeMin).max(getDatingLikesResponseAgeMax),
   "interests": zod.array(zod.string()),
   "approximateDistanceKm": zod.number().int().min(1).describe('Coarse display bucket, not exact distance.'),
-  "isSpotlight": zod.boolean()
+  "isSpotlight": zod.boolean(),
+  "isPhotoVerified": zod.boolean()
 })
 export const GetDatingLikesResponse = zod.array(GetDatingLikesResponseItem)
 
@@ -922,7 +974,8 @@ export const GetDatingRecentPassesResponseItem = zod.object({
   "age": zod.number().int().min(getDatingRecentPassesResponseAgeMin).max(getDatingRecentPassesResponseAgeMax),
   "interests": zod.array(zod.string()),
   "approximateDistanceKm": zod.number().int().min(1).describe('Coarse display bucket, not exact distance.'),
-  "isSpotlight": zod.boolean()
+  "isSpotlight": zod.boolean(),
+  "isPhotoVerified": zod.boolean()
 })
 export const GetDatingRecentPassesResponse = zod.array(GetDatingRecentPassesResponseItem)
 
@@ -8416,6 +8469,111 @@ export const DeleteVenueEmailTemplateParams = zod.object({
 })
 
 export const DeleteVenueEmailTemplateResponse = zod.void()
+
+
+/**
+ * @summary List Dating photo-verification requests for manual review
+ */
+export const listDatingPhotoVerificationsQueryStatusDefault = `pending`;
+
+export const ListDatingPhotoVerificationsQueryParams = zod.object({
+  "status": zod.enum(['pending', 'approved', 'rejected', 'cancelled', 'stale', 'all']).default(listDatingPhotoVerificationsQueryStatusDefault)
+})
+
+
+
+
+export const ListDatingPhotoVerificationsResponseItem = zod.object({
+  "id": zod.number().int().min(1),
+  "uid": zod.string(),
+  "displayName": zod.string(),
+  "status": zod.enum(['pending', 'approved', 'rejected', 'cancelled', 'stale']),
+  "submittedAt": zod.coerce.date(),
+  "decidedAt": zod.coerce.date().nullable(),
+  "decisionNote": zod.string().nullable(),
+  "currentPhotos": zod.array(zod.string().url()),
+  "photosChanged": zod.boolean(),
+  "cleanupPending": zod.boolean()
+})
+export const ListDatingPhotoVerificationsResponse = zod.array(ListDatingPhotoVerificationsResponseItem)
+
+
+/**
+ * @summary Get one pending request and a short-lived private selfie URL
+ */
+
+
+
+export const GetDatingPhotoVerificationReviewParams = zod.object({
+  "requestId": zod.coerce.number().int().min(1)
+})
+
+
+
+
+export const GetDatingPhotoVerificationReviewResponse = zod.object({
+  "id": zod.number().int().min(1),
+  "uid": zod.string(),
+  "displayName": zod.string(),
+  "status": zod.enum(['pending', 'approved', 'rejected', 'cancelled', 'stale']),
+  "submittedAt": zod.coerce.date(),
+  "decidedAt": zod.coerce.date().nullable(),
+  "decisionNote": zod.string().nullable(),
+  "currentPhotos": zod.array(zod.string().url()),
+  "photosChanged": zod.boolean(),
+  "cleanupPending": zod.boolean()
+}).and(zod.object({
+  "evidenceUrl": zod.string().url().nullable()
+}))
+
+
+/**
+ * @summary Approve or reject a Dating photo-verification request
+ */
+
+
+
+export const DecideDatingPhotoVerificationParams = zod.object({
+  "requestId": zod.coerce.number().int().min(1)
+})
+
+export const decideDatingPhotoVerificationBodyReasonMax = 240;
+
+
+
+export const DecideDatingPhotoVerificationBody = zod.object({
+  "decision": zod.enum(['approve', 'reject']),
+  "reason": zod.string().max(decideDatingPhotoVerificationBodyReasonMax).optional()
+})
+
+
+
+
+export const DecideDatingPhotoVerificationResponse = zod.object({
+  "id": zod.number().int().min(1),
+  "uid": zod.string(),
+  "displayName": zod.string(),
+  "status": zod.enum(['pending', 'approved', 'rejected', 'cancelled', 'stale']),
+  "submittedAt": zod.coerce.date(),
+  "decidedAt": zod.coerce.date().nullable(),
+  "decisionNote": zod.string().nullable(),
+  "currentPhotos": zod.array(zod.string().url()),
+  "photosChanged": zod.boolean(),
+  "cleanupPending": zod.boolean()
+})
+
+
+/**
+ * @summary Retry deleting private evidence after a completed decision
+ */
+
+
+
+export const RetryDatingPhotoVerificationEvidenceDeletionParams = zod.object({
+  "requestId": zod.coerce.number().int().min(1)
+})
+
+export const RetryDatingPhotoVerificationEvidenceDeletionResponse = zod.void()
 
 
 /**

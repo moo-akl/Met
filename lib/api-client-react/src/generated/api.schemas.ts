@@ -320,6 +320,91 @@ export interface DatingCandidate {
      */
   approximateDistanceKm: number;
   isSpotlight: boolean;
+  isPhotoVerified: boolean;
+}
+
+export type DatingPhotoVerificationStateStatus = typeof DatingPhotoVerificationStateStatus[keyof typeof DatingPhotoVerificationStateStatus];
+
+
+export const DatingPhotoVerificationStateStatus = {
+  not_started: 'not_started',
+  pending: 'pending',
+  approved: 'approved',
+  rejected: 'rejected',
+  cancelled: 'cancelled',
+  stale: 'stale',
+} as const;
+
+export interface DatingPhotoVerificationState {
+  status: DatingPhotoVerificationStateStatus;
+  canSubmit: boolean;
+  canCancel: boolean;
+  /** @nullable */
+  submittedAt: string | null;
+  /** @nullable */
+  decidedAt: string | null;
+  /**
+     * @maxLength 240
+     * @nullable
+     */
+  reason: string | null;
+}
+
+export interface DatingPhotoVerificationSubmitInput {
+  /**
+     * @minLength 64
+     * @maxLength 5242880
+     */
+  base64: string;
+  consent: true;
+}
+
+export type DatingPhotoVerificationAdminListItemStatus = typeof DatingPhotoVerificationAdminListItemStatus[keyof typeof DatingPhotoVerificationAdminListItemStatus];
+
+
+export const DatingPhotoVerificationAdminListItemStatus = {
+  pending: 'pending',
+  approved: 'approved',
+  rejected: 'rejected',
+  cancelled: 'cancelled',
+  stale: 'stale',
+} as const;
+
+export interface DatingPhotoVerificationAdminListItem {
+  /** @minimum 1 */
+  id: number;
+  uid: string;
+  displayName: string;
+  status: DatingPhotoVerificationAdminListItemStatus;
+  submittedAt: string;
+  /** @nullable */
+  decidedAt: string | null;
+  /** @nullable */
+  decisionNote: string | null;
+  currentPhotos: string[];
+  photosChanged: boolean;
+  cleanupPending: boolean;
+}
+
+export type DatingPhotoVerificationAdminList = DatingPhotoVerificationAdminListItem[];
+
+export type DatingPhotoVerificationAdminDetail = DatingPhotoVerificationAdminListItem & ({
+  /** @nullable */
+  evidenceUrl: string | null;
+});
+
+export type DatingPhotoVerificationDecisionInputDecision = typeof DatingPhotoVerificationDecisionInputDecision[keyof typeof DatingPhotoVerificationDecisionInputDecision];
+
+
+export const DatingPhotoVerificationDecisionInputDecision = {
+  approve: 'approve',
+  reject: 'reject',
+} as const;
+
+export interface DatingPhotoVerificationDecisionInput {
+  decision: DatingPhotoVerificationDecisionInputDecision;
+  /** @maxLength 240 */
+  reason?: string;
 }
 
 export type DatingCandidatesResponse = DatingCandidate[];
@@ -5529,6 +5614,22 @@ export const ListVenueApplicationsSource = {
   web: 'web',
   agent: 'agent',
   admin: 'admin',
+} as const;
+
+export type ListDatingPhotoVerificationsParams = {
+status?: ListDatingPhotoVerificationsStatus;
+};
+
+export type ListDatingPhotoVerificationsStatus = typeof ListDatingPhotoVerificationsStatus[keyof typeof ListDatingPhotoVerificationsStatus];
+
+
+export const ListDatingPhotoVerificationsStatus = {
+  pending: 'pending',
+  approved: 'approved',
+  rejected: 'rejected',
+  cancelled: 'cancelled',
+  stale: 'stale',
+  all: 'all',
 } as const;
 
 export type PreviewNewVenueOutreach200 = {

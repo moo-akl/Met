@@ -134,6 +134,45 @@ export const nl: LocaleTree = {
 
   dating: {
     title: "Dating",
+    photoVerifiedBadge: "Foto geverifieerd",
+    photoVerificationTitle: "Datingfoto's verifiëren",
+    photoVerificationSettingsDescription:
+      "Een Met-beheerder vergelijkt een privéselfie met je Datingfoto's. Dit controleert geen officieel identiteitsbewijs, bewijst niet dat de foto live is gemaakt en verandert je vertrouwensscore niet.",
+    photoVerificationNotStarted: "Niet geverifieerd",
+    photoVerificationPending: "Wacht op beoordeling",
+    photoVerificationApproved: "Foto geverifieerd",
+    photoVerificationRejected: "Nieuwe selfie nodig",
+    photoVerificationCancelled: "Aanvraag geannuleerd",
+    photoVerificationStale: "Datingfoto's gewijzigd",
+    photoVerificationWaiting: "Een Met-beheerder beoordeelt je selfie.",
+    photoVerificationReviewNote: "Beoordelingsnotitie: {{reason}}",
+    photoVerificationStart: "Mijn Datingfoto's verifiëren",
+    photoVerificationResubmit: "Nieuwe selfie maken",
+    photoVerificationCancelRequest: "Aanvraag annuleren",
+    photoVerificationCameraPermissionTitle: "Cameratoestemming vereist",
+    photoVerificationCameraPermissionBody:
+      "Geef toegang tot de camera om een nieuwe selfie voor beoordeling te maken.",
+    photoVerificationOpenSettings: "Instellingen openen",
+    photoVerificationCaptureFailed:
+      "Je selfie kon niet worden gemaakt of verzonden. Probeer het opnieuw.",
+    photoVerificationSubmittedTitle: "Selfie verzonden",
+    photoVerificationSubmittedBody:
+      "Je privéselfie wacht op handmatige beoordeling.",
+    photoVerificationCancelTitle: "Fotobeoordeling annuleren?",
+    photoVerificationCancelBody:
+      "Hiermee annuleer je de openstaande aanvraag en verwijder je de privéselfie.",
+    photoVerificationCleanupPendingTitle: "Aanvraag geannuleerd",
+    photoVerificationCleanupPendingBody:
+      "De selfie kon nog niet worden verwijderd. Beheerders kunnen deze niet meer beoordelen; het verwijderen wordt opnieuw geprobeerd.",
+    photoVerificationModalTitle: "Je Datingfoto's verifiëren",
+    photoVerificationInstructions:
+      "Maak nu een nieuwe selfie met de camera aan de voorkant. Een bevoegde Met-beheerder vergelijkt deze met je huidige Datingfoto's. Deze handmatige fotocontrole verifieert geen officieel identiteitsbewijs en bewijst niet dat de foto live is gemaakt.",
+    photoVerificationPrivacyTitle: "Zo behandelen we je selfie",
+    photoVerificationPrivacy:
+      "Alleen bevoegde Met-beheerders kunnen de selfie bekijken. De vergelijking gebeurt handmatig, zonder automatische identiteitsherkenning. De selfie wordt privé opgeslagen en na een beslissing verwijderd. Als verwijderen mislukt, is deze niet meer beschikbaar voor beoordeling en wordt een nieuwe poging gemeld. We bewaren de uitkomst en datum.",
+    photoVerificationConsent:
+      "Ik geef toestemming om deze selfie naar Met te sturen voor handmatige beoordeling. Ik begrijp dat dit geen officieel identiteitsbewijs controleert en niet bewijst dat de foto live is gemaakt. De selfie wordt na de beslissing verwijderd.",
+    photoVerificationOpenCamera: "Camera aan de voorkant openen",
     profile: "Profiel",
     matchOptions: "Matchopties",
     openProfile: "Volledig profiel bekijken",

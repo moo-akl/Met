@@ -613,6 +613,85 @@ paths:
         "204":
           description: Dating profile removed
 
+  /dating/photo-verification:
+    get:
+      operationId: getDatingPhotoVerification
+      tags: [dating]
+      summary: Get the current user's manual Dating photo verification status
+      security:
+        - MetUid: []
+      responses:
+        "200":
+          description: Verification status without private evidence
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatingPhotoVerificationState"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: submitDatingPhotoVerification
+      tags: [dating]
+      summary: Submit a private camera selfie for manual review
+      security:
+        - MetUid: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DatingPhotoVerificationSubmitInput"
+      responses:
+        "201":
+          description: Selfie queued for manual review
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatingPhotoVerificationState"
+        "400":
+          description: Invalid selfie payload or consent missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: A request is already pending or the profile is already verified
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Selfie does not meet image requirements
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Submission limit reached
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: cancelDatingPhotoVerification
+      tags: [dating]
+      summary: Cancel a pending photo verification and remove its private selfie
+      security:
+        - MetUid: []
+      responses:
+        "204":
+          description: Pending request cancelled
+        "404":
+          description: No pending request exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /dating/profile/photos:
     post:
       operationId: uploadDatingProfilePhoto
@@ -5582,6 +5661,107 @@ paths:
         "404":
           description: Template not found
 
+  /admin/venue-owner/dating-photo-verifications:
+    get:
+      operationId: listDatingPhotoVerifications
+      tags: [admin]
+      summary: List Dating photo-verification requests for manual review
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [pending, approved, rejected, cancelled, stale, all]
+            default: pending
+      responses:
+        "200":
+          description: Requests with non-sensitive account and current photo details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatingPhotoVerificationAdminList"
+        "401":
+          description: Admin sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /admin/venue-owner/dating-photo-verifications/{requestId}:
+    get:
+      operationId: getDatingPhotoVerificationReview
+      tags: [admin]
+      summary: Get one pending request and a short-lived private selfie URL
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Private review details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatingPhotoVerificationAdminDetail"
+        "401":
+          description: Admin sign-in required
+        "404":
+          description: Request not found
+
+  /admin/venue-owner/dating-photo-verifications/{requestId}/decision:
+    post:
+      operationId: decideDatingPhotoVerification
+      tags: [admin]
+      summary: Approve or reject a Dating photo-verification request
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DatingPhotoVerificationDecisionInput"
+      responses:
+        "200":
+          description: Decision recorded; private evidence deletion was attempted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatingPhotoVerificationAdminListItem"
+        "400":
+          description: Invalid decision or missing rejection reason
+        "401":
+          description: Admin sign-in required
+        "404":
+          description: Request not found
+        "409":
+          description: Request already decided or Dating photos changed
+
+  /admin/venue-owner/dating-photo-verifications/{requestId}/evidence:
+    delete:
+      operationId: retryDatingPhotoVerificationEvidenceDeletion
+      tags: [admin]
+      summary: Retry deleting private evidence after a completed decision
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "204":
+          description: Private evidence deleted or already absent
+        "401":
+          description: Admin sign-in required
+        "404":
+          description: Request or evidence not found
+        "409":
+          description: Pending requests cannot have evidence deleted
+
   /admin/venue-owner/outreach/manual-send:
     post:
       operationId: sendManualVenueEmail
@@ -6955,7 +7135,7 @@ components:
           format: date-time
     DatingCandidate:
       type: object
-      required: [uid, displayName, photoUrl, photoUrls, bio, prompts, age, interests, approximateDistanceKm, isSpotlight]
+      required: [uid, displayName, photoUrl, photoUrls, bio, prompts, age, interests, approximateDistanceKm, isSpotlight, isPhotoVerified]
       properties:
         uid: { type: string }
         displayName: { type: string }
@@ -6978,6 +7158,65 @@ components:
           minimum: 1
           description: Coarse display bucket, not exact distance.
         isSpotlight: { type: boolean }
+        isPhotoVerified: { type: boolean }
+    DatingPhotoVerificationState:
+      type: object
+      additionalProperties: false
+      required: [status, canSubmit, canCancel, submittedAt, decidedAt, reason]
+      properties:
+        status:
+          type: string
+          enum: [not_started, pending, approved, rejected, cancelled, stale]
+        canSubmit: { type: boolean }
+        canCancel: { type: boolean }
+        submittedAt: { type: ["string", "null"], format: date-time }
+        decidedAt: { type: ["string", "null"], format: date-time }
+        reason: { type: ["string", "null"], maxLength: 240 }
+    DatingPhotoVerificationSubmitInput:
+      type: object
+      additionalProperties: false
+      required: [base64, consent]
+      properties:
+        base64: { type: string, minLength: 64, maxLength: 5242880 }
+        consent: { type: boolean, enum: [true] }
+    DatingPhotoVerificationAdminListItem:
+      type: object
+      required: [id, uid, displayName, status, submittedAt, decidedAt, decisionNote, currentPhotos, photosChanged, cleanupPending]
+      properties:
+        id: { type: integer, minimum: 1 }
+        uid: { type: string }
+        displayName: { type: string }
+        status:
+          type: string
+          enum: [pending, approved, rejected, cancelled, stale]
+        submittedAt: { type: string, format: date-time }
+        decidedAt: { type: ["string", "null"], format: date-time }
+        decisionNote: { type: ["string", "null"] }
+        currentPhotos:
+          type: array
+          items: { type: string, format: uri }
+        photosChanged: { type: boolean }
+        cleanupPending: { type: boolean }
+    DatingPhotoVerificationAdminList:
+      type: array
+      items:
+        $ref: "#/components/schemas/DatingPhotoVerificationAdminListItem"
+    DatingPhotoVerificationAdminDetail:
+      allOf:
+        - $ref: "#/components/schemas/DatingPhotoVerificationAdminListItem"
+        - type: object
+          required: [evidenceUrl]
+          properties:
+            evidenceUrl: { type: ["string", "null"], format: uri }
+    DatingPhotoVerificationDecisionInput:
+      type: object
+      additionalProperties: false
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [approve, reject]
+        reason: { type: string, maxLength: 240 }
     DatingCandidatesResponse:
       type: array
       items:

@@ -134,6 +134,45 @@ export const ru: LocaleTree = {
 
   dating: {
     title: "Знакомства",
+    photoVerifiedBadge: "Фото проверено",
+    photoVerificationTitle: "Проверка фото в Знакомствах",
+    photoVerificationSettingsDescription:
+      "Администратор Met сравнит приватное селфи с вашими фото в Знакомствах. Это не проверка государственного удостоверения личности и не подтверждение съёмки в реальном времени. Проверка не меняет ваш показатель доверия.",
+    photoVerificationNotStarted: "Не проверено",
+    photoVerificationPending: "Ожидает проверки",
+    photoVerificationApproved: "Фото проверено",
+    photoVerificationRejected: "Нужно новое селфи",
+    photoVerificationCancelled: "Запрос отменён",
+    photoVerificationStale: "Фото в Знакомствах изменились",
+    photoVerificationWaiting: "Администратор Met проверяет ваше селфи.",
+    photoVerificationReviewNote: "Комментарий к проверке: {{reason}}",
+    photoVerificationStart: "Проверить мои фото",
+    photoVerificationResubmit: "Сделать новое селфи",
+    photoVerificationCancelRequest: "Отменить запрос",
+    photoVerificationCameraPermissionTitle: "Нужно разрешить доступ к камере",
+    photoVerificationCameraPermissionBody:
+      "Разрешите доступ к камере, чтобы сделать новое селфи для проверки.",
+    photoVerificationOpenSettings: "Открыть настройки",
+    photoVerificationCaptureFailed:
+      "Не удалось сделать или отправить селфи. Попробуйте ещё раз.",
+    photoVerificationSubmittedTitle: "Селфи отправлено",
+    photoVerificationSubmittedBody:
+      "Ваше приватное селфи ожидает ручной проверки.",
+    photoVerificationCancelTitle: "Отменить проверку фото?",
+    photoVerificationCancelBody:
+      "Запрос будет отменён, а приватное селфи удалено.",
+    photoVerificationCleanupPendingTitle: "Запрос отменён",
+    photoVerificationCleanupPendingBody:
+      "Пока не удалось удалить селфи. Оно больше недоступно для проверки; удаление будет повторено.",
+    photoVerificationModalTitle: "Проверить фото в Знакомствах",
+    photoVerificationInstructions:
+      "Сделайте новое селфи на переднюю камеру. Уполномоченный администратор Met сравнит его с вашими текущими фото в Знакомствах. Эта ручная проверка не подтверждает государственное удостоверение личности и не доказывает, что фото сделано в реальном времени.",
+    photoVerificationPrivacyTitle: "Как используется селфи",
+    photoVerificationPrivacy:
+      "Его могут просматривать только уполномоченные администраторы Met. Сравнение выполняется вручную, без автоматического распознавания личности. Селфи хранится приватно и удаляется после решения. Если удалить его не удастся, оно станет недоступно для проверки и будет отмечено для повторного удаления. Мы сохраняем результат и дату проверки.",
+    photoVerificationConsent:
+      "Я согласен(-на) отправить это селфи в Met для ручной проверки. Я понимаю, что это не проверка государственного удостоверения личности и не доказательство съёмки в реальном времени, а селфи будет удалено после решения.",
+    photoVerificationOpenCamera: "Открыть переднюю камеру",
     profile: "Профиль",
     matchOptions: "Настройки пары",
     openProfile: "Открыть полный профиль",

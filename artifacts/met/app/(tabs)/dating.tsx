@@ -84,6 +84,7 @@ function DatingScreen() {
   const router = useRouter();
   const routeParams = useLocalSearchParams<{
     open?: string | string[];
+    openSettings?: string | string[];
     notificationStatus?: string | string[];
   }>();
   const { t, lang } = useT();
@@ -94,6 +95,7 @@ function DatingScreen() {
   const [locationError, setLocationError] = useState<string | null>(null);
   const [isLocating, setIsLocating] = useState(false);
   const [profileSettingsOpen, setProfileSettingsOpen] = useState(false);
+  const [openDatingSectionOnOpen, setOpenDatingSectionOnOpen] = useState(false);
   const [activeOverlay, setActiveOverlay] = useState<"likes" | "passes" | null>(
     null,
   );
@@ -121,7 +123,10 @@ function DatingScreen() {
     const notificationStatus = Array.isArray(routeParams.notificationStatus)
       ? routeParams.notificationStatus[0]
       : routeParams.notificationStatus;
-    const routeKey = `${open ?? ""}:${notificationStatus ?? ""}`;
+    const openSettings = Array.isArray(routeParams.openSettings)
+      ? routeParams.openSettings[0]
+      : routeParams.openSettings;
+    const routeKey = `${open ?? ""}:${notificationStatus ?? ""}:${openSettings ?? ""}`;
     if (
       routeKey === ":" ||
       handledNotificationRouteRef.current === routeKey
@@ -130,11 +135,25 @@ function DatingScreen() {
     }
     handledNotificationRouteRef.current = routeKey;
     if (open === "likes") setActiveOverlay("likes");
+    if (openSettings === "photoVerification") {
+      setProfileSettingsOpen(true);
+      setOpenDatingSectionOnOpen(true);
+    }
     if (notificationStatus === "unavailable") {
       Alert.alert(t("common.error"), t("dating.notificationUnavailable"));
     }
-    router.setParams({ open: undefined, notificationStatus: undefined });
-  }, [routeParams.open, routeParams.notificationStatus, router, t]);
+    router.setParams({
+      open: undefined,
+      openSettings: undefined,
+      notificationStatus: undefined,
+    });
+  }, [
+    routeParams.open,
+    routeParams.openSettings,
+    routeParams.notificationStatus,
+    router,
+    t,
+  ]);
 
   const profileQuery = useGetDatingProfile({
     query: {
@@ -541,8 +560,12 @@ function DatingScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <SettingsSheet
         visible={profileSettingsOpen}
-        onClose={() => setProfileSettingsOpen(false)}
+        onClose={() => {
+          setProfileSettingsOpen(false);
+          setOpenDatingSectionOnOpen(false);
+        }}
         openDatingProfileOnOpen
+        openDatingSectionOnOpen={openDatingSectionOnOpen}
       />
       {datingProfile?.hasProfile ? (
         <AppHeader
@@ -1171,6 +1194,16 @@ function CandidateCard({
             <View style={[styles.candidateSpotlight, { backgroundColor: colors.primary }]}>
               <Feather name="star" size={12} color="#fff" />
               <Text style={styles.candidateSpotlightText}>{t("dating.spotlightBadge")}</Text>
+            </View>
+          ) : null}
+          {candidate.isPhotoVerified ? (
+            <View
+              accessible
+              accessibilityLabel={t("dating.photoVerifiedBadge")}
+              testID="dating-candidate-photo-verified"
+              style={styles.photoVerifiedBadge}
+            >
+              <Feather name="check" size={16} color="#FFFFFF" />
             </View>
           ) : null}
           <Pressable
@@ -1843,6 +1876,7 @@ const styles = StyleSheet.create({
   candidateInfo: { paddingHorizontal: 3, paddingTop: 14, paddingBottom: 16, gap: 12 },
   candidateSpotlight: { position: "absolute", top: 20, right: 20, zIndex: 3, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6, flexDirection: "row", alignItems: "center", gap: 5 },
   candidateSpotlightText: { fontFamily: "Inter_600SemiBold", fontSize: 11, color: "#fff" },
+  photoVerifiedBadge: { position: "absolute", top: 20, left: 20, zIndex: 4, width: 34, height: 34, borderRadius: 17, backgroundColor: "#14804A", borderWidth: 2, borderColor: "rgba(255,255,255,0.92)", alignItems: "center", justifyContent: "center" },
   candidateBio: { fontFamily: "Inter_400Regular", fontSize: 14, lineHeight: 20 },
   candidatePrompt: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 9, gap: 3 },
   candidatePromptQuestion: { fontFamily: "Inter_600SemiBold", fontSize: 11 },
