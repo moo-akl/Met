@@ -139,6 +139,8 @@ export const ar: LocaleTree = {
     openProfile: "عرض الملف الشخصي كاملًا",
     fullProfilePhoto: "الصورة {{current}} من {{total}}",
     preferences: "التفضيلات",
+    profileAndPreferences: "ملف التعارف والتفضيلات",
+    profileAndPreferencesSubtitle: "عدّل صورك ونبذتك وإجاباتك وتفضيلات البحث عن الشريك.",
     locationDenied: "إذن الموقع غير مفعّل. اسمح به للعثور على أشخاص قريبين.",
     setupTitle: "أنشئ ملف التعارف",
     setupBody: "التعارف اختياري ومخصص للبالغين بعمر 18 عامًا فأكثر. يبقى تاريخ ميلادك خاصًا.",

@@ -140,6 +140,8 @@ export const th = {
     "openProfile": "ดูโปรไฟล์ทั้งหมด",
     "fullProfilePhoto": "รูปที่ {{current}} จาก {{total}}",
     "preferences": "การตั้งค่า",
+    "profileAndPreferences": "โปรไฟล์หาคู่และการตั้งค่า",
+    "profileAndPreferencesSubtitle": "แก้ไขรูปภาพ ประวัติ คำตอบ และตัวเลือกการค้นหา",
     "locationDenied": "ปิดการเข้าถึงตำแหน่งแล้ว เปิดใช้งานเพื่อค้นหาคนใกล้คุณ",
     "setupTitle": "ตั้งค่าโปรไฟล์หาคู่",
     "setupBody": "ฟีเจอร์นี้เป็นตัวเลือกและสำหรับผู้ใหญ่อายุ 18 ปีขึ้นไปเท่านั้น วันเกิดของคุณจะเป็นส่วนตัว",

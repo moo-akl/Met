@@ -1,9 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import * as ImagePicker from "expo-image-picker";
 import {
   blockDatingUser,
-  deleteDatingProfilePhoto,
   DatingCandidate,
   DatingProfileState,
   activateDatingSpotlight,
@@ -13,9 +11,7 @@ import {
   getGetDatingProfileQueryKey,
   getGetDatingMatchesQueryKey,
   reportDatingUser,
-  saveDatingProfile,
   swipeDatingCandidate,
-  uploadDatingProfilePhoto,
   undoLatestDatingPass,
   updateDatingStatus,
   useGetDatingProfile,
@@ -54,7 +50,7 @@ import { AppHeader } from "@/components/AppHeader";
 import { DatingUndoBar } from "@/components/DatingUndoBar";
 import { DatingFullProfileModal } from "@/components/DatingFullProfileModal";
 import { DatingTrustScore } from "@/components/DatingTrustScore";
-import DatingProfileSetup from "@/components/DatingProfileSetup";
+import { SettingsSheet } from "@/components/SettingsSheet";
 import { useApp } from "@/contexts/AppContext";
 import { useColors } from "@/hooks/useColors";
 import { api } from "@/lib/api/client";
@@ -97,7 +93,7 @@ function DatingScreen() {
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [locationError, setLocationError] = useState<string | null>(null);
   const [isLocating, setIsLocating] = useState(false);
-  const [isPhotoBusy, setIsPhotoBusy] = useState(false);
+  const [profileSettingsOpen, setProfileSettingsOpen] = useState(false);
   const [activeOverlay, setActiveOverlay] = useState<"likes" | "passes" | null>(
     null,
   );
@@ -108,7 +104,6 @@ function DatingScreen() {
   const [reportReason, setReportReason] = useState<DatingReportReason>("inappropriate");
   const [reportDetails, setReportDetails] = useState("");
   const [isSubmittingReport, setIsSubmittingReport] = useState(false);
-  const [editing, setEditing] = useState(false);
   const [isSubmittingSwipe, setIsSubmittingSwipe] = useState(false);
   const [lastPassedCandidate, setLastPassedCandidate] = useState<{
     candidate: DatingCandidate;
@@ -223,15 +218,6 @@ function DatingScreen() {
     return () => clearTimeout(timeout);
   }, [lastPassedCandidate]);
 
-  const saveMutation = useMutation({
-    mutationFn: (input: Parameters<typeof saveDatingProfile>[0]) =>
-      saveDatingProfile(input),
-    onSuccess: async () => {
-      setEditing(false);
-      setCoords(null);
-      await refreshDatingQueries(queryClient, { profile: true });
-    },
-  });
   const statusMutation = useMutation({
     mutationFn: (input: Parameters<typeof updateDatingStatus>[0]) =>
       updateDatingStatus(input),
@@ -284,48 +270,6 @@ function DatingScreen() {
       }
       return undefined;
     }, [datingProfile?.isActive, permission?.granted, loadLocation]),
-  );
-
-  const addPhoto = useCallback(async () => {
-    if (isPhotoBusy) return;
-    setIsPhotoBusy(true);
-    try {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
-        allowsEditing: true,
-        aspect: [4, 5],
-        quality: 0.82,
-        base64: true,
-      });
-      if (result.canceled) return;
-      const base64 = result.assets[0]?.base64;
-      if (!base64) {
-        Alert.alert(t("common.error"), t("dating.photoUploadFailed"));
-        return;
-      }
-      await uploadDatingProfilePhoto({ base64 });
-      await refreshDatingQueries(queryClient, { profile: true });
-    } catch {
-      Alert.alert(t("common.error"), t("dating.photoUploadFailed"));
-    } finally {
-      setIsPhotoBusy(false);
-    }
-  }, [isPhotoBusy, queryClient, t]);
-
-  const removePhoto = useCallback(
-    async (photoId: string) => {
-      if (isPhotoBusy) return;
-      setIsPhotoBusy(true);
-      try {
-        await deleteDatingProfilePhoto(photoId);
-        await refreshDatingQueries(queryClient, { profile: true });
-      } catch {
-        Alert.alert(t("common.error"), t("dating.photoRemoveFailed"));
-      } finally {
-        setIsPhotoBusy(false);
-      }
-    },
-    [isPhotoBusy, queryClient, t],
   );
 
   const openPaywall = useCallback(() => {
@@ -595,17 +539,15 @@ function DatingScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{ headerShown: false }} />
-      {datingProfile?.hasProfile && !editing ? (
+      <SettingsSheet
+        visible={profileSettingsOpen}
+        onClose={() => setProfileSettingsOpen(false)}
+        openDatingProfileOnOpen
+      />
+      {datingProfile?.hasProfile ? (
         <AppHeader
           compact
           title={t("dating.title")}
-          actions={[
-            {
-              icon: "edit-3",
-              onPress: () => setEditing(true),
-              accessibilityLabel: t("dating.wizardTitle"),
-            },
-          ]}
         />
       ) : null}
       {profileQuery.isLoading ? (
@@ -627,26 +569,36 @@ function DatingScreen() {
             </Text>
           </Pressable>
         </View>
-      ) : !datingProfile?.hasProfile || editing ? (
-        <DatingProfileSetup
-          initialProfile={datingProfile}
-          photos={datingProfile?.photos ?? []}
-          photoLimit={
-            datingProfile?.photoLimit === undefined
-              ? 3
-              : datingProfile.photoLimit
-          }
-          isSubmitting={saveMutation.isPending}
-          isPhotoBusy={isPhotoBusy}
-          onSubmit={async (input) => {
-            await saveMutation.mutateAsync(input);
-          }}
-          onAddPhoto={addPhoto}
-          onRemovePhoto={removePhoto}
-          onCancel={
-            datingProfile?.hasProfile ? () => setEditing(false) : undefined
-          }
-        />
+      ) : !datingProfile?.hasProfile ? (
+        <View style={{ flex: 1, justifyContent: "center", padding: 20 }}>
+          <View
+            style={[
+              styles.introCard,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            <View style={[styles.heartMark, { backgroundColor: `${colors.primary}18` }]}>
+              <Feather name="heart" size={22} color={colors.primary} />
+            </View>
+            <Text style={[styles.heading, { color: colors.foreground }]}>
+              {t("dating.setupTitle")}
+            </Text>
+            <Text style={[styles.body, { color: colors.mutedForeground }]}>
+              {t("dating.setupBody")}
+            </Text>
+            <Pressable
+              onPress={() => setProfileSettingsOpen(true)}
+              style={[styles.primaryButton, { backgroundColor: colors.primary }]}
+              accessibilityRole="button"
+              testID="dating-open-profile-settings"
+            >
+              <Text style={styles.primaryButtonText}>
+                {t("dating.wizardNext")}
+              </Text>
+              <Feather name="arrow-right" size={17} color="#fff" />
+            </Pressable>
+          </View>
+        </View>
       ) : (
         <ScrollView
           contentContainerStyle={[
@@ -854,7 +806,6 @@ function DatingScreen() {
       )}
 
       {datingProfile?.hasProfile &&
-      !editing &&
       datingProfile.isActive &&
       !!coords &&
       !!currentCandidate ? (

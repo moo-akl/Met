@@ -48,6 +48,10 @@ jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
+jest.mock("expo-image-picker", () => ({
+  launchImageLibraryAsync: jest.fn(),
+}));
+
 jest.mock("@tanstack/react-query", () => ({
   ...jest.requireActual("@tanstack/react-query"),
   useQueryClient: () => mockSettingsQueryClient,
@@ -240,7 +244,15 @@ jest.mock("@/components/DatingProfileSetup", () => {
   const { View } = require("react-native");
   return {
     __esModule: true,
-    default: () => <View testID="dating-profile-setup" />,
+    default: ({ profileEditing }: { profileEditing?: boolean }) => (
+      <View
+        testID={
+          profileEditing
+            ? "dating-profile-editor-full"
+            : "dating-profile-setup"
+        }
+      />
+    ),
   };
 });
 
@@ -300,9 +312,18 @@ afterEach(() => {
 
 // ── Helper ────────────────────────────────────────────────────────────────────
 
-async function renderSheet(onClose = jest.fn()) {
+async function renderSheet(
+  onClose = jest.fn(),
+  openDatingProfileOnOpen = false,
+) {
   await act(async () => {
-    render(<SettingsSheet visible onClose={onClose} />);
+    render(
+      <SettingsSheet
+        visible
+        onClose={onClose}
+        openDatingProfileOnOpen={openDatingProfileOnOpen}
+      />,
+    );
   });
   return { onClose };
 }
@@ -357,8 +378,8 @@ function mockDeviceTimeZone(timeZone: string) {
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
-describe("SettingsSheet — Permissions NavRow", () => {
-  it("opens Dating preferences from Settings", async () => {
+describe("SettingsSheet — profile and preferences NavRow", () => {
+  it("opens the full Dating profile editor from Settings", async () => {
     await renderSheet();
 
     await act(async () => {
@@ -366,7 +387,15 @@ describe("SettingsSheet — Permissions NavRow", () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByTestId("dating-profile-setup")).toBeTruthy();
+      expect(screen.getByTestId("dating-profile-editor-full")).toBeTruthy();
+    });
+  });
+
+  it("opens the editor directly when starting Dating setup", async () => {
+    await renderSheet(jest.fn(), true);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("dating-profile-editor-full")).toBeTruthy();
     });
   });
 

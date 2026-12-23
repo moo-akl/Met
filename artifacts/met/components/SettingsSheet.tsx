@@ -1,5 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import Constants from "expo-constants";
+import * as ImagePicker from "expo-image-picker";
 import * as WebBrowser from "expo-web-browser";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
@@ -32,8 +33,10 @@ import { useTheme } from "@/contexts/ThemeContext";
 import { api, type DatingBlockSummary } from "@/lib/api/client";
 import {
   deleteDatingProfile,
+  deleteDatingProfilePhoto,
   saveDatingProfile,
   submitAppFeedback,
+  uploadDatingProfilePhoto,
   useGetDatingProfile,
 } from "@workspace/api-client-react";
 import { refreshDatingQueries } from "@/lib/datingQueries";
@@ -62,6 +65,7 @@ import {
 type Props = {
   visible: boolean;
   onClose: () => void;
+  openDatingProfileOnOpen?: boolean;
 };
 
 type SheetView =
@@ -281,7 +285,11 @@ function formatSubscriptionDate(
   }
 }
 
-export function SettingsSheet({ visible, onClose }: Props) {
+export function SettingsSheet({
+  visible,
+  onClose,
+  openDatingProfileOnOpen = false,
+}: Props) {
   const colors = useColors();
   const { theme, toggleTheme, isDark } = useTheme();
   const insets = useSafeAreaInsets();
@@ -305,6 +313,7 @@ export function SettingsSheet({ visible, onClose }: Props) {
   });
   const [leavingDating, setLeavingDating] = useState(false);
   const [savingDatingPreferences, setSavingDatingPreferences] = useState(false);
+  const [isDatingPhotoBusy, setIsDatingPhotoBusy] = useState(false);
 
   // Keep notification toggles on the shared preference path. AppContext syncs
   // the hydrated values to the server so existing opt-outs apply to pushes.
@@ -401,6 +410,16 @@ export function SettingsSheet({ visible, onClose }: Props) {
   // background flow (token refresh, provider re-link, etc.).
   const [accountInfo, setAccountInfo] = useState<AccountInfo | null>(null);
 
+  useEffect(() => {
+    if (!visible) {
+      setView("menu");
+      return;
+    }
+    if (openDatingProfileOnOpen) {
+      setView("datingPreferences");
+    }
+  }, [visible, openDatingProfileOnOpen]);
+
   const loadDatingBlocks = useCallback(
     async (signal?: AbortSignal) => {
       if (!authedUid || !api.isConfigured()) {
@@ -471,7 +490,7 @@ export function SettingsSheet({ visible, onClose }: Props) {
     );
   };
 
-  const saveDatingPreferences = async (
+  const saveDatingProfileFromSettings = async (
     input: Parameters<typeof saveDatingProfile>[0],
   ) => {
     if (savingDatingPreferences) return;
@@ -485,6 +504,45 @@ export function SettingsSheet({ visible, onClose }: Props) {
       Alert.alert(t("common.error"), t("common.tryAgain"));
     } finally {
       setSavingDatingPreferences(false);
+    }
+  };
+
+  const addDatingPhotoFromSettings = async () => {
+    if (isDatingPhotoBusy) return;
+    setIsDatingPhotoBusy(true);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [4, 5],
+        quality: 0.82,
+        base64: true,
+      });
+      if (result.canceled) return;
+      const base64 = result.assets[0]?.base64;
+      if (!base64) {
+        Alert.alert(t("common.error"), t("dating.photoUploadFailed"));
+        return;
+      }
+      await uploadDatingProfilePhoto({ base64 });
+      await refreshDatingQueries(queryClient, { profile: true });
+    } catch {
+      Alert.alert(t("common.error"), t("dating.photoUploadFailed"));
+    } finally {
+      setIsDatingPhotoBusy(false);
+    }
+  };
+
+  const removeDatingPhotoFromSettings = async (photoId: string) => {
+    if (isDatingPhotoBusy) return;
+    setIsDatingPhotoBusy(true);
+    try {
+      await deleteDatingProfilePhoto(photoId);
+      await refreshDatingQueries(queryClient, { profile: true });
+    } catch {
+      Alert.alert(t("common.error"), t("dating.photoRemoveFailed"));
+    } finally {
+      setIsDatingPhotoBusy(false);
     }
   };
 
@@ -633,7 +691,7 @@ export function SettingsSheet({ visible, onClose }: Props) {
       case "terms":
         return t("settings.aboutTerms");
       case "datingPreferences":
-        return t("dating.preferences");
+        return t("dating.profileAndPreferences");
     }
   })();
 
@@ -684,23 +742,43 @@ export function SettingsSheet({ visible, onClose }: Props) {
             </View>
           ) : null}
 
-          {view === "datingPreferences" && datingProfileQuery.data?.hasProfile ? (
-            <DatingProfileSetup
-              initialProfile={datingProfileQuery.data}
-              photos={datingProfileQuery.data.photos ?? []}
-              photoLimit={
-                datingProfileQuery.data.photoLimit === undefined
-                  ? 3
-                  : datingProfileQuery.data.photoLimit
-              }
-              isSubmitting={savingDatingPreferences}
-              isPhotoBusy={false}
-              onSubmit={saveDatingPreferences}
-              onAddPhoto={async () => {}}
-              onRemovePhoto={async () => {}}
-              onCancel={() => setView("menu")}
-              preferencesOnly
-            />
+          {view === "datingPreferences" ? (
+            datingProfileQuery.isLoading ? (
+              <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+                <ActivityIndicator color={colors.primary} />
+              </View>
+            ) : datingProfileQuery.data ? (
+              <DatingProfileSetup
+                initialProfile={datingProfileQuery.data}
+                photos={datingProfileQuery.data.photos ?? []}
+                photoLimit={
+                  datingProfileQuery.data.photoLimit === undefined
+                    ? 3
+                    : datingProfileQuery.data.photoLimit
+                }
+                isSubmitting={savingDatingPreferences}
+                isPhotoBusy={isDatingPhotoBusy}
+                onSubmit={saveDatingProfileFromSettings}
+                onAddPhoto={addDatingPhotoFromSettings}
+                onRemovePhoto={removeDatingPhotoFromSettings}
+                onCancel={() => setView("menu")}
+                profileEditing={datingProfileQuery.data.hasProfile}
+              />
+            ) : (
+              <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 12 }}>
+                <Text style={{ color: colors.mutedForeground, textAlign: "center" }}>
+                  {t("dating.loadError")}
+                </Text>
+                <Pressable
+                  onPress={() => void datingProfileQuery.refetch()}
+                  style={[styles.secondaryButton, { borderColor: colors.border }]}
+                >
+                  <Text style={[styles.secondaryButtonText, { color: colors.foreground }]}>
+                    {t("common.retry")}
+                  </Text>
+                </Pressable>
+              </View>
+            )
           ) : view === "menu" ? (
             <ScrollView
               style={{ maxHeight: 540 }}
@@ -1006,17 +1084,21 @@ export function SettingsSheet({ visible, onClose }: Props) {
                 colors={colors}
               />
 
+              <NavRow
+                icon="sliders"
+                label={t("dating.profileAndPreferences")}
+                sub={
+                  datingProfileQuery.data?.hasProfile
+                    ? t("dating.profileAndPreferencesSubtitle")
+                    : t("dating.setupTitle")
+                }
+                testID="settings-dating-preferences"
+                onPress={() => setView("datingPreferences")}
+                colors={colors}
+                accent
+              />
+
               {datingProfileQuery.data?.hasProfile ? (
-                <>
-                  <NavRow
-                    icon="sliders"
-                    label={t("dating.preferences")}
-                    sub={t("dating.wizardStep2Subheading")}
-                    testID="settings-dating-preferences"
-                    onPress={() => setView("datingPreferences")}
-                    colors={colors}
-                    accent
-                  />
                 <NavRow
                   icon="heart"
                   label={t("settings.leaveDating")}
@@ -1024,7 +1106,6 @@ export function SettingsSheet({ visible, onClose }: Props) {
                   onPress={requestLeaveDating}
                   colors={colors}
                 />
-                </>
               ) : null}
 
               {!venueOwnerLoading && !venueOwnerError ? (

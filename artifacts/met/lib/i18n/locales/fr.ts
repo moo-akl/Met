@@ -139,6 +139,8 @@ export const fr: LocaleTree = {
     openProfile: "Voir le profil complet",
     fullProfilePhoto: "Photo {{current}} sur {{total}}",
     preferences: "Préférences",
+    profileAndPreferences: "Profil et préférences de rencontre",
+    profileAndPreferencesSubtitle: "Modifiez vos photos, votre bio, vos réponses et vos critères de rencontre.",
     locationDenied: "L’accès à la position est désactivé. Autorisez-le pour trouver des personnes à proximité.",
     setupTitle: "Créez votre profil Rencontres",
     setupBody: "Les rencontres sont facultatives et réservées aux adultes de 18 ans et plus. Votre date de naissance reste privée.",

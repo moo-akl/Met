@@ -139,6 +139,8 @@ export const vi: LocaleTree = {
     openProfile: "Xem hồ sơ đầy đủ",
     fullProfilePhoto: "Ảnh {{current}} trên {{total}}",
     preferences: "Tùy chọn",
+    profileAndPreferences: "Hồ sơ hẹn hò và tùy chọn",
+    profileAndPreferencesSubtitle: "Chỉnh sửa ảnh, tiểu sử, câu trả lời và tùy chọn tìm kiếm.",
     locationDenied: "Quyền truy cập vị trí đang tắt. Hãy bật để tìm người ở gần.",
     setupTitle: "Thiết lập hồ sơ hẹn hò",
     setupBody: "Hẹn hò là tùy chọn và chỉ dành cho người từ 18 tuổi. Ngày sinh của bạn luôn riêng tư.",

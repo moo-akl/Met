@@ -146,6 +146,8 @@ export const en = {
     openProfile: "View full profile",
     fullProfilePhoto: "Photo {{current}} of {{total}}",
     preferences: "Preferences",
+    profileAndPreferences: "Dating profile & preferences",
+    profileAndPreferencesSubtitle: "Edit your photos, bio, prompts, and match preferences.",
     locationDenied: "Location access is off. Allow it to find nearby people.",
     setupTitle: "Set up your Dating profile",
     setupBody: "Dating is optional and only for adults 18+. Your birthday stays private.",

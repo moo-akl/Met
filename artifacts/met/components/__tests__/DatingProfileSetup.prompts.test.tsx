@@ -76,6 +76,40 @@ const profile = {
 };
 
 describe("DatingProfileSetup", () => {
+  it("preserves unsaved answers when profile data refreshes without field changes", async () => {
+    const view = await render(
+      <DatingProfileSetup
+        initialProfile={profile}
+        photos={[]}
+        photoLimit={3}
+        isSubmitting={false}
+        isPhotoBusy={false}
+        onSubmit={jest.fn(async () => undefined)}
+        onAddPhoto={jest.fn(async () => undefined)}
+        onRemovePhoto={jest.fn(async () => undefined)}
+      />,
+    );
+
+    const bio = view.getByTestId("dating-bio-input");
+    await fireEvent.changeText(bio, "A few words about me");
+    view.rerender(
+      <DatingProfileSetup
+        initialProfile={{ ...profile }}
+        photos={[]}
+        photoLimit={3}
+        isSubmitting={false}
+        isPhotoBusy={false}
+        onSubmit={jest.fn(async () => undefined)}
+        onAddPhoto={jest.fn(async () => undefined)}
+        onRemovePhoto={jest.fn(async () => undefined)}
+      />,
+    );
+
+    expect(view.getByTestId("dating-bio-input").props.value).toBe(
+      "A few words about me",
+    );
+  });
+
   it("limits gender choices and keeps each expanded answer beneath its prompt", async () => {
     const view = await render(
       <DatingProfileSetup
@@ -97,7 +131,7 @@ describe("DatingProfileSetup", () => {
 
     await fireEvent.press(view.getByTestId("dating-wizard-next"));
     await waitFor(() =>
-      expect(view.getByText("Who feels like your people?")).toBeTruthy(),
+      expect(view.getByText("Who might feel like home?")).toBeTruthy(),
     );
     await fireEvent.press(view.getByTestId("dating-wizard-next"));
 

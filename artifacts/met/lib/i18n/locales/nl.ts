@@ -139,6 +139,8 @@ export const nl: LocaleTree = {
     openProfile: "Volledig profiel bekijken",
     fullProfilePhoto: "Foto {{current}} van {{total}}",
     preferences: "Voorkeuren",
+    profileAndPreferences: "Datingprofiel en voorkeuren",
+    profileAndPreferencesSubtitle: "Pas je foto's, bio, antwoorden en voorkeuren voor matches aan.",
     locationDenied: "Locatietoegang staat uit. Zet deze aan om mensen in de buurt te vinden.",
     setupTitle: "Stel je datingprofiel in",
     setupBody: "Dating is optioneel en alleen voor volwassenen vanaf 18 jaar. Je geboortedatum blijft privé.",

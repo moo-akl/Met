@@ -139,6 +139,8 @@ export const ru: LocaleTree = {
     openProfile: "Открыть полный профиль",
     fullProfilePhoto: "Фото {{current}} из {{total}}",
     preferences: "Настройки",
+    profileAndPreferences: "Профиль знакомств и предпочтения",
+    profileAndPreferencesSubtitle: "Измените фотографии, описание, ответы и параметры поиска.",
     locationDenied: "Доступ к геопозиции отключён. Разрешите его, чтобы найти людей поблизости.",
     setupTitle: "Создайте профиль знакомств",
     setupBody: "Знакомства доступны по желанию и только совершеннолетним от 18 лет. Дата рождения останется приватной.",

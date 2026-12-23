@@ -43,6 +43,7 @@ type Props = {
   onRemovePhoto: (photoId: string) => Promise<void>;
   onCancel?: () => void;
   preferencesOnly?: boolean;
+  profileEditing?: boolean;
 };
 
 const GENDERS: DatingGender[] = ["woman", "man", "nonbinary"];
@@ -81,6 +82,7 @@ export default function DatingProfileSetup({
   onRemovePhoto,
   onCancel,
   preferencesOnly = false,
+  profileEditing = false,
 }: Props) {
   const colors = useColors();
   const { t } = useT();
@@ -100,8 +102,24 @@ export default function DatingProfileSetup({
   const [notice, setNotice] = useState("");
   const entrance = useRef(new Animated.Value(1)).current;
   const artworkMotion = useRef(new Animated.Value(0)).current;
+  const lastHydratedProfile = useRef<string | null>(null);
+  const profileSnapshot = JSON.stringify({
+    birthDate: initialProfile?.birthDate ?? null,
+    gender: initialProfile?.gender ?? null,
+    interestedIn: initialProfile?.interestedIn ?? [],
+    minAge: initialProfile?.minAge ?? null,
+    maxAge: initialProfile?.maxAge ?? null,
+    maxDistanceKm: initialProfile?.maxDistanceKm ?? null,
+    bio: initialProfile?.bio ?? "",
+    hasProfile: initialProfile?.hasProfile ?? false,
+    prompts: initialProfile?.prompts ?? [],
+  });
 
   useEffect(() => {
+    if (!initialProfile || lastHydratedProfile.current === profileSnapshot) {
+      return;
+    }
+    lastHydratedProfile.current = profileSnapshot;
     setBirthDate(fromBirthDate(initialProfile?.birthDate));
     setGender(initialProfile?.gender ?? null);
     setInterestedIn(
@@ -124,7 +142,7 @@ export default function DatingProfileSetup({
     setExpandedPrompts(
       PROMPT_IDS.filter((id) => !!initialPrompts[id]?.trim()),
     );
-  }, [initialProfile]);
+  }, [initialProfile, profileSnapshot]);
 
   useEffect(() => {
     const motion = Animated.loop(
@@ -277,7 +295,9 @@ export default function DatingProfileSetup({
           </Pressable>
         ) : <View style={styles.cancelButton} />}
         <Text style={[styles.topTitle, { color: colors.foreground }]}>
-          {preferencesOnly
+          {profileEditing
+            ? label("dating.profileAndPreferences", "Dating profile & preferences")
+            : preferencesOnly
             ? label("dating.preferences", "Preferences")
             : label("dating.wizardTitle", "Make your introduction")}
         </Text>

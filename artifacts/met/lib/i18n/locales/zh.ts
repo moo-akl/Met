@@ -139,6 +139,8 @@ export const zh: LocaleTree = {
     openProfile: "查看完整资料",
     fullProfilePhoto: "第 {{current}} 张，共 {{total}} 张",
     preferences: "偏好设置",
+    profileAndPreferences: "约会资料与偏好设置",
+    profileAndPreferencesSubtitle: "编辑你的照片、简介、回答和匹配偏好。",
     locationDenied: "位置权限已关闭。开启后即可查找附近的人。",
     setupTitle: "设置约会资料",
     setupBody: "约会功能为可选项，仅向年满 18 岁的成年人开放。你的生日会保持私密。",

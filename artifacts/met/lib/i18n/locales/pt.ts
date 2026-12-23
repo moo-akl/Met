@@ -139,6 +139,8 @@ export const pt: LocaleTree = {
     openProfile: "Ver perfil completo",
     fullProfilePhoto: "Foto {{current}} de {{total}}",
     preferences: "Preferências",
+    profileAndPreferences: "Perfil e preferências de namoro",
+    profileAndPreferencesSubtitle: "Edite suas fotos, bio, respostas e preferências de conexão.",
     locationDenied: "O acesso à localização está desativado. Ative-o para encontrar pessoas por perto.",
     setupTitle: "Configure seu perfil de encontros",
     setupBody: "Encontros são opcionais e apenas para adultos com 18 anos ou mais. Sua data de nascimento é privada.",
