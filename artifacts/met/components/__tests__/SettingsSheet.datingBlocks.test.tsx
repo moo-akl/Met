@@ -252,7 +252,12 @@ describe("SettingsSheet Dating blocks", () => {
     await act(async () => {
       render(<SettingsSheet visible onClose={jest.fn()} />);
     });
-    fireEvent.press(screen.getByTestId("settings-blocked-people"));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("settings-section-account"));
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("settings-blocked-people"));
+    });
 
     await waitFor(() => {
       expect(mockGetDatingBlocks).toHaveBeenCalledTimes(1);

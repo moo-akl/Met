@@ -328,6 +328,14 @@ async function renderSheet(
   return { onClose };
 }
 
+async function expandSettingsSection(
+  section: "discovery" | "preferences" | "dating" | "account",
+) {
+  await act(async () => {
+    fireEvent.press(screen.getByTestId(`settings-section-${section}`));
+  });
+}
+
 function setBillingSubscription(
   tier: "plus" | "pro",
   details: {
@@ -379,9 +387,23 @@ function mockDeviceTimeZone(timeZone: string) {
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
 describe("SettingsSheet — profile and preferences NavRow", () => {
+  it("groups the long settings list into collapsed categories", async () => {
+    await renderSheet();
+
+    expect(screen.getByTestId("settings-section-discovery")).toBeTruthy();
+    expect(screen.getByTestId("settings-section-preferences")).toBeTruthy();
+    expect(screen.getByTestId("settings-section-dating")).toBeTruthy();
+    expect(screen.getByTestId("settings-section-account")).toBeTruthy();
+    expect(screen.queryByTestId("settings-past-meetings")).toBeNull();
+
+    await expandSettingsSection("discovery");
+    expect(screen.getByTestId("settings-past-meetings")).toBeTruthy();
+  });
+
   it("opens the full Dating profile editor from Settings", async () => {
     await renderSheet();
 
+    await expandSettingsSection("dating");
     await act(async () => {
       fireEvent.press(screen.getByTestId("settings-dating-preferences"));
     });
@@ -402,6 +424,7 @@ describe("SettingsSheet — profile and preferences NavRow", () => {
   it("renders a row whose label matches settings.permissions", async () => {
     await renderSheet();
 
+    await expandSettingsSection("preferences");
     expect(screen.getByText("settings.permissions")).toBeTruthy();
   });
 
@@ -409,6 +432,7 @@ describe("SettingsSheet — profile and preferences NavRow", () => {
     const onClose = jest.fn();
     await renderSheet(onClose);
 
+    await expandSettingsSection("preferences");
     fireEvent.press(screen.getByText("settings.permissions"));
 
     // close() is called synchronously before the setTimeout.
@@ -419,6 +443,7 @@ describe("SettingsSheet — profile and preferences NavRow", () => {
     const onClose = jest.fn();
     await renderSheet(onClose);
 
+    await expandSettingsSection("preferences");
     fireEvent.press(screen.getByText("settings.permissions"));
 
     // The push must NOT have fired yet — the 50 ms guard hasn't elapsed.
@@ -436,6 +461,7 @@ describe("SettingsSheet — profile and preferences NavRow", () => {
   it("navigates only to /permissions (not to paywall or any other route)", async () => {
     await renderSheet();
 
+    await expandSettingsSection("preferences");
     fireEvent.press(screen.getByText("settings.permissions"));
 
     act(() => {
@@ -452,6 +478,7 @@ describe("SettingsSheet — event history NavRow", () => {
   it("shows Past Meetings as the only history entry", async () => {
     await renderSheet();
 
+    await expandSettingsSection("discovery");
     expect(screen.getByText("tabs.events.pastMeetings")).toBeTruthy();
     expect(screen.queryByText("plans.pastHangoutsTitle")).toBeNull();
     expect(screen.getAllByTestId(/^settings-past-/)).toHaveLength(1);
@@ -461,6 +488,7 @@ describe("SettingsSheet — event history NavRow", () => {
     const onClose = jest.fn();
     await renderSheet(onClose);
 
+    await expandSettingsSection("discovery");
     fireEvent.press(screen.getByTestId("settings-past-meetings"));
 
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -480,6 +508,7 @@ describe("SettingsSheet — in-app feedback", () => {
     mockSubmitAppFeedback.mockResolvedValue({ id: "feedback-1" });
     await renderSheet();
 
+    await expandSettingsSection("account");
     await fireEvent.press(screen.getByTestId("settings-about-met"));
     await waitFor(() => expect(screen.getByText("settings.aboutTitle")).toBeTruthy());
     await fireEvent.press(screen.getByTestId("settings-send-feedback"));
@@ -658,6 +687,7 @@ describe("SettingsSheet — optional notification controls", () => {
   it("shows separate category switches and saves only the selected choices", async () => {
     await renderSheet();
 
+    await expandSettingsSection("preferences");
     await act(async () => {
       fireEvent.press(screen.getByTestId("settings-notifications"));
     });

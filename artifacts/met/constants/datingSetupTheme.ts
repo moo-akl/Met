@@ -1,0 +1,15 @@
+export const datingSetupLightPalette = {
+  background: "#FAF7F1",
+  card: "#FFFDF9",
+  input: "#FFFFFF",
+  border: "#E8DFD4",
+  foreground: "#302C29",
+  muted: "#F6EEE8",
+  mutedForeground: "#81766D",
+  primary: "#70495C",
+  primaryForeground: "#FFFDF9",
+  primarySoft: "#F3E9EC",
+  accent: "#C78268",
+  secondary: "#F7EBE5",
+  brandPanel: "#F7EBE5",
+} as const;

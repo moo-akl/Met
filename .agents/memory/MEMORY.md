@@ -21,6 +21,7 @@
 - [api/client.ts PATCH method](api-client-patch.md) — the `request()` helper in lib/api/client.ts listed "GET"|"PUT"|"POST"|"DELETE"; adding PATCH endpoints requires adding "PATCH" to that union type.
 - [expo-image-picker copyToCacheDirectory removed](expo-imagepicker-opts.md) — `copyToCacheDirectory` is not a valid ImagePickerOptions key in newer expo-image-picker; remove it to fix TS2353.
 - [iOS paywall root cause](ios-paywall-root-cause.md) — "Plans aren't available" is a StoreKit blocker (Paid Apps Agreement not active being most common), not RevenueCat. Also documents diagRevenueCat.ts raw-fetch 401 bug.
+- [RevenueCat customer aliases](revenuecat-customer-aliases.md) — Verify identified Met App User ID aliases before rejecting an anonymous canonical customer as a transfer destination.
 - [Android deep links assetlinks.json](android-deep-links-assetlinks.md) — /.well-known/assetlinks.json served by API server; must be in artifact.toml paths; SHA-256 from Play Console App Signing key (not upload key).
 - [Photo gate — face detection](photo-gate-face-detection.md) — faceDetector.ts is a stub (MLKit conflict); real gate is server-side Vision API FACE_DETECTION in profilePhoto.ts; fail-open returns faceCount:1.
 - [Android POST_NOTIFICATIONS runtime](android-post-notifications.md) — Android 13+ silently hides foreground-service notification without PermissionsAndroid.request(POST_NOTIFICATIONS) at runtime.
@@ -100,3 +101,4 @@
 - [Child-safety report commitment](child-safety-report-commitment.md) — Met confirmed it can review and act on child-safety reports within 24 hours.
 - [Google Play child-safety approval](google-play-child-safety-approval.md) — Google Play accepted Met's child-safety update; this does not establish Apple App Store approval.
 - [CodeQL rate-limit findings](codeql-rate-limit-findings.md) — Current CodeQL analysis misses custom global limiters; verify API coverage before treating these alerts as gaps.
+- [Shared Dating profile fields](dating-shared-profile-fields.md) — Dating discovery uses the main Profile bio and interests; edit those shared fields in Profile, not separately in Dating.

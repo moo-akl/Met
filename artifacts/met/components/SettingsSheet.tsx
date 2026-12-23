@@ -79,6 +79,8 @@ type SheetView =
   | "terms"
   | "datingPreferences";
 
+type SettingsSectionId = "discovery" | "preferences" | "dating" | "account";
+
 type AppFeedbackCategory = "general" | "safety" | "child_safety";
 
 // External "About Met" links. Leave empty to hide the row entirely so we
@@ -387,6 +389,8 @@ export function SettingsSheet({
   };
 
   const [view, setView] = useState<SheetView>("menu");
+  const [expandedSettingsSection, setExpandedSettingsSection] =
+    useState<SettingsSectionId | null>(null);
   const [datingBlocks, setDatingBlocks] = useState<DatingBlockSummary[]>([]);
   const [datingBlocksLoading, setDatingBlocksLoading] = useState(false);
   const [datingBlocksError, setDatingBlocksError] = useState(false);
@@ -413,6 +417,7 @@ export function SettingsSheet({
   useEffect(() => {
     if (!visible) {
       setView("menu");
+      setExpandedSettingsSection(null);
       return;
     }
     if (openDatingProfileOnOpen) {
@@ -762,6 +767,11 @@ export function SettingsSheet({
                 onAddPhoto={addDatingPhotoFromSettings}
                 onRemovePhoto={removeDatingPhotoFromSettings}
                 onCancel={() => setView("menu")}
+                profileInfo={profile}
+                onEditProfile={() => {
+                  close();
+                  setTimeout(() => router.push("/(tabs)/profile" as never), 50);
+                }}
                 profileEditing={datingProfileQuery.data.hasProfile}
               />
             ) : (
@@ -839,7 +849,20 @@ export function SettingsSheet({
                 <Feather name="chevron-right" size={20} color="#FFFFFF" />
               </Pressable>
 
-              <SectionLabel label={t("settings.sectionDiscovery")} colors={colors} />
+              <SettingsCategoryHeader
+                section="discovery"
+                label={t("settings.sectionDiscovery")}
+                icon="compass"
+                expanded={expandedSettingsSection === "discovery"}
+                onPress={() =>
+                  setExpandedSettingsSection((current) =>
+                    current === "discovery" ? null : "discovery",
+                  )
+                }
+                colors={colors}
+              />
+              {expandedSettingsSection === "discovery" ? (
+                <>
 
               <NavRow
                 icon="clock"
@@ -914,7 +937,23 @@ export function SettingsSheet({
                 colors={colors}
               />
 
-              <SectionLabel label={t("settings.sectionPreferences")} colors={colors} />
+                </>
+              ) : null}
+
+              <SettingsCategoryHeader
+                section="preferences"
+                label={t("settings.sectionPreferences")}
+                icon="sliders"
+                expanded={expandedSettingsSection === "preferences"}
+                onPress={() =>
+                  setExpandedSettingsSection((current) =>
+                    current === "preferences" ? null : "preferences",
+                  )
+                }
+                colors={colors}
+              />
+              {expandedSettingsSection === "preferences" ? (
+                <>
 
               <NavRow
                 icon="globe"
@@ -987,7 +1026,63 @@ export function SettingsSheet({
                 colors={colors}
               />
 
-              <SectionLabel label={t("settings.sectionAccount")} colors={colors} />
+                </>
+              ) : null}
+
+              <SettingsCategoryHeader
+                section="dating"
+                label={t("dating.title")}
+                icon="heart"
+                expanded={expandedSettingsSection === "dating"}
+                onPress={() =>
+                  setExpandedSettingsSection((current) =>
+                    current === "dating" ? null : "dating",
+                  )
+                }
+                colors={colors}
+              />
+              {expandedSettingsSection === "dating" ? (
+                <>
+                  <NavRow
+                    icon="sliders"
+                    label={t("dating.profileAndPreferences")}
+                    sub={
+                      datingProfileQuery.data?.hasProfile
+                        ? t("dating.profileAndPreferencesSubtitle")
+                        : t("dating.setupTitle")
+                    }
+                    testID="settings-dating-preferences"
+                    onPress={() => setView("datingPreferences")}
+                    colors={colors}
+                    accent
+                  />
+
+                  {datingProfileQuery.data?.hasProfile ? (
+                    <NavRow
+                      icon="heart"
+                      label={t("settings.leaveDating")}
+                      sub={t("settings.leaveDatingSub")}
+                      onPress={requestLeaveDating}
+                      colors={colors}
+                    />
+                  ) : null}
+                </>
+              ) : null}
+
+              <SettingsCategoryHeader
+                section="account"
+                label={t("settings.sectionAccount")}
+                icon="user"
+                expanded={expandedSettingsSection === "account"}
+                onPress={() =>
+                  setExpandedSettingsSection((current) =>
+                    current === "account" ? null : "account",
+                  )
+                }
+                colors={colors}
+              />
+              {expandedSettingsSection === "account" ? (
+                <>
 
               {accountInfo ? (
                 <View
@@ -1083,30 +1178,6 @@ export function SettingsSheet({
                 }}
                 colors={colors}
               />
-
-              <NavRow
-                icon="sliders"
-                label={t("dating.profileAndPreferences")}
-                sub={
-                  datingProfileQuery.data?.hasProfile
-                    ? t("dating.profileAndPreferencesSubtitle")
-                    : t("dating.setupTitle")
-                }
-                testID="settings-dating-preferences"
-                onPress={() => setView("datingPreferences")}
-                colors={colors}
-                accent
-              />
-
-              {datingProfileQuery.data?.hasProfile ? (
-                <NavRow
-                  icon="heart"
-                  label={t("settings.leaveDating")}
-                  sub={t("settings.leaveDatingSub")}
-                  onPress={requestLeaveDating}
-                  colors={colors}
-                />
-              ) : null}
 
               {!venueOwnerLoading && !venueOwnerError ? (
                 <Pressable
@@ -1548,6 +1619,8 @@ export function SettingsSheet({
                   </View>
                 </Pressable>
               )}
+                </>
+              ) : null}
             </ScrollView>
           ) : view === "blocked" ? (
             <ScrollView
@@ -2291,17 +2364,47 @@ export function SettingsSheet({
   );
 }
 
-function SectionLabel({
+function SettingsCategoryHeader({
+  section,
   label,
+  icon,
+  expanded,
+  onPress,
   colors,
 }: {
+  section: SettingsSectionId;
   label: string;
+  icon: React.ComponentProps<typeof Feather>["name"];
+  expanded: boolean;
+  onPress: () => void;
   colors: ReturnType<typeof useColors>;
 }) {
   return (
-    <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>
-      {label}
-    </Text>
+    <Pressable
+      testID={`settings-section-${section}`}
+      accessibilityRole="button"
+      accessibilityState={{ expanded }}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.categoryHeader,
+        {
+          borderColor: colors.border,
+          opacity: pressed ? 0.72 : 1,
+        },
+      ]}
+    >
+      <View style={[styles.categoryIcon, { backgroundColor: colors.primarySoft }]}>
+        <Feather name={icon} size={16} color={colors.primary} />
+      </View>
+      <Text style={[styles.categoryTitle, { color: colors.foreground }]}>
+        {label}
+      </Text>
+      <Feather
+        name={expanded ? "chevron-up" : "chevron-down"}
+        size={18}
+        color={colors.mutedForeground}
+      />
+    </Pressable>
   );
 }
 
@@ -2536,13 +2639,25 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   title: { fontFamily: "Inter_700Bold", fontSize: 17 },
-  sectionLabel: {
-    fontFamily: "Inter_700Bold",
-    fontSize: 11,
-    textTransform: "uppercase",
-    letterSpacing: 1.2,
+  categoryHeader: {
+    minHeight: 56,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
     paddingHorizontal: 4,
-    paddingTop: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  categoryIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  categoryTitle: {
+    flex: 1,
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 15,
   },
   row: {
     flexDirection: "row",

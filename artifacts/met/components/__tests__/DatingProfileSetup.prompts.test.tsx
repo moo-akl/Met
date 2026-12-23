@@ -1,5 +1,6 @@
 import React from "react";
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
+import { Animated } from "react-native";
 
 jest.mock("@expo/vector-icons", () => {
   const { View } = require("react-native");
@@ -45,11 +46,25 @@ jest.mock("@/hooks/useColors", () => ({
     destructive: "#c00",
   }),
 }));
+jest.mock("@/contexts/ThemeContext", () => ({
+  useTheme: () => ({ isDark: false }),
+}));
 jest.mock("@/lib/i18n", () => ({
   useT: () => ({ t: (key: string) => key }),
 }));
 
 import DatingProfileSetup from "../DatingProfileSetup";
+
+beforeEach(() => {
+  jest.spyOn(Animated, "loop").mockReturnValue({
+    start: jest.fn(),
+    stop: jest.fn(),
+  } as never);
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
 
 const profile = {
   hasProfile: true,
@@ -76,7 +91,8 @@ const profile = {
 };
 
 describe("DatingProfileSetup", () => {
-  it("preserves unsaved answers when profile data refreshes without field changes", async () => {
+  it("uses shared profile details and links editing back to Profile", async () => {
+    const onEditProfile = jest.fn();
     const view = await render(
       <DatingProfileSetup
         initialProfile={profile}
@@ -87,27 +103,19 @@ describe("DatingProfileSetup", () => {
         onSubmit={jest.fn(async () => undefined)}
         onAddPhoto={jest.fn(async () => undefined)}
         onRemovePhoto={jest.fn(async () => undefined)}
+        profileInfo={{ bio: "A few words about me", interests: ["Music", "Coffee"] }}
+        onEditProfile={onEditProfile}
       />,
     );
 
-    const bio = view.getByTestId("dating-bio-input");
-    await fireEvent.changeText(bio, "A few words about me");
-    view.rerender(
-      <DatingProfileSetup
-        initialProfile={{ ...profile }}
-        photos={[]}
-        photoLimit={3}
-        isSubmitting={false}
-        isPhotoBusy={false}
-        onSubmit={jest.fn(async () => undefined)}
-        onAddPhoto={jest.fn(async () => undefined)}
-        onRemovePhoto={jest.fn(async () => undefined)}
-      />,
-    );
-
-    expect(view.getByTestId("dating-bio-input").props.value).toBe(
+    expect(view.getByTestId("dating-shared-profile-bio").props.children).toBe(
       "A few words about me",
     );
+    expect(view.getByText("Music")).toBeTruthy();
+    expect(view.getByText("Coffee")).toBeTruthy();
+    expect(view.queryByTestId("dating-bio-input")).toBeNull();
+    await fireEvent.press(view.getByTestId("dating-edit-main-profile"));
+    expect(onEditProfile).toHaveBeenCalledTimes(1);
   });
 
   it("limits gender choices and keeps each expanded answer beneath its prompt", async () => {
@@ -149,5 +157,32 @@ describe("DatingProfileSetup", () => {
     await fireEvent.press(view.getByTestId("dating-prompt-select-lookingFor"));
     expect(view.queryByTestId("dating-prompt-answer-lookingFor")).toBeNull();
     expect(view.getByTestId("dating-prompt-answer-aboutMe")).toBeTruthy();
+  });
+
+  it("changes the age range by scrolling the wheel instead of tapping increment buttons", async () => {
+    const view = await render(
+      <DatingProfileSetup
+        initialProfile={profile}
+        photos={[]}
+        photoLimit={3}
+        isSubmitting={false}
+        isPhotoBusy={false}
+        onSubmit={jest.fn(async () => undefined)}
+        onAddPhoto={jest.fn(async () => undefined)}
+        onRemovePhoto={jest.fn(async () => undefined)}
+      />,
+    );
+    await fireEvent.press(view.getByTestId("dating-wizard-next"));
+    await waitFor(() => expect(view.getByTestId("dating-age-min-wheel")).toBeTruthy());
+
+    const minAgeWheel = view.getByTestId("dating-age-min-wheel");
+    await act(async () => {
+      minAgeWheel.props.onMomentumScrollEnd({
+        nativeEvent: { contentOffset: { y: 2 * 36 } },
+      });
+    });
+
+    await waitFor(() => expect(view.getByText("20–35")).toBeTruthy());
+    expect(view.queryByTestId("dating-age-increase-from")).toBeNull();
   });
 });

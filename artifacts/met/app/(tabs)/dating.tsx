@@ -1029,7 +1029,6 @@ function CandidateCard({
   disabled: boolean;
 }) {
   const pan = useRef(new Animated.ValueXY()).current;
-  const [photoIndex, setPhotoIndex] = useState(0);
   const disabledRef = useRef(disabled);
   disabledRef.current = disabled;
   const photoUrls =
@@ -1042,7 +1041,6 @@ function CandidateCard({
   onSwipeRef.current = onSwipe;
   useEffect(() => {
     pan.setValue({ x: 0, y: 0 });
-    setPhotoIndex(0);
   }, [candidate.uid, pan]);
   const responder = useRef(
     PanResponder.create({
@@ -1085,9 +1083,121 @@ function CandidateCard({
     inputRange: [-220, 0, 220],
     outputRange: ["-8deg", "0deg", "8deg"],
   });
+  const promptAnswers = candidate.prompts ?? [];
+
+  const renderPrompt = (
+    prompt: DatingCandidate["prompts"][number],
+    index: number,
+  ) => (
+    <View
+      key={`${candidate.uid}-prompt-${prompt.questionId}-${index}`}
+      style={[styles.candidatePrompt, { backgroundColor: colors.muted }]}
+      testID={`dating-candidate-prompt-${index}`}
+    >
+      <Text style={[styles.candidatePromptQuestion, { color: colors.primary }]}>
+        {t(`dating.prompts.${prompt.questionId}`)}
+      </Text>
+      <Text style={[styles.candidatePromptAnswer, { color: colors.foreground }]}>
+        {prompt.answer}
+      </Text>
+    </View>
+  );
+
+  const renderPhoto = (photoUrl: string | undefined, index: number) => (
+    <View
+      key={`${candidate.uid}-photo-${index}`}
+      style={[
+        styles.candidatePhotoFrame,
+        { height: photoHeight, backgroundColor: colors.muted },
+      ]}
+    >
+      {photoUrl ? (
+        <Pressable
+          onPress={onOpenProfile}
+          accessibilityRole="button"
+          accessibilityLabel={t("dating.fullProfilePhoto", {
+            current: index + 1,
+            total: photoUrls.length,
+          })}
+          testID={index === 0 ? "dating-candidate-open-profile" : `dating-candidate-open-profile-photo-${index}`}
+        >
+          <Image
+            testID={`dating-candidate-photo-${index}`}
+            source={{ uri: photoUrl }}
+            style={[styles.candidatePhoto, { height: photoHeight }]}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+          />
+        </Pressable>
+      ) : (
+        <View
+          testID="dating-candidate-photo-placeholder"
+          style={[
+            styles.candidatePhotoPlaceholder,
+            { backgroundColor: colors.muted, height: photoHeight },
+          ]}
+        >
+          <Feather name="user" size={64} color={colors.mutedForeground} />
+        </View>
+      )}
+      {index === 0 ? (
+        <>
+          <LinearGradient
+            pointerEvents="none"
+            colors={["transparent", "rgba(12, 22, 16, 0.72)"]}
+            locations={[0.08, 1]}
+            style={[
+              styles.candidatePhotoGradient,
+              { height: Math.min(photoHeight * 0.34, 210) },
+            ]}
+          />
+          <View pointerEvents="none" style={styles.candidatePhotoIdentity}>
+            <Text style={styles.candidateNameOnPhoto} numberOfLines={1}>
+              {candidate.displayName}, {candidate.age}
+            </Text>
+            <Text style={styles.distanceOnPhoto}>
+              {t("dating.aboutDistance", {
+                count: candidate.approximateDistanceKm,
+              })}
+            </Text>
+          </View>
+          {trustScore !== undefined && reviewCount !== undefined ? (
+            <View
+              pointerEvents="none"
+              style={[styles.trustOverlay, { backgroundColor: colors.card }]}
+              testID="dating-candidate-trust-overlay"
+            >
+              <DatingTrustScore score={trustScore} reviewCount={reviewCount} t={t} />
+            </View>
+          ) : null}
+          {candidate.isSpotlight ? (
+            <View style={[styles.candidateSpotlight, { backgroundColor: colors.primary }]}>
+              <Feather name="star" size={12} color="#fff" />
+              <Text style={styles.candidateSpotlightText}>{t("dating.spotlightBadge")}</Text>
+            </View>
+          ) : null}
+          <Pressable
+            onPress={() =>
+              Alert.alert(t("dating.matchOptions"), undefined, [
+                { text: t("dating.report"), onPress: onReport },
+                { text: t("dating.block"), style: "destructive", onPress: onBlock },
+                { text: t("common.cancel"), style: "cancel" },
+              ])
+            }
+            accessibilityRole="button"
+            accessibilityLabel={t("dating.matchOptions")}
+            testID="dating-candidate-more"
+            style={[styles.photoMoreButton, { backgroundColor: "#0007" }]}
+          >
+            <Feather name="more-horizontal" size={21} color="#fff" />
+          </Pressable>
+        </>
+      ) : null}
+    </View>
+  );
+
   return (
-    <View>
-      <Animated.View
+    <Animated.View
         {...responder.panHandlers}
         style={[
           styles.candidateCard,
@@ -1096,134 +1206,36 @@ function CandidateCard({
           },
         ]}
       >
-        {photoUrls.length > 0 ? (
-          <Pressable
-            onPress={onOpenProfile}
-            accessibilityRole="button"
-            accessibilityLabel={t("dating.openProfile")}
-            testID="dating-candidate-open-profile"
-          >
-            <Image
-              source={{ uri: photoUrls[photoIndex] }}
-              style={[styles.candidatePhoto, { height: photoHeight }]}
-              contentFit="cover"
-              cachePolicy="memory-disk"
-            />
-          </Pressable>
-        ) : (
-          <Pressable
-            onPress={onOpenProfile}
-            accessibilityRole="button"
-            accessibilityLabel={t("dating.openProfile")}
-            testID="dating-candidate-open-profile"
-            style={[
-              styles.candidatePhotoPlaceholder,
-              { backgroundColor: colors.muted, height: photoHeight },
-            ]}
-          >
-            <Feather name="user" size={64} color={colors.mutedForeground} />
-          </Pressable>
-        )}
-        <LinearGradient
-          pointerEvents="none"
-          colors={["transparent", "rgba(12, 22, 16, 0.72)"]}
-          locations={[0.08, 1]}
-          style={[styles.candidatePhotoGradient, { height: Math.min(photoHeight * 0.34, 210) }]}
-        />
-        <View pointerEvents="none" style={styles.candidatePhotoSummary}>
-          <View style={styles.candidatePhotoIdentity}>
-            <Text style={styles.candidateNameOnPhoto} numberOfLines={1}>
-              {candidate.displayName}, {candidate.age}
-            </Text>
-            <Text style={styles.distanceOnPhoto}>
-              {t("dating.aboutDistance", { count: candidate.approximateDistanceKm })}
-            </Text>
-          </View>
-          {trustScore !== undefined && reviewCount !== undefined ? (
-            <View style={[styles.trustOverlay, { backgroundColor: colors.card }]}>
-              <DatingTrustScore score={trustScore} reviewCount={reviewCount} t={t} />
-            </View>
-          ) : null}
-        </View>
-        {photoUrls.length > 1 ? (
-          <>
-            <View
-              style={[styles.photoPageDots, { top: photoHeight - 12 }]}
-              pointerEvents="none"
-            >
-              {photoUrls.map((_, index) => (
-                <View
-                  key={`${candidate.uid}-photo-dot-${index}`}
-                  style={[
-                    styles.photoPageDot,
-                    { opacity: index === photoIndex ? 1 : 0.45 },
-                  ]}
-                />
-              ))}
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t("dating.nextPhoto", {
-                current: photoIndex + 1,
-                total: photoUrls.length,
-              })}
-              testID="dating-candidate-next-photo"
-              onPress={() => setPhotoIndex((index) => (index + 1) % photoUrls.length)}
-              style={[styles.photoNextButton, { top: photoHeight / 2 - 19 }]}
-            >
-              <Feather name="chevron-right" size={21} color="#fff" />
-            </Pressable>
-          </>
-        ) : null}
-        {candidate.isSpotlight ? (
-          <View style={[styles.candidateSpotlight, { backgroundColor: colors.primary }]}>
-            <Feather name="star" size={12} color="#fff" />
-            <Text style={styles.candidateSpotlightText}>{t("dating.spotlightBadge")}</Text>
-          </View>
-        ) : null}
-        <Pressable
-          onPress={() =>
-            Alert.alert(t("dating.matchOptions"), undefined, [
-              { text: t("dating.report"), onPress: onReport },
-              { text: t("dating.block"), style: "destructive", onPress: onBlock },
-              { text: t("common.cancel"), style: "cancel" },
-            ])
-          }
-          accessibilityRole="button"
-          accessibilityLabel={t("dating.matchOptions")}
-          testID="dating-candidate-more"
-          style={[styles.photoMoreButton, { backgroundColor: "#0007" }]}
-        >
-          <Feather name="more-horizontal" size={21} color="#fff" />
-        </Pressable>
+        {renderPhoto(photoUrls[0], 0)}
         <View style={styles.candidateInfo}>
           {candidate.bio ? (
-            <Text style={[styles.candidateBio, { color: colors.mutedForeground }]} numberOfLines={3}>
+            <Text style={[styles.candidateBio, { color: colors.foreground }]}>
               {candidate.bio}
             </Text>
           ) : null}
-          {candidate.prompts?.[0] ? (
-            <View style={[styles.candidatePrompt, { backgroundColor: colors.muted }]}>
-              <Text style={[styles.candidatePromptQuestion, { color: colors.primary }]}>
-                {t(`dating.prompts.${candidate.prompts[0].questionId}`)}
-              </Text>
-              <Text style={[styles.candidatePromptAnswer, { color: colors.foreground }]} numberOfLines={2}>
-                {candidate.prompts[0].answer}
-              </Text>
-            </View>
-          ) : null}
           {candidate.interests.length > 0 ? (
             <View style={styles.interestRow}>
-              {candidate.interests.slice(0, 4).map((interest) => (
+              {candidate.interests.map((interest) => (
                 <Text key={interest} style={[styles.interestPill, { color: colors.foreground, backgroundColor: colors.muted }]}>
                   {interest}
                 </Text>
               ))}
             </View>
           ) : null}
+          {promptAnswers[0] ? renderPrompt(promptAnswers[0], 0) : null}
         </View>
-      </Animated.View>
-    </View>
+        {photoUrls.slice(1).map((photoUrl, index) => (
+          <React.Fragment key={`${candidate.uid}-additional-photo-${index + 1}`}>
+            {renderPhoto(photoUrl, index + 1)}
+            {promptAnswers[index + 1]
+              ? renderPrompt(promptAnswers[index + 1], index + 1)
+              : null}
+          </React.Fragment>
+        ))}
+        {promptAnswers.slice(Math.max(1, photoUrls.length)).map((prompt, index) =>
+          renderPrompt(prompt, Math.max(1, photoUrls.length) + index),
+        )}
+    </Animated.View>
   );
 }
 
@@ -1822,19 +1834,16 @@ const styles = StyleSheet.create({
   permissionCard: { borderWidth: 1, borderRadius: 22, padding: 20, gap: 10, alignItems: "flex-start" },
   errorText: { fontFamily: "Inter_500Medium", fontSize: 13, lineHeight: 18 },
   cardPlaceholder: { minHeight: 260, borderRadius: 24, borderWidth: 1, borderStyle: "dashed", alignItems: "center", justifyContent: "center", padding: 24, gap: 12 },
-  candidateCard: { borderRadius: 23, overflow: "hidden" },
-  candidatePhoto: { width: "100%", height: 270, borderRadius: 24 },
-  candidatePhotoPlaceholder: { width: "100%", height: 270, borderRadius: 24, alignItems: "center", justifyContent: "center" },
+  candidateCard: { borderRadius: 23, overflow: "visible" },
+  candidatePhotoFrame: { position: "relative", width: "100%", borderRadius: 24, overflow: "hidden" },
+  candidatePhoto: { width: "100%", height: 270 },
+  candidatePhotoPlaceholder: { width: "100%", height: 270, alignItems: "center", justifyContent: "center" },
   candidatePhotoGradient: { position: "absolute", left: 0, right: 0, bottom: 0 },
-  candidatePhotoSummary: { position: "absolute", left: 15, right: 14, bottom: 16, flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 10 },
-  candidatePhotoIdentity: { flex: 1, paddingBottom: 2 },
+  candidatePhotoIdentity: { position: "absolute", left: 16, right: "44%", bottom: 16 },
   candidateNameOnPhoto: { color: "#fff", fontFamily: "PlayfairDisplay_400Regular", fontSize: 29, lineHeight: 34, textShadowColor: "#0008", textShadowRadius: 8, textShadowOffset: { width: 0, height: 2 } },
   distanceOnPhoto: { color: "#fff", fontFamily: "DMSans_500Medium", fontSize: 11, marginTop: 3, opacity: 0.94, textShadowColor: "#0008", textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 } },
-  trustOverlay: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 5, maxWidth: "55%" },
-  photoPageDots: { position: "absolute", top: 258, alignSelf: "center", flexDirection: "row", gap: 5, zIndex: 3 },
-  photoPageDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#fff" },
-  photoNextButton: { position: "absolute", top: 128, right: 20, zIndex: 4, width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: "#0007" },
-  candidateInfo: { paddingHorizontal: 3, paddingTop: 12, paddingBottom: 6, gap: 8 },
+  trustOverlay: { position: "absolute", right: 14, bottom: 14, zIndex: 5, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 6, maxWidth: "60%" },
+  candidateInfo: { paddingHorizontal: 3, paddingTop: 14, paddingBottom: 16, gap: 12 },
   candidateSpotlight: { position: "absolute", top: 20, right: 20, zIndex: 3, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6, flexDirection: "row", alignItems: "center", gap: 5 },
   candidateSpotlightText: { fontFamily: "Inter_600SemiBold", fontSize: 11, color: "#fff" },
   candidateBio: { fontFamily: "Inter_400Regular", fontSize: 14, lineHeight: 20 },

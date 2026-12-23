@@ -298,6 +298,8 @@ describe.skipIf(!hasDatabase)("Dating API flows (real database)", async () => {
         uid: uidB,
         displayName: "Dating race B",
         photoUrl: "https://example.com/b.jpg",
+        bio: "Bio from the main profile",
+        interests: ["Coffee", "Music"],
         pushToken: "dating-race-token-b",
       },
     ]);
@@ -320,6 +322,7 @@ describe.skipIf(!hasDatabase)("Dating API flows (real database)", async () => {
         uid: uidB,
         gender: "man",
         interestedIn: ["woman"],
+        bio: "Legacy Dating-only bio",
       },
     ]);
     const expiresAt = new Date(Date.now() + 20 * 60_000);
@@ -655,7 +658,12 @@ describe.skipIf(!hasDatabase)("Dating API flows (real database)", async () => {
       expect(candidates.status).toBe(200);
       expect(candidates.body).toEqual(
         expect.arrayContaining([
-          expect.objectContaining({ uid: uidB, approximateDistanceKm: 2 }),
+          expect.objectContaining({
+            uid: uidB,
+            approximateDistanceKm: 2,
+            bio: "Bio from the main profile",
+            interests: ["Coffee", "Music"],
+          }),
         ]),
       );
       const [coarsePresence] = await db
