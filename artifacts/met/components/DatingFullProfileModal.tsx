@@ -16,7 +16,12 @@ import { useColors } from "@/hooks/useColors";
 import { DatingTrustScore } from "@/components/DatingTrustScore";
 
 type Props = {
-  candidate: DatingCandidate;
+  candidate: Omit<
+    DatingCandidate,
+    "approximateDistanceKm" | "isSpotlight"
+  > & {
+    approximateDistanceKm?: number;
+  };
   trustScore?: number;
   reviewCount?: number;
   t: (key: string, options?: Record<string, unknown>) => string;
@@ -157,7 +162,7 @@ export function DatingFullProfileModal({
               <Text style={[styles.name, { color: colors.foreground }]}>
                 {candidate.displayName}, {candidate.age}
               </Text>
-              {!previewMode ? (
+              {!previewMode && candidate.approximateDistanceKm != null ? (
                 <Text style={[styles.distance, { color: colors.mutedForeground }]}>
                   {t("dating.aboutDistance", {
                     count: candidate.approximateDistanceKm,

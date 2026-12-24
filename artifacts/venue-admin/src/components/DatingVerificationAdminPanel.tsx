@@ -18,7 +18,7 @@ export default function DatingVerificationAdminPanel() {
           variant={reviewType === "photo" ? "default" : "outline"}
           onClick={() => setReviewType("photo")}
         >
-          Photo review
+          Selfie check
         </Button>
         <Button
           type="button"

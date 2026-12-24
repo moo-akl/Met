@@ -27,6 +27,7 @@ import {
 import { ScanFab } from "@/components/ScanFab";
 import { Avatar } from "@/components/Avatar";
 import { DatingQueryError } from "@/components/DatingQueryError";
+import { DatingFullProfileModal } from "@/components/DatingFullProfileModal";
 import { type RadarBlip, RadarView } from "@/components/RadarView";
 import { EmptyState } from "@/components/EmptyState";
 import { EncounterRow } from "@/components/EncounterRow";
@@ -121,6 +122,8 @@ function ConnectionsScreen() {
   const { isVisible, toggle: toggleVisibility } = useVisibility();
   const queryClient = useQueryClient();
   const [selectedDatingMatch, setSelectedDatingMatch] =
+    useState<DatingMatchItem | null>(null);
+  const [viewingDatingMatch, setViewingDatingMatch] =
     useState<DatingMatchItem | null>(null);
   const [reportingMatch, setReportingMatch] = useState<DatingMatchItem | null>(null);
   const [unmatchingUid, setUnmatchingUid] = useState<string | null>(null);
@@ -679,7 +682,8 @@ function ConnectionsScreen() {
                       match={match}
                       colors={colors}
                       t={t}
-                      onPress={() =>
+                      onViewProfile={() => setViewingDatingMatch(match)}
+                      onChatPress={() =>
                         router.push(
                           `/dating-chat/${encodeURIComponent(match.uid)}` as never,
                         )
@@ -915,6 +919,19 @@ function ConnectionsScreen() {
         }
       />
 
+      {viewingDatingMatch ? (
+        <DatingFullProfileModal
+          candidate={viewingDatingMatch}
+          trustScore={viewingDatingMatch.trustScore}
+          reviewCount={viewingDatingMatch.reviewCount}
+          t={t}
+          topInset={insets.top}
+          bottomInset={insets.bottom}
+          disabled={false}
+          onClose={() => setViewingDatingMatch(null)}
+        />
+      ) : null}
+
       {showingSocial ? <ScanFab onPress={handleScan} /> : null}
 
     </View>
@@ -925,32 +942,61 @@ function DatingMatchRow({
   match,
   colors,
   t,
-  onPress,
+  onViewProfile,
+  onChatPress,
   onMore,
   isBusy,
 }: {
   match: DatingMatchItem;
   colors: ReturnType<typeof useColors>;
   t: (k: string, opts?: Record<string, unknown>) => string;
-  onPress: () => void;
+  onViewProfile: () => void;
+  onChatPress: () => void;
   onMore: () => void;
   isBusy: boolean;
 }) {
   return (
     <View style={[styles.row, { minHeight: 68 }]}>
-      <Avatar uri={match.photoUrl} size={50} />
       <Pressable
-        onPress={onPress}
+        onPress={onViewProfile}
+        accessibilityRole="button"
+        accessibilityLabel={t("dating.openProfile")}
+        testID={`dating-match-profile-${match.uid}`}
+        style={({ pressed }) => [
+          styles.matchProfileArea,
+          { opacity: pressed ? 0.72 : 1 },
+        ]}
+      >
+        <Avatar uri={match.photoUrl} size={50} />
+        <View style={styles.body}>
+          <Text style={[styles.name, { color: colors.foreground }]} numberOfLines={1}>
+            {match.displayName}, {match.age}
+          </Text>
+          <View style={styles.matchMeta}>
+            <Text
+              style={[styles.mutedPreview, { color: colors.mutedForeground }]}
+              numberOfLines={1}
+            >
+              {t("dating.mutualMatch")}
+            </Text>
+            <TrustScoreBadge
+              score={match.trustScore}
+              size="sm"
+              showScore
+              showTierLabel={false}
+            />
+          </View>
+        </View>
+      </Pressable>
+      <Pressable
+        onPress={onChatPress}
         accessibilityRole="button"
         accessibilityLabel={t("dating.chat")}
-        style={({ pressed }) => [styles.body, { opacity: pressed ? 0.72 : 1 }]}
+        testID={`dating-match-chat-${match.uid}`}
+        hitSlop={8}
+        style={styles.datingMatchMore}
       >
-        <Text style={[styles.name, { color: colors.foreground }]} numberOfLines={1}>
-          {match.displayName}, {match.age}
-        </Text>
-        <Text style={[styles.mutedPreview, { color: colors.mutedForeground }]} numberOfLines={1}>
-          {t("dating.mutualMatch")}
-        </Text>
+        <Feather name="message-circle" size={20} color={colors.primary} />
       </Pressable>
       <Pressable
         onPress={onMore}
@@ -1392,6 +1438,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   datingMatchMore: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
+  matchProfileArea: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
+  matchMeta: { flexDirection: "row", alignItems: "center", gap: 8 },
   body: { flex: 1, gap: 4 },
   topLine: {
     flexDirection: "row",

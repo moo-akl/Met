@@ -2,6 +2,7 @@ import React from "react";
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
 
 var mockSubmitId: jest.Mock;
+var mockLaunchIdLibrary: jest.Mock;
 var mockGovernmentIdState: {
   status: string;
   canSubmit: boolean;
@@ -56,13 +57,7 @@ jest.mock("@expo/vector-icons", () => ({ Feather: () => null }));
 jest.mock("@/lib/i18n", () => ({ useT: () => ({ t: (key: string) => key }) }));
 
 jest.mock("expo-image-picker", () => ({
-  CameraType: { back: "back" },
-  MediaTypeOptions: { Images: "Images" },
-  requestCameraPermissionsAsync: jest.fn().mockResolvedValue({ granted: true }),
-  launchCameraAsync: jest.fn().mockResolvedValue({
-    canceled: false,
-    assets: [{ uri: "file://captured-id.jpg" }],
-  }),
+  launchImageLibraryAsync: (...args: unknown[]) => mockLaunchIdLibrary(...args),
 }));
 
 jest.mock("expo-image-manipulator", () => ({
@@ -77,7 +72,34 @@ jest.mock("expo-file-system/legacy", () => ({
   deleteAsync: jest.fn().mockResolvedValue(undefined),
 }));
 
-import * as ImagePicker from "expo-image-picker";
+jest.mock("../DatingVerificationCameraModal", () => {
+  const React = require("react");
+  const { Pressable, View } = require("react-native");
+  return {
+    DatingVerificationCameraModal: ({
+      visible,
+      facing,
+      frame,
+      onCapture,
+    }: {
+      visible: boolean;
+      facing: string;
+      frame: string;
+      onCapture: (uri: string) => Promise<void>;
+    }) =>
+      visible
+        ? React.createElement(
+            View,
+            { testID: `verification-camera-frame-${frame}`, accessibilityLabel: facing },
+            React.createElement(Pressable, {
+              testID: "verification-camera-shutter",
+              onPress: () => void onCapture("file://captured-id.jpg"),
+            }),
+          )
+        : null,
+  };
+});
+
 import { DatingGovernmentIdVerificationCard } from "../DatingGovernmentIdVerificationCard";
 
 const colors = {
@@ -96,6 +118,10 @@ const colors = {
 
 describe("DatingGovernmentIdVerificationCard", () => {
   beforeEach(() => {
+    mockLaunchIdLibrary = jest.fn().mockResolvedValue({
+      canceled: false,
+      assets: [{ uri: "file://selected-id.jpg" }],
+    });
     mockSubmitId = jest.fn().mockResolvedValue({
       status: "pending",
       canSubmit: false,
@@ -115,7 +141,7 @@ describe("DatingGovernmentIdVerificationCard", () => {
     jest.clearAllMocks();
   });
 
-  it("requires consent and sends the captured image from the rear camera", async () => {
+  it("requires consent and captures the ID inside a rear-camera document frame", async () => {
     const screen = await render(
       <DatingGovernmentIdVerificationCard colors={colors} enabled />,
     );
@@ -140,15 +166,42 @@ describe("DatingGovernmentIdVerificationCard", () => {
     await fireEvent.press(
       screen.getByTestId("dating-government-id-verification-capture"),
     );
+    expect(
+      screen.getByTestId("verification-camera-frame-document").props
+        .accessibilityLabel,
+    ).toBe("back");
+    await fireEvent.press(screen.getByTestId("verification-camera-shutter"));
     await waitFor(() => expect(mockSubmitId).toHaveBeenCalledTimes(1));
-    expect(ImagePicker.launchCameraAsync).toHaveBeenCalledWith(
-      expect.objectContaining({ cameraType: "back" }),
-    );
     expect(mockSubmitId).toHaveBeenCalledWith({
       data: {
         base64: "aGVsbG8=".repeat(20),
         consent: true,
       },
     });
+  });
+
+  it("allows uploading a saved photo of the ID", async () => {
+    const screen = await render(
+      <DatingGovernmentIdVerificationCard colors={colors} enabled />,
+    );
+    await fireEvent.press(
+      screen.getByTestId("dating-government-id-verification-start"),
+    );
+    await fireEvent.press(
+      screen.getByTestId("dating-government-id-verification-consent"),
+    );
+    await fireEvent.press(
+      screen.getByTestId("dating-government-id-verification-upload"),
+    );
+
+    await waitFor(() => expect(mockSubmitId).toHaveBeenCalledWith({
+      data: {
+        base64: "aGVsbG8=".repeat(20),
+        consent: true,
+      },
+    }));
+    expect(mockLaunchIdLibrary).toHaveBeenCalledWith(
+      expect.objectContaining({ mediaTypes: ["images"] }),
+    );
   });
 });

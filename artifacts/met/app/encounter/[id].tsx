@@ -25,6 +25,7 @@ import { PrimaryButton } from "@/components/PrimaryButton";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { getStarColor } from "@/lib/rating";
 import { StarDisplay } from "@/components/ReputationRadar";
+import { TrustScoreBadge } from "@/components/TrustScoreBadge";
 import { useApp } from "@/contexts/AppContext";
 import { NotificationEncounterGate } from "@/components/NotificationEncounterGate";
 import { useColors } from "@/hooks/useColors";
@@ -101,6 +102,7 @@ function EncounterDetail() {
     hasEnough: boolean;
     averageRating?: number;
     communityStanding?: number;
+    trustScore?: number;
   } | null>(null);
   const [notificationEncounterState, setNotificationEncounterState] = useState<
     | { status: "idle" | "loading" | "unavailable" | "error" }
@@ -600,6 +602,20 @@ function EncounterDetail() {
               fallbackText={encounter.realName}
             />
           </View>
+
+          {preRevealStanding?.trustScore !== undefined ? (
+            <View
+              style={{ alignSelf: "flex-start" }}
+              testID="encounter-detail-trust-score"
+            >
+              <TrustScoreBadge
+                score={preRevealStanding.trustScore}
+                size="sm"
+                showScore
+                showTierLabel={false}
+              />
+            </View>
+          ) : null}
 
           <View style={styles.metaRow}>
             <Feather name="repeat" size={16} color={colors.primary} />

@@ -6,7 +6,6 @@ import React, { useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -23,6 +22,7 @@ import {
 } from "@workspace/api-client-react";
 import { useT } from "@/lib/i18n";
 import { type useColors } from "@/hooks/useColors";
+import { DatingVerificationCameraModal } from "@/components/DatingVerificationCameraModal";
 
 type Colors = ReturnType<typeof useColors>;
 
@@ -47,6 +47,7 @@ export function DatingGovernmentIdVerificationCard({
   const submitMutation = useSubmitDatingGovernmentIdVerification();
   const cancelMutation = useCancelDatingGovernmentIdVerification();
   const [modalOpen, setModalOpen] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [consentGiven, setConsentGiven] = useState(false);
   const [captureError, setCaptureError] = useState<string | null>(null);
 
@@ -76,73 +77,62 @@ export function DatingGovernmentIdVerificationCard({
     });
   };
 
-  const openCamera = async () => {
+  const openCamera = () => {
+    setCaptureError(null);
+    setCameraOpen(true);
+  };
+
+  const submitIdPhoto = async (uri: string) => {
+    let processedUri: string | null = null;
+    try {
+      const image = await ImageManipulator.manipulateAsync(
+        uri,
+        [{ resize: { width: 1400 } }],
+        {
+          compress: 0.68,
+          format: ImageManipulator.SaveFormat.JPEG,
+          base64: true,
+        },
+      );
+      processedUri = image.uri;
+      if (!image.base64) throw new Error("ID image encoding failed");
+
+      await submitMutation.mutateAsync({
+        data: { base64: image.base64, consent: true },
+      });
+      setCameraOpen(false);
+      setModalOpen(false);
+      setConsentGiven(false);
+      await refreshStatus();
+      Alert.alert(
+        t("dating.governmentIdVerificationSubmittedTitle"),
+        t("dating.governmentIdVerificationSubmittedBody"),
+      );
+    } catch {
+      setCameraOpen(false);
+      setCaptureError(t("dating.governmentIdVerificationCaptureFailed"));
+    } finally {
+      await Promise.all(
+        [uri, processedUri]
+          .filter((value): value is string => Boolean(value))
+          .map((value) =>
+            FileSystem.deleteAsync(value, { idempotent: true }).catch(() => {}),
+          ),
+      );
+    }
+  };
+
+  const chooseIdPhoto = async () => {
     setCaptureError(null);
     try {
-      const permission = await ImagePicker.requestCameraPermissionsAsync();
-      if (!permission.granted) {
-        Alert.alert(
-          t("dating.photoVerificationCameraPermissionTitle"),
-          t("dating.governmentIdVerificationCameraPermissionBody"),
-          !permission.canAskAgain
-            ? [
-                { text: t("common.cancel"), style: "cancel" },
-                {
-                  text: t("dating.photoVerificationOpenSettings"),
-                  onPress: () => void Linking.openSettings(),
-                },
-              ]
-            : [{ text: t("common.ok") }],
-        );
-        return;
-      }
-
-      const capture = await ImagePicker.launchCameraAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        cameraType: ImagePicker.CameraType.back,
+      const selection = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
         allowsEditing: false,
         base64: false,
-        quality: 0.85,
+        quality: 0.9,
       });
-      const asset = capture.canceled ? null : capture.assets?.[0];
-      if (!asset?.uri) return;
-
-      let processedUri: string | null = null;
-      try {
-        const image = await ImageManipulator.manipulateAsync(
-          asset.uri,
-          [{ resize: { width: 1400 } }],
-          {
-            compress: 0.68,
-            format: ImageManipulator.SaveFormat.JPEG,
-            base64: true,
-          },
-        );
-        processedUri = image.uri;
-        if (!image.base64) {
-          setCaptureError(t("dating.governmentIdVerificationCaptureFailed"));
-          return;
-        }
-
-        await submitMutation.mutateAsync({
-          data: { base64: image.base64, consent: true },
-        });
-        setModalOpen(false);
-        setConsentGiven(false);
-        await refreshStatus();
-        Alert.alert(
-          t("dating.governmentIdVerificationSubmittedTitle"),
-          t("dating.governmentIdVerificationSubmittedBody"),
-        );
-      } finally {
-        await Promise.all(
-          [asset.uri, processedUri]
-            .filter((uri): uri is string => Boolean(uri))
-            .map((uri) =>
-              FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {}),
-            ),
-        );
-      }
+      const asset = selection.canceled ? null : selection.assets?.[0];
+      if (asset?.uri) await submitIdPhoto(asset.uri);
     } catch {
       setCaptureError(t("dating.governmentIdVerificationCaptureFailed"));
     }
@@ -523,6 +513,35 @@ export function DatingGovernmentIdVerificationCard({
               )}
             </Pressable>
             <Pressable
+              onPress={() => void chooseIdPhoto()}
+              disabled={!consentGiven || submitMutation.isPending}
+              accessibilityRole="button"
+              testID="dating-government-id-verification-upload"
+              style={{
+                minHeight: 46,
+                borderRadius: 16,
+                borderWidth: 1,
+                borderColor: colors.border,
+                alignItems: "center",
+                justifyContent: "center",
+                opacity: consentGiven && !submitMutation.isPending ? 1 : 0.45,
+              }}
+            >
+              {submitMutation.isPending ? (
+                <ActivityIndicator color={colors.primary} />
+              ) : (
+                <Text
+                  style={{
+                    color: colors.foreground,
+                    fontFamily: "Inter_600SemiBold",
+                    fontSize: 14,
+                  }}
+                >
+                  {t("dating.governmentIdVerificationChoosePhoto")}
+                </Text>
+              )}
+            </Pressable>
+            <Pressable
               onPress={() => setModalOpen(false)}
               disabled={submitMutation.isPending}
               style={{ minHeight: 38, alignItems: "center", justifyContent: "center" }}
@@ -540,6 +559,23 @@ export function DatingGovernmentIdVerificationCard({
           </View>
         </View>
       </Modal>
+      <DatingVerificationCameraModal
+        visible={cameraOpen}
+        facing="back"
+        frame="document"
+        title={t("dating.governmentIdVerificationModalTitle")}
+        guide={t("dating.governmentIdVerificationDocumentFrameGuide")}
+        permissionTitle={t("dating.photoVerificationCameraPermissionTitle")}
+        permissionBody={t("dating.governmentIdVerificationCameraPermissionBody")}
+        requestPermissionLabel={t("dating.governmentIdVerificationOpenCamera")}
+        openSettingsLabel={t("dating.photoVerificationOpenSettings")}
+        captureLabel={t("dating.verificationCameraTakePhoto")}
+        captureErrorText={t("dating.governmentIdVerificationCaptureFailed")}
+        closeLabel={t("common.close")}
+        busy={submitMutation.isPending}
+        onClose={() => setCameraOpen(false)}
+        onCapture={submitIdPhoto}
+      />
     </>
   );
 }

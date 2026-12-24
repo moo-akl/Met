@@ -35,6 +35,7 @@ import {
   db,
   profilesTable,
   subscriptionsTable,
+  userStatsTable,
   userReportsTable,
 } from "@workspace/db";
 import { requireUid } from "../middlewares/requireUid";
@@ -2561,7 +2562,11 @@ router.get("/dating/matches", requireUid, async (req, res): Promise<void> => {
     peer_uid: string;
     display_name: string;
     photo_url: string | null;
+    bio: string | null;
+    interests: string[] | null;
     age: number;
+    trust_score: number | null;
+    review_count: number | null;
   }>(sql`
     SELECT
       match.uid_a,
@@ -2570,11 +2575,16 @@ router.get("/dating/matches", requireUid, async (req, res): Promise<void> => {
       CASE WHEN match.uid_a = ${uid} THEN match.uid_b ELSE match.uid_a END AS peer_uid,
       person.display_name,
       person.photo_url,
+      person.bio,
+      person.interests,
+      stats.trust_score,
+      stats.review_count,
       EXTRACT(YEAR FROM AGE(CURRENT_DATE, dating.birth_date))::int AS age
     FROM dating_matches match
     JOIN dating_profiles dating
       ON dating.uid = CASE WHEN match.uid_a = ${uid} THEN match.uid_b ELSE match.uid_a END
     JOIN profiles person ON person.uid = dating.uid
+    LEFT JOIN user_stats stats ON stats.user_uid = dating.uid
     WHERE match.status = 'active'
       AND (${uid} = match.uid_a OR ${uid} = match.uid_b)
       AND NOT EXISTS (
@@ -2642,15 +2652,38 @@ router.get("/dating/matches", requireUid, async (req, res): Promise<void> => {
     res.status(503).json({ message: "Matches are still syncing. Please retry." });
     return;
   }
-  const matchItems = visibleRows.map((row) => ({
-    uid: row.peer_uid,
-    displayName: row.display_name,
-    photoUrl: row.photo_url,
-    age: Number(row.age),
+  const profilesWithDetails = await addDatingCandidateDetails(
+    visibleRows.map((row) => ({
+      uid: row.peer_uid,
+      displayName: row.display_name,
+      photoUrl: row.photo_url,
+      bio: row.bio,
+      interests: row.interests ?? [],
+      age: Number(row.age),
+      approximateDistanceKm: 1,
+      isSpotlight: false,
+      matchedAt: row.matched_at,
+      trustScore: Number(row.trust_score ?? 100),
+      reviewCount: Number(row.review_count ?? 0),
+    })),
+  );
+  const matchItems = profilesWithDetails.map((profile) => ({
+    uid: profile.uid,
+    displayName: profile.displayName,
+    photoUrl: profile.photoUrl,
+    photoUrls: profile.photoUrls,
+    bio: profile.bio,
+    prompts: profile.prompts,
+    age: profile.age,
+    interests: profile.interests,
     matchedAt:
-      row.matched_at instanceof Date
-        ? row.matched_at.toISOString()
-        : new Date(row.matched_at).toISOString(),
+      profile.matchedAt instanceof Date
+        ? profile.matchedAt.toISOString()
+        : new Date(profile.matchedAt).toISOString(),
+    isPhotoVerified: profile.isPhotoVerified,
+    isGovernmentIdReviewed: profile.isGovernmentIdReviewed,
+    trustScore: profile.trustScore,
+    reviewCount: profile.reviewCount,
   }));
   res.json(GetDatingMatchesResponse.parse(matchItems));
 });

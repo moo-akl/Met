@@ -180,6 +180,7 @@ export const en = {
     photoVerificationConsent:
       "I agree to send this selfie to Met for manual review. I understand this does not verify a government ID or prove liveness, and the selfie is deleted after a decision.",
     photoVerificationOpenCamera: "Open front camera",
+    photoVerificationFaceFrameGuide: "Center your face inside the oval.",
     governmentIdVerificationTitle: "Government ID review",
     governmentIdVerificationDescription:
       "Submit a government ID for review to earn the ID-reviewed badge.",
@@ -216,6 +217,10 @@ export const en = {
     governmentIdVerificationCameraPermissionBody:
       "Allow camera access to photograph the front/photo page of your ID.",
     governmentIdVerificationOpenCamera: "Open back camera",
+    governmentIdVerificationChoosePhoto: "Upload an ID photo",
+    governmentIdVerificationDocumentFrameGuide:
+      "Fit the front of your ID inside the frame.",
+    verificationCameraTakePhoto: "Take photo",
     governmentIdVerificationBadge: "ID reviewed",
     profile: "Profile",
     matchOptions: "Match options",
@@ -902,8 +907,8 @@ export const en = {
     timeDay: "{{count}}d",
     timeWeek: "{{count}}w",
     recentSection: "Met List",
-    datingMatchesTab: "Dating matches",
-    encountersConnectionsTab: "Encounters & connections",
+    datingMatchesTab: "Matches",
+    encountersConnectionsTab: "Connections",
     datingMatchesLoadError: "Your Dating matches couldn't load.",
     connectionsSection: "Connections",
   },

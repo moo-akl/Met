@@ -547,12 +547,24 @@ export interface DatingMatchItem {
   displayName: string;
   /** @nullable */
   photoUrl: string | null;
+  photoUrls: string[];
+  /** @nullable */
+  bio: string | null;
+  /** @maxItems 3 */
+  prompts: DatingPromptAnswer[];
   /**
      * @minimum 18
      * @maximum 100
      */
   age: number;
+  interests: string[];
   matchedAt: string;
+  isPhotoVerified: boolean;
+  isGovernmentIdReviewed: boolean;
+  /** @minimum 0 */
+  trustScore: number;
+  /** @minimum 0 */
+  reviewCount: number;
 }
 
 export type DatingMatchesResponse = DatingMatchItem[];

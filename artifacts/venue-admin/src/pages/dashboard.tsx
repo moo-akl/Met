@@ -1641,7 +1641,7 @@ export default function Dashboard() {
               <Button variant={adminView === "content-reports" ? "secondary" : "ghost"} size="sm" onClick={() => setAdminView("content-reports")} data-testid="nav-content-reports" aria-current={adminView === "content-reports" ? "page" : undefined}>
                 <Flag className="mr-1.5 h-4 w-4" />Content Reports
               </Button>
-              <Button variant={adminView === "dating-photo-verification" ? "secondary" : "ghost"} size="sm" onClick={() => setAdminView("dating-photo-verification")} data-testid="nav-dating-photo-verification" aria-current={adminView === "dating-photo-verification" ? "page" : undefined}>
+              <Button variant={adminView === "dating-photo-verification" ? "secondary" : "ghost"} size="sm" onClick={() => setAdminView("dating-photo-verification")} data-testid="nav-dating-verification" aria-current={adminView === "dating-photo-verification" ? "page" : undefined}>
                 <UserCheck className="mr-1.5 h-4 w-4" />Dating Verification
               </Button>
               <Button variant={adminView === "intro-profiles" ? "secondary" : "ghost"} size="sm" onClick={() => setAdminView("intro-profiles")} data-testid="nav-intro-profiles" aria-current={adminView === "intro-profiles" ? "page" : undefined}>
@@ -2606,7 +2606,7 @@ export default function Dashboard() {
                 <div className="w-8 h-8 bg-primary text-primary-foreground rounded flex items-center justify-center">
                   <UserCheck className="w-4 h-4" />
                 </div>
-                Dating Photo Verification
+                Dating verification
               </div>
             </div>
             <div className="flex items-center gap-1">

@@ -1079,8 +1079,16 @@ export const UndoLatestDatingPassResponse = zod.object({
 /**
  * @summary List the authenticated user's mutual Dating matches
  */
+export const getDatingMatchesResponsePromptsItemAnswerMax = 240;
+
+export const getDatingMatchesResponsePromptsMax = 3;
+
 export const getDatingMatchesResponseAgeMin = 18;
 export const getDatingMatchesResponseAgeMax = 100;
+
+export const getDatingMatchesResponseTrustScoreMin = 0;
+
+export const getDatingMatchesResponseReviewCountMin = 0;
 
 
 
@@ -1088,8 +1096,19 @@ export const GetDatingMatchesResponseItem = zod.object({
   "uid": zod.string(),
   "displayName": zod.string(),
   "photoUrl": zod.string().nullable(),
+  "photoUrls": zod.array(zod.string()),
+  "bio": zod.string().nullable(),
+  "prompts": zod.array(zod.object({
+  "questionId": zod.enum(['lookingFor', 'aboutMe', 'perfectDay', 'smallJoy', 'greenFlag', 'askMeAbout']),
+  "answer": zod.string().min(1).max(getDatingMatchesResponsePromptsItemAnswerMax)
+})).max(getDatingMatchesResponsePromptsMax),
   "age": zod.number().int().min(getDatingMatchesResponseAgeMin).max(getDatingMatchesResponseAgeMax),
-  "matchedAt": zod.coerce.date()
+  "interests": zod.array(zod.string()),
+  "matchedAt": zod.coerce.date(),
+  "isPhotoVerified": zod.boolean(),
+  "isGovernmentIdReviewed": zod.boolean(),
+  "trustScore": zod.number().int().min(getDatingMatchesResponseTrustScoreMin),
+  "reviewCount": zod.number().int().min(getDatingMatchesResponseReviewCountMin)
 })
 export const GetDatingMatchesResponse = zod.array(GetDatingMatchesResponseItem)
 

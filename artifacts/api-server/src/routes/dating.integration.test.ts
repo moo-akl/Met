@@ -1101,12 +1101,44 @@ describe.skipIf(!hasDatabase)("Dating API flows (real database)", async () => {
     expect(firestoreState.documents.has(`chats/${chatId}`)).toBe(true);
     expect(firestoreState.chatDocumentCreateCount).toBe(1);
 
+    await db
+      .update(datingProfilesTable)
+      .set({
+        prompts: [
+          { questionId: "perfectDay", answer: "Coffee, a walk, and live music." },
+        ],
+      })
+      .where(eq(datingProfilesTable.uid, uidB));
+    await db.insert(userStatsTable).values({
+      userUid: uidB,
+      trustScore: 168,
+      reviewCount: 7,
+    });
+
     const [matchesA, matchesB] = await Promise.all([
       api().get("/api/dating/matches").set("x-test-uid", uidA),
       api().get("/api/dating/matches").set("x-test-uid", uidB),
     ]);
     expect(matchesA.status).toBe(200);
-    expect(matchesA.body).toMatchObject([{ uid: uidB, displayName: "Dating race B" }]);
+    expect(matchesA.body).toMatchObject([
+      {
+        uid: uidB,
+        displayName: "Dating race B",
+        photoUrls: ["https://example.com/b.jpg"],
+        bio: "Bio from the main profile",
+        prompts: [
+          {
+            questionId: "perfectDay",
+            answer: "Coffee, a walk, and live music.",
+          },
+        ],
+        interests: ["Coffee", "Music"],
+        trustScore: 168,
+        reviewCount: 7,
+        isPhotoVerified: false,
+        isGovernmentIdReviewed: false,
+      },
+    ]);
     expect(matchesB.status).toBe(200);
     expect(matchesB.body).toMatchObject([{ uid: uidA, displayName: "Dating race A" }]);
 
@@ -1720,6 +1752,9 @@ describe.skipIf(!hasDatabase)("Dating API flows (real database)", async () => {
     await db.insert(userStatsTable).values({
       userUid: uidB,
       trustScore: 73,
+    }).onConflictDoUpdate({
+      target: userStatsTable.userUid,
+      set: { trustScore: 73 },
     });
 
     const submit = () =>

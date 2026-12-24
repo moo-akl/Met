@@ -7522,13 +7522,38 @@ components:
           format: date-time
     DatingMatchItem:
       type: object
-      required: [uid, displayName, photoUrl, age, matchedAt]
+      required:
+        - uid
+        - displayName
+        - photoUrl
+        - photoUrls
+        - bio
+        - prompts
+        - age
+        - interests
+        - matchedAt
+        - isPhotoVerified
+        - isGovernmentIdReviewed
+        - trustScore
+        - reviewCount
       properties:
         uid: { type: string }
         displayName: { type: string }
         photoUrl: { type: ["string", "null"] }
+        photoUrls: { type: array, items: { type: string } }
+        bio: { type: ["string", "null"] }
+        prompts:
+          type: array
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/DatingPromptAnswer"
         age: { type: integer, minimum: 18, maximum: 100 }
+        interests: { type: array, items: { type: string } }
         matchedAt: { type: string, format: date-time }
+        isPhotoVerified: { type: boolean }
+        isGovernmentIdReviewed: { type: boolean }
+        trustScore: { type: integer, minimum: 0 }
+        reviewCount: { type: integer, minimum: 0 }
     DatingMatchesResponse:
       type: array
       items:

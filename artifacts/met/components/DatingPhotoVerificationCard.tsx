@@ -1,12 +1,10 @@
 import { Feather } from "@expo/vector-icons";
 import * as ImageManipulator from "expo-image-manipulator";
-import * as ImagePicker from "expo-image-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import React, { useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -23,6 +21,7 @@ import {
 } from "@workspace/api-client-react";
 import { useT } from "@/lib/i18n";
 import { type useColors } from "@/hooks/useColors";
+import { DatingVerificationCameraModal } from "@/components/DatingVerificationCameraModal";
 
 type Colors = ReturnType<typeof useColors>;
 
@@ -46,6 +45,7 @@ export function DatingPhotoVerificationCard({
   const submitMutation = useSubmitDatingPhotoVerification();
   const cancelMutation = useCancelDatingPhotoVerification();
   const [modalOpen, setModalOpen] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [consentGiven, setConsentGiven] = useState(false);
   const [captureError, setCaptureError] = useState<string | null>(null);
 
@@ -78,76 +78,48 @@ export function DatingPhotoVerificationCard({
     });
   };
 
-  const openCamera = async () => {
+  const openCamera = () => {
     setCaptureError(null);
+    setCameraOpen(true);
+  };
+
+  const submitSelfie = async (uri: string) => {
+    let processedUri: string | null = null;
     try {
-      const permission = await ImagePicker.requestCameraPermissionsAsync();
-      if (!permission.granted) {
-        const openSettings = !permission.canAskAgain;
-        Alert.alert(
-          t("dating.photoVerificationCameraPermissionTitle"),
-          t("dating.photoVerificationCameraPermissionBody"),
-          openSettings
-            ? [
-                { text: t("common.cancel"), style: "cancel" },
-                {
-                  text: t("dating.photoVerificationOpenSettings"),
-                  onPress: () => void Linking.openSettings(),
-                },
-              ]
-            : [{ text: t("common.ok") }],
-        );
-        return;
-      }
+      const selfie = await ImageManipulator.manipulateAsync(
+        uri,
+        [{ resize: { width: 1280 } }],
+        {
+          compress: 0.78,
+          format: ImageManipulator.SaveFormat.JPEG,
+          base64: true,
+        },
+      );
+      processedUri = selfie.uri;
+      if (!selfie.base64) throw new Error("Selfie encoding failed");
 
-      const capture = await ImagePicker.launchCameraAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        cameraType: ImagePicker.CameraType.front,
-        allowsEditing: false,
-        base64: false,
-        quality: 0.85,
+      await submitMutation.mutateAsync({
+        data: { base64: selfie.base64, consent: true },
       });
-      const asset = capture.canceled ? null : capture.assets?.[0];
-      if (!asset?.uri) return;
-
-      let processedUri: string | null = null;
-      try {
-        const selfie = await ImageManipulator.manipulateAsync(
-          asset.uri,
-          [{ resize: { width: 1280 } }],
-          {
-            compress: 0.78,
-            format: ImageManipulator.SaveFormat.JPEG,
-            base64: true,
-          },
-        );
-        processedUri = selfie.uri;
-        if (!selfie.base64) {
-          setCaptureError(t("dating.photoVerificationCaptureFailed"));
-          return;
-        }
-
-        await submitMutation.mutateAsync({
-          data: { base64: selfie.base64, consent: true },
-        });
-        setModalOpen(false);
-        setConsentGiven(false);
-        await refreshStatus();
-        Alert.alert(
-          t("dating.photoVerificationSubmittedTitle"),
-          t("dating.photoVerificationSubmittedBody"),
-        );
-      } finally {
-        await Promise.all(
-          [asset.uri, processedUri]
-            .filter((uri): uri is string => Boolean(uri))
-            .map((uri) =>
-              FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {}),
-            ),
-        );
-      }
+      setCameraOpen(false);
+      setModalOpen(false);
+      setConsentGiven(false);
+      await refreshStatus();
+      Alert.alert(
+        t("dating.photoVerificationSubmittedTitle"),
+        t("dating.photoVerificationSubmittedBody"),
+      );
     } catch {
+      setCameraOpen(false);
       setCaptureError(t("dating.photoVerificationCaptureFailed"));
+    } finally {
+      await Promise.all(
+        [uri, processedUri]
+          .filter((value): value is string => Boolean(value))
+          .map((value) =>
+            FileSystem.deleteAsync(value, { idempotent: true }).catch(() => {}),
+          ),
+      );
     }
   };
 
@@ -571,6 +543,23 @@ export function DatingPhotoVerificationCard({
           </View>
         </View>
       </Modal>
+      <DatingVerificationCameraModal
+        visible={cameraOpen}
+        facing="front"
+        frame="face"
+        title={t("dating.photoVerificationModalTitle")}
+        guide={t("dating.photoVerificationFaceFrameGuide")}
+        permissionTitle={t("dating.photoVerificationCameraPermissionTitle")}
+        permissionBody={t("dating.photoVerificationCameraPermissionBody")}
+        requestPermissionLabel={t("dating.photoVerificationOpenCamera")}
+        openSettingsLabel={t("dating.photoVerificationOpenSettings")}
+        captureLabel={t("profile.takePhoto")}
+        captureErrorText={t("dating.photoVerificationCaptureFailed")}
+        closeLabel={t("common.close")}
+        busy={submitMutation.isPending}
+        onClose={() => setCameraOpen(false)}
+        onCapture={submitSelfie}
+      />
     </>
   );
 }

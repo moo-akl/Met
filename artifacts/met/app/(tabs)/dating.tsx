@@ -231,7 +231,7 @@ function DatingScreen() {
   const likesYouQuery = useQuery({
     queryKey: [...DATING_LIKES_QUERY_KEY, authedUid],
     queryFn: () => getDatingLikes(),
-    enabled: canAccessLikesYou && !!coords && candidatesQuery.isSuccess,
+    enabled: canAccessLikesYou,
     staleTime: 30_000,
   });
   useEffect(() => {

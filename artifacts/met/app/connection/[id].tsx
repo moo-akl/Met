@@ -21,6 +21,7 @@ import { Avatar } from "@/components/Avatar";
 import { UserNameHeader } from "@/components/UserNameHeader";
 import { PhotoLightbox } from "@/components/PhotoLightbox";
 import { SocialChip } from "@/components/SocialChip";
+import { TrustScoreBadge } from "@/components/TrustScoreBadge";
 import { NotificationEncounterGate } from "@/components/NotificationEncounterGate";
 import { useApp } from "@/contexts/AppContext";
 import { useColors } from "@/hooks/useColors";
@@ -412,6 +413,14 @@ function ConnectionScreen() {
                 isSubscriber={peerStanding?.isSubscriber ?? false}
                 hasPhoto={!!(encounter?.photoUri && encounter.photoUri !== "")}
               />
+              {peerStanding ? (
+                <TrustScoreBadge
+                  score={peerStanding.trustScore}
+                  size="sm"
+                  showScore
+                  showTierLabel={false}
+                />
+              ) : null}
               {peerStanding?.meetingHostRating?.reviewCount &&
               peerStanding.meetingHostRating.averageRating != null ? (
                 <View

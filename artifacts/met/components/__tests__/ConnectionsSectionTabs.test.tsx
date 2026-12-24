@@ -22,9 +22,9 @@ function TestTabs() {
   return (
     <ConnectionsSectionTabs
       selected={selected}
-      datingLabel="Dating matches"
+      datingLabel="Matches"
       datingCount={2}
-      socialLabel="Encounters & connections"
+      socialLabel="Connections"
       socialCount={7}
       onSelect={setSelected}
     />
@@ -39,10 +39,8 @@ describe("ConnectionsSectionTabs", () => {
 
     expect(datingTab.props.accessibilityState).toEqual({ selected: false });
     expect(socialTab.props.accessibilityState).toEqual({ selected: true });
-    expect(datingTab.props.accessibilityLabel).toBe("Dating matches, 2");
-    expect(socialTab.props.accessibilityLabel).toBe(
-      "Encounters & connections, 7",
-    );
+    expect(datingTab.props.accessibilityLabel).toBe("Matches, 2");
+    expect(socialTab.props.accessibilityLabel).toBe("Connections, 7");
     expect(screen.getByTestId("connections-section-dating-icon")).toBeTruthy();
     expect(screen.getByTestId("connections-section-social-icon")).toBeTruthy();
   });
