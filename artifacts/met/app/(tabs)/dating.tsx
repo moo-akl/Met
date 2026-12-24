@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Image } from "expo-image";
 import {
   blockDatingUser,
@@ -97,6 +98,7 @@ function DatingScreen() {
   const [locationError, setLocationError] = useState<string | null>(null);
   const [isLocating, setIsLocating] = useState(false);
   const [profileSettingsOpen, setProfileSettingsOpen] = useState(false);
+  const [openDatingProfileOnOpen, setOpenDatingProfileOnOpen] = useState(false);
   const [openDatingSectionOnOpen, setOpenDatingSectionOnOpen] = useState(false);
   const [activeOverlay, setActiveOverlay] = useState<"likes" | "passes" | null>(
     null,
@@ -117,6 +119,7 @@ function DatingScreen() {
   const autoLocationAttemptedRef = useRef(false);
   const locationInFlightRef = useRef(false);
   const handledNotificationRouteRef = useRef<string | null>(null);
+  const datingSetupAttemptedUidRef = useRef<string | null>(null);
 
   useEffect(() => {
     const open = Array.isArray(routeParams.open)
@@ -168,6 +171,54 @@ function DatingScreen() {
     },
   });
   const datingProfile = profileQuery.data;
+
+  useEffect(() => {
+    if (
+      !authedUid ||
+      profileQuery.isPending ||
+      profileQuery.isError ||
+      !datingProfile ||
+      datingProfile.hasProfile ||
+      routeParams.open ||
+      routeParams.openSettings ||
+      routeParams.notificationStatus ||
+      datingSetupAttemptedUidRef.current === authedUid
+    ) {
+      return;
+    }
+
+    datingSetupAttemptedUidRef.current = authedUid;
+    let cancelled = false;
+    const key = `met:datingSetupSeen:v1:${authedUid}`;
+    void AsyncStorage.getItem(key)
+      .then(async (seen) => {
+        if (seen === "1" || cancelled) return;
+        await AsyncStorage.setItem(key, "1");
+        if (cancelled) return;
+        setOpenDatingSectionOnOpen(false);
+        setOpenDatingProfileOnOpen(true);
+        setProfileSettingsOpen(true);
+      })
+      .catch(() => {
+        // Still guide the user into setup if local storage is unavailable.
+        if (cancelled) return;
+        setOpenDatingSectionOnOpen(false);
+        setOpenDatingProfileOnOpen(true);
+        setProfileSettingsOpen(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    authedUid,
+    datingProfile,
+    profileQuery.isError,
+    profileQuery.isPending,
+    routeParams.notificationStatus,
+    routeParams.open,
+    routeParams.openSettings,
+  ]);
   const canAccessLikesYou = Boolean(
     authedUid &&
       datingProfile?.hasProfile &&
@@ -582,9 +633,10 @@ function DatingScreen() {
         visible={profileSettingsOpen}
         onClose={() => {
           setProfileSettingsOpen(false);
+          setOpenDatingProfileOnOpen(false);
           setOpenDatingSectionOnOpen(false);
         }}
-        openDatingProfileOnOpen
+        openDatingProfileOnOpen={openDatingProfileOnOpen}
         openDatingSectionOnOpen={openDatingSectionOnOpen}
       />
       {datingProfile?.hasProfile ? (
@@ -630,7 +682,11 @@ function DatingScreen() {
               {t("dating.setupBody")}
             </Text>
             <Pressable
-              onPress={() => setProfileSettingsOpen(true)}
+              onPress={() => {
+                setOpenDatingSectionOnOpen(false);
+                setOpenDatingProfileOnOpen(true);
+                setProfileSettingsOpen(true);
+              }}
               style={[styles.primaryButton, { backgroundColor: colors.primary }]}
               accessibilityRole="button"
               testID="dating-open-profile-settings"

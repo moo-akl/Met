@@ -23,6 +23,8 @@ import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Avatar } from "@/components/Avatar";
+import { ActionSheet } from "@/components/ActionSheet";
+import { DatingFullProfileModal } from "@/components/DatingFullProfileModal";
 import { DatingQueryError } from "@/components/DatingQueryError";
 import { useApp } from "@/contexts/AppContext";
 import { useColors } from "@/hooks/useColors";
@@ -68,6 +70,8 @@ export default function DatingChatScreen() {
   const [text, setText] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [isUnmatching, setIsUnmatching] = useState(false);
+  const [chatOptionsOpen, setChatOptionsOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const myUid = authedUid ?? "";
 
@@ -231,7 +235,15 @@ export default function DatingChatScreen() {
         <Pressable onPress={() => router.back()} style={styles.headerButton} accessibilityLabel={t("common.back")}>
           <Feather name="arrow-left" size={22} color={colors.foreground} />
         </Pressable>
-        <Avatar uri={match.photoUrl} size={40} />
+        <Pressable
+          onPress={() => setProfileOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={t("dating.openProfile")}
+          testID="dating-chat-open-profile"
+          hitSlop={6}
+        >
+          <Avatar uri={match.photoUrl} size={40} />
+        </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={[styles.name, { color: colors.foreground }]} numberOfLines={1}>
             {match.displayName}
@@ -248,16 +260,17 @@ export default function DatingChatScreen() {
           <Feather name="users" size={20} color={colors.mutedForeground} />
         </Pressable>
         <Pressable
-          onPress={handleUnmatch}
+          onPress={() => setChatOptionsOpen(true)}
           disabled={isUnmatching}
           style={styles.headerButton}
           accessibilityRole="button"
-          accessibilityLabel={t("dating.unmatch")}
+          accessibilityLabel={t("chat.options")}
+          testID="dating-chat-options"
         >
           {isUnmatching ? (
-            <ActivityIndicator color={colors.destructive} size="small" />
+            <ActivityIndicator color={colors.primary} size="small" />
           ) : (
-            <Feather name="x-circle" size={20} color={colors.destructive} />
+            <Feather name="more-vertical" size={20} color={colors.foreground} />
           )}
         </Pressable>
       </View>
@@ -352,6 +365,59 @@ export default function DatingChatScreen() {
           )}
         </Pressable>
       </View>
+      <ActionSheet
+        visible={chatOptionsOpen}
+        onClose={() => setChatOptionsOpen(false)}
+        title={t("chat.options")}
+        actions={[
+          {
+            label: t("tabs.events.friendPlanTitle"),
+            icon: "lock",
+            onPress: () =>
+              router.push({
+                pathname: "/event-create",
+                params: {
+                  mode: "plan",
+                  inviteeUid: match.uid,
+                  inviteeName: match.displayName,
+                  inviteePhotoUrl: match.photoUrl ?? "",
+                },
+              } as never),
+          },
+          {
+            label: t("tabs.events.createHangout"),
+            icon: "users",
+            onPress: () =>
+              router.push({
+                pathname: "/event-create",
+                params: {
+                  mode: "hangout",
+                  inviteeUid: match.uid,
+                  inviteeName: match.displayName,
+                  inviteePhotoUrl: match.photoUrl ?? "",
+                },
+              } as never),
+          },
+          {
+            label: t("dating.unmatch"),
+            icon: "x-circle",
+            destructive: true,
+            onPress: handleUnmatch,
+          },
+        ]}
+      />
+      {profileOpen ? (
+        <DatingFullProfileModal
+          candidate={match}
+          trustScore={match.trustScore}
+          reviewCount={match.reviewCount}
+          t={t}
+          topInset={insets.top}
+          bottomInset={insets.bottom}
+          disabled={false}
+          onClose={() => setProfileOpen(false)}
+        />
+      ) : null}
     </KeyboardAvoidingView>
   );
 }

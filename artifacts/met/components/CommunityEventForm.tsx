@@ -92,6 +92,7 @@ type Props = {
   mode: "create" | "edit";
   initial?: CommunityEventManageResponse;
   planKind?: "friends" | "hangout";
+  initialInvitees?: Array<{ id: string; name: string; imageUri?: string | null }>;
 };
 
 function defaultStart(): Date {
@@ -105,6 +106,7 @@ export default function CommunityEventForm({
   mode,
   initial,
   planKind = "friends",
+  initialInvitees = [],
 }: Props) {
   const isEditing = mode === "edit" && Boolean(initial);
   const planMode = true;
@@ -138,6 +140,22 @@ export default function CommunityEventForm({
     () => encounters.filter((encounter) => encounter.status === "connected"),
     [encounters],
   );
+  const invitePeople = useMemo(() => {
+    const people = new Map(
+      connections.map((connection) => [
+        connection.id,
+        {
+          id: connection.id,
+          name: connection.realName,
+          imageUri: connection.photoUri,
+        },
+      ]),
+    );
+    for (const invitee of initialInvitees) {
+      if (!people.has(invitee.id)) people.set(invitee.id, invitee);
+    }
+    return [...people.values()];
+  }, [connections, initialInvitees]);
 
   const [title, setTitle] = useState(initial?.title ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
@@ -205,7 +223,8 @@ export default function CommunityEventForm({
   );
   const [invitePasscode, setInvitePasscode] = useState("");
   const [inviteeUids, setInviteeUids] = useState<string[]>(
-    initial?.inviteeUids ?? [],
+    initial?.inviteeUids ??
+      initialInvitees.map((invitee) => invitee.id),
   );
   const [selectedPlace, setSelectedPlace] = useState<EventLocationSearchResult | null>(() => {
     if (
@@ -1382,11 +1401,7 @@ export default function CommunityEventForm({
         <InvitePeopleSheet
           visible={showInviteePicker}
           title={t("tabs.events.inviteMatches")}
-          people={connections.map((connection) => ({
-            id: connection.id,
-            name: connection.realName,
-            imageUri: connection.photoUri,
-          }))}
+          people={invitePeople}
           selectedIds={inviteeUids}
           onChangeSelectedIds={(ids) => {
             setFieldErrors((current) => ({ ...current, audience: undefined }));

@@ -37,25 +37,48 @@ function formatDate(value: string): string {
   });
 }
 
-function notificationIcon(type: string | undefined): React.ComponentProps<typeof Feather>["name"] {
+function notificationPresentation(
+  data: Record<string, unknown>,
+  colors: ReturnType<typeof useColors>,
+): {
+  icon: React.ComponentProps<typeof Feather>["name"];
+  color: string;
+} {
+  const type = typeof data.type === "string" ? data.type : undefined;
+  if (type === "dating_like") return { icon: "heart", color: colors.destructive };
+  if (type === "dating_match") return { icon: "heart", color: colors.primary };
+  if (type === "dating_nearby") {
+    return { icon: "map-pin", color: colors.secondaryForeground };
+  }
+  if (type === "dating_photo_verification_decision") {
+    return { icon: "camera", color: colors.primary };
+  }
+  if (type === "dating_government_id_verification_decision") {
+    return { icon: "shield", color: colors.text };
+  }
+  if (type === "chat_message" && data.chatType === "dating") {
+    return { icon: "message-circle", color: colors.accent };
+  }
   if (
     type === "chat_message" ||
     type === "event_plan_message" ||
     type === "event_invitation"
   ) {
-    return type === "event_invitation" ? "mail" : "message-circle";
+    return {
+      icon: type === "event_invitation" ? "mail" : "message-circle",
+      color: colors.primary,
+    };
   }
   if (type?.startsWith("hangout_") || type === "event_reminder" || type === "venue_event_notification") {
-    return "calendar";
+    return { icon: "calendar", color: colors.secondaryForeground };
   }
   if (
     type === "reveal_accepted" ||
-    type === "reveal_request" ||
-    type === "dating_photo_verification_decision"
+    type === "reveal_request"
   ) {
-    return "heart";
+    return { icon: "heart", color: colors.primary };
   }
-  return "bell";
+  return { icon: "bell", color: colors.mutedForeground };
 }
 
 export default function NotificationsScreen() {
@@ -213,6 +236,10 @@ export default function NotificationsScreen() {
         >
           {items.map((item) => {
             const unread = !item.readAt;
+            const visual = notificationPresentation(
+              item.data as Record<string, unknown>,
+              colors,
+            );
             return (
               <Pressable
                 key={item.id}
@@ -229,11 +256,16 @@ export default function NotificationsScreen() {
                   },
                 ]}
               >
-                <View style={[styles.notificationIcon, { backgroundColor: colors.background }]}>
+                <View
+                  style={[
+                    styles.notificationIcon,
+                    { backgroundColor: `${visual.color}18` },
+                  ]}
+                >
                   <Feather
-                    name={notificationIcon(item.data.type)}
+                    name={visual.icon}
                     size={18}
-                    color={colors.primary}
+                    color={visual.color}
                   />
                 </View>
                 <View style={styles.notificationCopy}>

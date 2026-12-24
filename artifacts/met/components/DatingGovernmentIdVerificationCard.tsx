@@ -2,7 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import * as FileSystem from "expo-file-system/legacy";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -50,6 +50,14 @@ export function DatingGovernmentIdVerificationCard({
   const [cameraOpen, setCameraOpen] = useState(false);
   const [consentGiven, setConsentGiven] = useState(false);
   const [captureError, setCaptureError] = useState<string | null>(null);
+  const cameraOpenTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (cameraOpenTimer.current) clearTimeout(cameraOpenTimer.current);
+    },
+    [],
+  );
 
   const status = statusQuery.data?.status ?? "not_started";
   const busy =
@@ -79,7 +87,14 @@ export function DatingGovernmentIdVerificationCard({
 
   const openCamera = () => {
     setCaptureError(null);
-    setCameraOpen(true);
+    // Close the consent modal first so Android and iOS don't need to present
+    // the camera over two already-presented native modals.
+    setModalOpen(false);
+    if (cameraOpenTimer.current) clearTimeout(cameraOpenTimer.current);
+    cameraOpenTimer.current = setTimeout(() => {
+      setCameraOpen(true);
+      cameraOpenTimer.current = null;
+    }, 350);
   };
 
   const submitIdPhoto = async (uri: string) => {
@@ -111,6 +126,10 @@ export function DatingGovernmentIdVerificationCard({
     } catch {
       setCameraOpen(false);
       setCaptureError(t("dating.governmentIdVerificationCaptureFailed"));
+      cameraOpenTimer.current = setTimeout(() => {
+        setModalOpen(true);
+        cameraOpenTimer.current = null;
+      }, 350);
     } finally {
       await Promise.all(
         [uri, processedUri]

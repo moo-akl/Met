@@ -30,6 +30,7 @@ import {
   communityEventWelcomeNoteDeliveriesTable,
   communityEventsTable,
   db,
+  datingMatchesTable,
   eventAttendanceTable,
   eventAttendanceCorrectionsTable,
   profilesTable,
@@ -337,7 +338,8 @@ async function validateCommunityInvitees(
   const newInvitees = inviteeUids.filter((inviteeUid) => !existing.has(inviteeUid));
   if (newInvitees.length === 0) return true;
 
-  const connections = await db
+  const [connections, datingMatches] = await Promise.all([
+    db
     .select({
       senderUid: revealRequestsTable.senderUid,
       recipientUid: revealRequestsTable.recipientUid,
@@ -355,12 +357,35 @@ async function validateCommunityInvitees(
           inArray(revealRequestsTable.senderUid, newInvitees),
         ),
       ),
-    ));
+    )),
+    db
+      .select({
+        uidA: datingMatchesTable.uidA,
+        uidB: datingMatchesTable.uidB,
+      })
+      .from(datingMatchesTable)
+      .where(and(
+        eq(datingMatchesTable.status, "active"),
+        or(
+          and(
+            eq(datingMatchesTable.uidA, ownerUid),
+            inArray(datingMatchesTable.uidB, newInvitees),
+          ),
+          and(
+            eq(datingMatchesTable.uidB, ownerUid),
+            inArray(datingMatchesTable.uidA, newInvitees),
+          ),
+        ),
+      )),
+  ]);
   const connectedUids = new Set(
     connections.map(({ senderUid, recipientUid }) =>
       senderUid === ownerUid ? recipientUid : senderUid,
     ),
   );
+  for (const match of datingMatches) {
+    connectedUids.add(match.uidA === ownerUid ? match.uidB : match.uidA);
+  }
   return newInvitees.every((inviteeUid) => connectedUids.has(inviteeUid));
 }
 

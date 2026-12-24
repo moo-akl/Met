@@ -1353,6 +1353,36 @@ function ChatScreen() {
       undefined,
       [
         {
+          text: t("tabs.events.friendPlanTitle"),
+          onPress: () => {
+            if (!peerUid) return;
+            router.push({
+              pathname: "/event-create",
+              params: {
+                mode: "plan",
+                inviteeUid: peerUid,
+                inviteeName: peerName,
+                inviteePhotoUrl: peerPhoto ?? "",
+              },
+            } as never);
+          },
+        },
+        {
+          text: t("tabs.events.createHangout"),
+          onPress: () => {
+            if (!peerUid) return;
+            router.push({
+              pathname: "/event-create",
+              params: {
+                mode: "hangout",
+                inviteeUid: peerUid,
+                inviteeName: peerName,
+                inviteePhotoUrl: peerPhoto ?? "",
+              },
+            } as never);
+          },
+        },
+        {
           text: "We met in real life!",
           onPress: () => {
             if (!myUid || !peerUid) return;
@@ -1377,7 +1407,16 @@ function ChatScreen() {
         { text: t("common.cancel"), style: "cancel" },
       ],
     );
-  }, [handleClearHistory, handleDeleteConversation, myUid, peerUid, t]);
+  }, [
+    handleClearHistory,
+    handleDeleteConversation,
+    myUid,
+    peerName,
+    peerPhoto,
+    peerUid,
+    router,
+    t,
+  ]);
 
   const renderItem = useCallback(
     ({ item, index }: { item: ListItem; index: number }) => {

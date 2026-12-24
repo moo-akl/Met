@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as FileSystem from "expo-file-system/legacy";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -48,6 +48,14 @@ export function DatingPhotoVerificationCard({
   const [cameraOpen, setCameraOpen] = useState(false);
   const [consentGiven, setConsentGiven] = useState(false);
   const [captureError, setCaptureError] = useState<string | null>(null);
+  const cameraOpenTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (cameraOpenTimer.current) clearTimeout(cameraOpenTimer.current);
+    },
+    [],
+  );
 
   const status = statusQuery.data?.status ?? "not_started";
   const isPending =
@@ -80,7 +88,15 @@ export function DatingPhotoVerificationCard({
 
   const openCamera = () => {
     setCaptureError(null);
-    setCameraOpen(true);
+    // Dismiss the consent sheet before opening the native camera modal.
+    // Stacking two native modals can leave the camera button appearing inert,
+    // especially when this card is already inside the Settings modal.
+    setModalOpen(false);
+    if (cameraOpenTimer.current) clearTimeout(cameraOpenTimer.current);
+    cameraOpenTimer.current = setTimeout(() => {
+      setCameraOpen(true);
+      cameraOpenTimer.current = null;
+    }, 350);
   };
 
   const submitSelfie = async (uri: string) => {
@@ -112,6 +128,10 @@ export function DatingPhotoVerificationCard({
     } catch {
       setCameraOpen(false);
       setCaptureError(t("dating.photoVerificationCaptureFailed"));
+      cameraOpenTimer.current = setTimeout(() => {
+        setModalOpen(true);
+        cameraOpenTimer.current = null;
+      }, 350);
     } finally {
       await Promise.all(
         [uri, processedUri]

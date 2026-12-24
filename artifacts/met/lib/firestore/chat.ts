@@ -265,7 +265,7 @@ export async function sendMessage(
 
     await batch.commit();
 
-    api
+    void api
       .notifyChatMessage(
         { uid: fromUid },
         {
@@ -274,7 +274,18 @@ export async function sendMessage(
           chatPeerUid: fromUid,
         },
       )
-      .catch(() => {});
+      .then((result) => {
+        if (!result.sent && result.reason !== "no_token" && result.reason !== "preference_disabled") {
+          console.warn("[chat] message push was not accepted by the server", {
+            reason: result.reason,
+          });
+        }
+      })
+      .catch((error) => {
+        console.warn("[chat] message push request failed", {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      });
 
     // Increment message_count for the connection row so the server-side
     // quality threshold stays accurate. Fire-and-forget — never blocks UX.
