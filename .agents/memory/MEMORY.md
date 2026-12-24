@@ -64,9 +64,11 @@
 - [Hotspot QR strategy](hotspot-qr-strategy.md) — Support hotspot discovery plus venue-selected open or QR-only check-in rules.
 - [Venue guestbook policy](venue-guestbook-policy.md) — Lasting handwritten notes and visit photos; no expiry, but deletion/moderation still apply and photo checks fail closed.
 - [Verified Explorer eligibility](verified-explorer-policy.md) — Cumulative venue check-ins and positive meeting feedback; QR counts but is not required, and there is no weekly gate.
+- [Trust Score review credibility](trust-score-review-credibility.md) — Encounter reviews use a saved reviewer-credibility snapshot consistently for both Trust Score and community ratings; settings explain the idea, not exact point mechanics.
 - [Event invitation privacy](event-invitation-privacy.md) — Keep invite-only venue links shareable without exposing event details in public previews.
 - [Local reminder inbox timing](local-reminder-inbox.md) — Persist scheduled event reminders ahead of time, but hide them from the inbox until their fire time.
 - [Member activity creation quotas](member-activity-creation-quotas.md) — Free gets 5, Plus 20, and Pro unlimited combined member Plans, Hangouts, and Events monthly; joining stays unlimited.
+- [Dating likes entitlement](dating-likes-entitlement.md) — Only active Dating profiles on Plus or Pro can view who liked them; Free needs an upgrade path and private liker data must leave the client cache when access ends.
 - [Event plan conversations](event-plan-conversations.md) — Keep group conversations scoped to community events and separate from Firestore one-to-one chats.
 - [Hangout plan visibility](hangout-plan-visibility.md) — Separate private friend plans from public Hangouts; share private links through the native share sheet, not social APIs.
 - [Event map pin visibility](event-map-pins.md) — show public items broadly, private items only to authorized viewers, and expire pins at the event end.

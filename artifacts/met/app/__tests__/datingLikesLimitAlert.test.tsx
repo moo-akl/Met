@@ -213,6 +213,7 @@ beforeEach(() => {
   mockProfileQuery = makeProfile();
   mockQueryClient = {
     invalidateQueries: jest.fn().mockResolvedValue(undefined),
+    removeQueries: jest.fn(),
     setQueriesData: jest.fn(),
   };
   mockTranslate = (key, options = {}) => {

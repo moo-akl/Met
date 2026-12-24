@@ -20,8 +20,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ActionSheet } from "@/components/ActionSheet";
 import { AppHeader } from "@/components/AppHeader";
+import {
+  ConnectionsSectionTabs,
+  type ConnectionsSection,
+} from "@/components/ConnectionsSectionTabs";
 import { ScanFab } from "@/components/ScanFab";
 import { Avatar } from "@/components/Avatar";
+import { DatingQueryError } from "@/components/DatingQueryError";
 import { type RadarBlip, RadarView } from "@/components/RadarView";
 import { EmptyState } from "@/components/EmptyState";
 import { EncounterRow } from "@/components/EncounterRow";
@@ -45,6 +50,7 @@ import { useT } from "@/lib/i18n";
 import { api } from "@/lib/api/client";
 import { ensureMyCode } from "@/lib/referrals";
 import { visibleDiscoveryPeers } from "@/lib/discoveryVisibility";
+import { splitConnectionSections } from "@/lib/connectionSections";
 import { refreshDatingQueries } from "@/lib/datingQueries";
 import { runDatingUnmatchFlow } from "@/lib/datingUnmatch";
 import { subscribeToChatMeta } from "@/lib/firestore/chat";
@@ -119,6 +125,8 @@ function ConnectionsScreen() {
   const [reportingMatch, setReportingMatch] = useState<DatingMatchItem | null>(null);
   const [unmatchingUid, setUnmatchingUid] = useState<string | null>(null);
   const [reportingUid, setReportingUid] = useState<string | null>(null);
+  const [activeSection, setActiveSection] =
+    useState<ConnectionsSection>("social");
   const datingMatchesQuery = useQuery({
     queryKey: getGetDatingMatchesQueryKey(),
     queryFn: () => getDatingMatches(),
@@ -134,6 +142,7 @@ function ConnectionsScreen() {
   );
 
   const webBot = Platform.OS === "web" ? 34 : 0;
+  const showingSocial = activeSection === "social";
 
   const handleInviteFriends = useCallback(async () => {
     if (!authedUid) return;
@@ -187,12 +196,15 @@ function ConnectionsScreen() {
     () => encounters.filter((e) => e.lastDistanceM <= rangeM).length,
     [encounters, rangeM],
   );
-  const animatedWithin = useCountUp(isVisible ? withinRange : 0, 700);
+  const animatedWithin = useCountUp(
+    isVisible && showingSocial ? withinRange : 0,
+    700,
+  );
 
   // "LIVE" pulse dot near BEACON ACTIVE — opacity loop.
   const livePulse = useRef(new Animated.Value(1)).current;
   useEffect(() => {
-    if (!isVisible) {
+    if (!isVisible || !showingSocial) {
       livePulse.setValue(1);
       return;
     }
@@ -214,7 +226,7 @@ function ConnectionsScreen() {
     );
     loop.start();
     return () => loop.stop();
-  }, [isVisible, livePulse]);
+  }, [isVisible, livePulse, showingSocial]);
 
   // Full list of non-connected encounters (for the Recent Encounters section).
   const recentEncounters = useMemo(() => {
@@ -248,7 +260,7 @@ function ConnectionsScreen() {
   const [tickerIdx, setTickerIdx] = useState(0);
   const tickerOpacity = useRef(new Animated.Value(1)).current;
   useEffect(() => {
-    if (recent.length === 0) return;
+    if (recent.length === 0 || !showingSocial) return;
     const id = setInterval(() => {
       setTickerIdx((i) => (i + 1) % recent.length);
       tickerOpacity.setValue(0);
@@ -259,7 +271,7 @@ function ConnectionsScreen() {
       }).start();
     }, 4000);
     return () => clearInterval(id);
-  }, [recent.length, tickerOpacity]);
+  }, [recent.length, tickerOpacity, showingSocial]);
 
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<ConnectionsSort>("recent");
@@ -282,16 +294,9 @@ function ConnectionsScreen() {
     saveConnectionsSort(next).catch(() => {});
   };
 
-  const connections = useMemo(
-    () => encounters.filter((e) => e.status === "connected"),
-    [encounters],
-  );
-  const datingMatches = useMemo(
-    () =>
-      (datingMatchesQuery.data ?? []).filter(
-        (match) => !connections.some((connection) => connection.id === match.uid),
-      ),
-    [connections, datingMatchesQuery.data],
+  const { datingMatches, connections } = useMemo(
+    () => splitConnectionSections(datingMatchesQuery.data ?? [], encounters),
+    [encounters, datingMatchesQuery.data],
   );
 
   const confirmUnmatch = useCallback(
@@ -452,8 +457,12 @@ function ConnectionsScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <AppHeader
         compact
-        title={`${t("appHeader.titleConnections")} (${connections.length})`}
-        visibility={{ isVisible, onToggle: toggleVisibility }}
+        title={t("connections.title")}
+        visibility={
+          showingSocial
+            ? { isVisible, onToggle: toggleVisibility }
+            : undefined
+        }
         actions={[
           {
             icon: "user-plus",
@@ -465,81 +474,104 @@ function ConnectionsScreen() {
             onPress: () => router.push("/plans" as never),
             accessibilityLabel: t("plans.openPlansA11y"),
           },
-          { icon: "sliders", onPress: () => setSortMenuOpen(true) },
+          ...(showingSocial
+            ? [{ icon: "sliders" as const, onPress: () => setSortMenuOpen(true) }]
+            : []),
         ]}
       />
 
+      <ConnectionsSectionTabs
+        selected={activeSection}
+        datingLabel={t("connections.datingMatchesTab")}
+        datingCount={datingMatches.length}
+        socialLabel={t("connections.encountersConnectionsTab")}
+        socialCount={recentEncounters.length + connections.length}
+        onSelect={setActiveSection}
+      />
+
       {/* Radar section: live proximity blips + encounter ticker */}
-      <View style={[styles.radarSection, { borderBottomColor: colors.border }]}>
-        <View style={styles.radarCompact}>
-          <View style={styles.radarStatusRow}>
-            {isVisible ? (
-              <Animated.View
-                style={[
-                  styles.liveDot,
-                  { backgroundColor: "#EF4444", opacity: livePulse },
-                ]}
-              />
-            ) : (
-              <View style={[styles.liveDot, { backgroundColor: colors.mutedForeground }]} />
-            )}
-            <Text
-              style={[
-                styles.radarLabel,
-                { color: isVisible ? colors.primary : colors.mutedForeground },
-              ]}
-            >
-              {isVisible ? t("home.beaconActive") : t("home.beaconOff")}
-            </Text>
-          </View>
-
-          {isVisible ? (
-            <>
-              <View style={styles.radarVisualRow}>
-                <RadarView size={140} blips={blips} />
-              </View>
-
-              <Text style={[styles.radarHeadline, { color: colors.foreground }]}>
-                <Text style={{ color: colors.primary }}>{animatedWithin}</Text>{" "}
-                {t("home.peopleWithinSuffix", {
-                  label: t(withinRange === 1 ? "home.person" : "home.people"),
-                  m: rangeM,
-                })}
-              </Text>
-
-              {recent.length > 0 ? (
+      {showingSocial ? (
+        <View style={[styles.radarSection, { borderBottomColor: colors.border }]}>
+          <View style={styles.radarCompact}>
+            <View style={styles.radarStatusRow}>
+              {isVisible ? (
                 <Animated.View
                   style={[
-                    styles.tickerRow,
-                    {
-                      backgroundColor: "transparent",
-                      borderColor: colors.border,
-                      opacity: tickerOpacity,
-                    },
+                    styles.liveDot,
+                    { backgroundColor: "#EF4444", opacity: livePulse },
                   ]}
-                >
-                  <Avatar
-                    uri={recent[Math.min(tickerIdx, recent.length - 1)].photoUri}
-                    size={26}
-                  />
-                  <Text
-                    numberOfLines={1}
-                    style={[styles.tickerText, { color: colors.foreground }]}
-                  >
-                    {tickerLine(recent[Math.min(tickerIdx, recent.length - 1)], t)}
-                  </Text>
-                </Animated.View>
-              ) : null}
-            </>
-          ) : (
-            <Text style={[styles.radarSub, { color: colors.mutedForeground }]}>
-              {t("home.invisibleSub")}
-            </Text>
-          )}
-        </View>
-      </View>
+                />
+              ) : (
+                <View
+                  style={[
+                    styles.liveDot,
+                    { backgroundColor: colors.mutedForeground },
+                  ]}
+                />
+              )}
+              <Text
+                style={[
+                  styles.radarLabel,
+                  { color: isVisible ? colors.primary : colors.mutedForeground },
+                ]}
+              >
+                {isVisible ? t("home.beaconActive") : t("home.beaconOff")}
+              </Text>
+            </View>
 
-      {connections.length > 0 ? (
+            {isVisible ? (
+              <>
+                <View style={styles.radarVisualRow}>
+                  <RadarView size={140} blips={blips} />
+                </View>
+
+                <Text
+                  style={[styles.radarHeadline, { color: colors.foreground }]}
+                >
+                  <Text style={{ color: colors.primary }}>{animatedWithin}</Text>{" "}
+                  {t("home.peopleWithinSuffix", {
+                    label: t(withinRange === 1 ? "home.person" : "home.people"),
+                    m: rangeM,
+                  })}
+                </Text>
+
+                {recent.length > 0 ? (
+                  <Animated.View
+                    style={[
+                      styles.tickerRow,
+                      {
+                        backgroundColor: "transparent",
+                        borderColor: colors.border,
+                        opacity: tickerOpacity,
+                      },
+                    ]}
+                  >
+                    <Avatar
+                      uri={recent[Math.min(tickerIdx, recent.length - 1)].photoUri}
+                      size={26}
+                    />
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.tickerText, { color: colors.foreground }]}
+                    >
+                      {tickerLine(
+                        recent[Math.min(tickerIdx, recent.length - 1)],
+                        t,
+                      )}
+                    </Text>
+                  </Animated.View>
+                ) : null}
+              </>
+            ) : (
+              <Text style={[styles.radarSub, { color: colors.mutedForeground }]}>
+                {t("home.invisibleSub")}
+              </Text>
+            )}
+          </View>
+        </View>
+      ) : null}
+
+      {showingSocial && connections.length > 0 ? (
         <View style={styles.searchWrap}>
           <View
             style={[
@@ -586,7 +618,7 @@ function ConnectionsScreen() {
         </View>
       ) : null}
 
-      {availableTags.length > 0 ? (
+      {showingSocial && availableTags.length > 0 ? (
         <ScrollView
           horizontal
           style={styles.tagsScroll}
@@ -612,136 +644,192 @@ function ConnectionsScreen() {
       ) : null}
 
       <View style={styles.listWrapper}>
-      <ScrollView
-        contentContainerStyle={{
-          paddingTop: 8,
-          paddingBottom: insets.bottom + webBot + 100,
-          paddingHorizontal: 20,
-        }}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        {datingMatches.length > 0 ? (
-          <View style={{ marginBottom: 18 }}>
-            <Text style={[styles.sectionTitle, { color: colors.foreground, marginBottom: 8 }]}>
-              {t("dating.matches")}
-            </Text>
-            <View style={styles.list}>
-              {datingMatches.map((match, idx) => (
-                <View key={match.uid}>
-                  <DatingMatchRow
-                    match={match}
-                    colors={colors}
-                    t={t}
-                    onPress={() =>
-                      router.push(`/dating-chat/${encodeURIComponent(match.uid)}` as never)
-                    }
-                    onMore={() => setSelectedDatingMatch(match)}
-                    isBusy={unmatchingUid === match.uid || reportingUid === match.uid}
-                  />
-                  {idx < datingMatches.length - 1 ? (
-                    <View style={[styles.separator, { backgroundColor: colors.border }]} />
-                  ) : null}
-                </View>
-              ))}
-            </View>
-          </View>
-        ) : null}
-
-        {recentEncounters.length > 0 ? (
-          <View style={{ marginBottom: 20 }}>
-            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
-              {t("connections.recentSection")}
-            </Text>
-            <View style={styles.list}>
-              {recentEncounters.map((e, idx) => (
-                <View key={e.id}>
-                  <EncounterRow encounter={e} />
-                  {idx < recentEncounters.length - 1 ? (
-                    <View style={[styles.separator, { backgroundColor: colors.border }]} />
-                  ) : null}
-                </View>
-              ))}
-            </View>
-          </View>
-        ) : null}
-
-        {recentEncounters.length > 0 && connections.length > 0 ? (
-          <View style={styles.sectionSplit}>
-            <View style={[styles.sectionSplitLine, { backgroundColor: colors.border }]} />
-            <Text style={[styles.sectionSplitLabel, { color: colors.foreground }]}>
-              {t("connections.connectionsSection")}
-            </Text>
-            <View style={[styles.sectionSplitLine, { backgroundColor: colors.border }]} />
-          </View>
-        ) : null}
-
-        {connections.length === 0 ? (
-          // Brand-new user (no encounters at all) → big visual welcome.
-          // Active user with encounters but no connections yet → slim
-          // contextual hint that they just need someone to reveal back.
-          encounters.length === 0 && recentEncounters.length === 0 ? (
-            <WelcomeEmptyState
-              title={t("connections.welcomeTitle")}
-              description={t("connections.welcomeDesc")}
-              hintIcon="send"
-              hint={t("connections.welcomeHint")}
-            />
-          ) : (
-            <EmptyState
-              icon="message-circle"
-              title={t("connections.emptyTitle")}
-              description={t("connections.emptySub")}
-            />
-          )
-        ) : sorted.length === 0 ? (
-          <EmptyState
-            icon="search"
-            title={t("connections.noMatchesTitle")}
-            description={
-              activeTag
-                ? t("connections.noMatchesByTag", {
-                    tag: activeTag,
-                    andQuery: query.trim()
-                      ? t("connections.matchingQuerySuffix", {
-                          query: query.trim(),
-                        })
-                      : "",
-                  })
-                : t("connections.noMatchesByQuery", { query: query.trim() })
-            }
-          />
-        ) : (
-          <View style={styles.list}>
-            {groups.map((group) => (
-              <View key={group.key} style={{ gap: 0 }}>
-                {group.label ? (
-                  <Text
-                    style={[
-                      styles.groupHeader,
-                      { color: colors.primary },
-                    ]}
-                  >
-                    {group.label}
-                  </Text>
-                ) : null}
-                {group.items.map((c, idx) => (
-                  <ConnectionRow
-                    key={c.id}
-                    connection={c}
-                    myUid={authedUid ?? profile?.id}
-                    isLast={idx === group.items.length - 1}
-                    colors={colors}
-                    t={t}
-                    onPress={() => router.push(`/connection/${c.id}`)}
-                    onChatPress={() => router.push(`/chat/${c.id}`)}
-                  />
+        <ScrollView
+          contentContainerStyle={{
+            paddingTop: 8,
+            paddingBottom: insets.bottom + webBot + 100,
+            paddingHorizontal: 20,
+          }}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {activeSection === "dating" ? (
+            datingMatchesQuery.isPending && !datingMatchesQuery.data ? (
+              <View
+                style={styles.matchesLoading}
+                testID="connections-dating-matches-loading"
+              >
+                <ActivityIndicator color={colors.primary} />
+                <Text style={{ color: colors.mutedForeground }}>
+                  {t("common.loading")}
+                </Text>
+              </View>
+            ) : datingMatchesQuery.isError && !datingMatchesQuery.data ? (
+              <DatingQueryError
+                message={t("connections.datingMatchesLoadError")}
+                retryLabel={t("common.retry")}
+                onRetry={() => void datingMatchesQuery.refetch()}
+                testID="connections-dating-matches"
+              />
+            ) : datingMatches.length > 0 ? (
+              <View style={styles.list}>
+                {datingMatches.map((match, idx) => (
+                  <View key={match.uid}>
+                    <DatingMatchRow
+                      match={match}
+                      colors={colors}
+                      t={t}
+                      onPress={() =>
+                        router.push(
+                          `/dating-chat/${encodeURIComponent(match.uid)}` as never,
+                        )
+                      }
+                      onMore={() => setSelectedDatingMatch(match)}
+                      isBusy={
+                        unmatchingUid === match.uid ||
+                        reportingUid === match.uid
+                      }
+                    />
+                    {idx < datingMatches.length - 1 ? (
+                      <View
+                        style={[
+                          styles.separator,
+                          { backgroundColor: colors.border },
+                        ]}
+                      />
+                    ) : null}
+                  </View>
                 ))}
               </View>
-            ))}
-          </View>
-        )}
-      </ScrollView>
+            ) : (
+              <EmptyState
+                icon="heart"
+                title={t("connections.datingMatchesTab")}
+                description={t("dating.noMatches")}
+              />
+            )
+          ) : (
+            <>
+              {recentEncounters.length > 0 ? (
+                <View style={{ marginBottom: 20 }}>
+                  <Text
+                    style={[styles.sectionTitle, { color: colors.foreground }]}
+                  >
+                    {t("connections.recentSection")}
+                  </Text>
+                  <View style={styles.list}>
+                    {recentEncounters.map((e, idx) => (
+                      <View key={e.id}>
+                        <EncounterRow encounter={e} />
+                        {idx < recentEncounters.length - 1 ? (
+                          <View
+                            style={[
+                              styles.separator,
+                              { backgroundColor: colors.border },
+                            ]}
+                          />
+                        ) : null}
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              ) : null}
+
+              {recentEncounters.length > 0 && connections.length > 0 ? (
+                <View style={styles.sectionSplit}>
+                  <View
+                    style={[
+                      styles.sectionSplitLine,
+                      { backgroundColor: colors.border },
+                    ]}
+                  />
+                  <Text
+                    style={[
+                      styles.sectionSplitLabel,
+                      { color: colors.foreground },
+                    ]}
+                  >
+                    {t("connections.connectionsSection")}
+                  </Text>
+                  <View
+                    style={[
+                      styles.sectionSplitLine,
+                      { backgroundColor: colors.border },
+                    ]}
+                  />
+                </View>
+              ) : null}
+
+              {connections.length === 0 ? (
+                // Brand-new user (no encounters at all) → big visual welcome.
+                // Active user with encounters but no connections yet → slim
+                // contextual hint that they just need someone to reveal back.
+                encounters.length === 0 && recentEncounters.length === 0 ? (
+                  <WelcomeEmptyState
+                    title={t("connections.welcomeTitle")}
+                    description={t("connections.welcomeDesc")}
+                    hintIcon="send"
+                    hint={t("connections.welcomeHint")}
+                  />
+                ) : (
+                  <EmptyState
+                    icon="message-circle"
+                    title={t("connections.emptyTitle")}
+                    description={t("connections.emptySub")}
+                  />
+                )
+              ) : sorted.length === 0 ? (
+                <EmptyState
+                  icon="search"
+                  title={t("connections.noMatchesTitle")}
+                  description={
+                    activeTag
+                      ? t("connections.noMatchesByTag", {
+                          tag: activeTag,
+                          andQuery: query.trim()
+                            ? t("connections.matchingQuerySuffix", {
+                                query: query.trim(),
+                              })
+                            : "",
+                        })
+                      : t("connections.noMatchesByQuery", {
+                          query: query.trim(),
+                        })
+                  }
+                />
+              ) : (
+                <View style={styles.list}>
+                  {groups.map((group) => (
+                    <View key={group.key} style={{ gap: 0 }}>
+                      {group.label ? (
+                        <Text
+                          style={[
+                            styles.groupHeader,
+                            { color: colors.primary },
+                          ]}
+                        >
+                          {group.label}
+                        </Text>
+                      ) : null}
+                      {group.items.map((c, idx) => (
+                        <ConnectionRow
+                          key={c.id}
+                          connection={c}
+                          myUid={authedUid ?? profile?.id}
+                          isLast={idx === group.items.length - 1}
+                          colors={colors}
+                          t={t}
+                          onPress={() => router.push(`/connection/${c.id}`)}
+                          onChatPress={() => router.push(`/chat/${c.id}`)}
+                        />
+                      ))}
+                    </View>
+                  ))}
+                </View>
+              )}
+            </>
+          )}
+        </ScrollView>
       </View>
 
       <ActionSheet
@@ -827,7 +915,7 @@ function ConnectionsScreen() {
         }
       />
 
-      <ScanFab onPress={handleScan} />
+      {showingSocial ? <ScanFab onPress={handleScan} /> : null}
 
     </View>
   );
@@ -1148,6 +1236,13 @@ function TagPill({
 const styles = StyleSheet.create({
   container: { flex: 1 },
   listWrapper: { flex: 1 },
+  matchesLoading: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    paddingVertical: 28,
+  },
   radarSection: {
     paddingHorizontal: 20,
     paddingTop: 10,

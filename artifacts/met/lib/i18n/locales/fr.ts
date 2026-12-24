@@ -137,7 +137,7 @@ export const fr: LocaleTree = {
     photoVerifiedBadge: "Photo vérifiée",
     photoVerificationTitle: "Vérification des photos Rencontres",
     photoVerificationSettingsDescription:
-      "Un administrateur Met compare un selfie privé à vos photos Rencontres. Cela ne vérifie pas une pièce d’identité officielle et ne prouve pas que la photo est prise en direct. Cette vérification ne modifie pas votre score de confiance.",
+      "Un administrateur Met compare un selfie privé à vos photos Rencontres actuelles. Une comparaison approuvée et toujours valide contribue à votre score de confiance ; modifier vos photos Rencontres nécessite une nouvelle vérification. Cela ne vérifie pas une pièce d’identité officielle et ne prouve pas que la photo est prise en direct.",
     photoVerificationNotStarted: "Non vérifiée",
     photoVerificationPending: "En attente de vérification",
     photoVerificationApproved: "Photo vérifiée",
@@ -184,15 +184,19 @@ export const fr: LocaleTree = {
     previewProfileSub: "Voyez à quoi ressemble votre profil Dating pour les autres.",
     trustInfoTitle: "Qu’est-ce que le score de confiance ?",
     trustInfoSub: "Comment fonctionne votre réputation dans la communauté.",
-    trustInfoSummary: "Le score de confiance reflète votre réputation sur Met.",
+    trustInfoSummary:
+      "Le score de confiance aide la communauté à comprendre la fiabilité de vos interactions sur Met.",
     trustInfoCurrent: "Votre score est de {{score}} · avis enregistrés : {{count}}.",
     trustInfoCurrentTitle: "Votre score actuel",
     trustInfoBreakdown: "Positifs {{positive}} · neutres {{neutral}} · négatifs {{negative}}",
-    trustInfoNoReviews: "Sans avis, le score de départ est de 100.",
+    trustInfoNoReviews:
+      "Votre score se construira au fil des avis issus de rencontres réelles.",
     trustInfoCalculationTitle: "Comment est-il calculé ?",
-    trustInfoCalculation: "Il commence à 100 : une note de 4–5 étoiles ajoute 2 points, une note de 1–2 en retire 5 et une note de 3 ne change rien. Modifier un avis remplace son ancien score.",
+    trustInfoCalculation:
+      "Il reflète les avis issus de rencontres réelles et une comparaison photo approuvée et toujours valide. Les avis de personnes ayant une meilleure crédibilité dans la communauté ont davantage d’influence ; modifier un avis remplace sa version précédente.",
     trustInfoImproveTitle: "Comment l’améliorer",
-    trustInfoImprove: "Renforcez la confiance grâce à des échanges sincères et respectueux et à des avis positifs de personnes rencontrées.",
+    trustInfoImprove:
+      "Renforcez la confiance grâce à des échanges sincères et respectueux et à des avis réfléchis de personnes rencontrées. Gardez vos photos Rencontres à jour ; les modifier nécessite une nouvelle comparaison.",
     trustInfoVerifiedReviews: "Les avis sont acceptés après une rencontre enregistrée et une visite récente du même lieu.",
     locationDenied: "L’accès à la position est désactivé. Autorisez-le pour trouver des personnes à proximité.",
     setupTitle: "Créez votre profil Rencontres",
@@ -309,7 +313,7 @@ export const fr: LocaleTree = {
     likesResetAt: "Prochain like gratuit disponible à votre heure locale : {{time}}.",
     likesYou: "Vous avez plu à",
     likesYouEmpty: "Aucun nouveau like pour le moment.",
-    likesYouProHint: "Découvrez qui vous a liké avec Met Pro.",
+    likesYouPaidHint: "Découvrez qui vous a liké avec Met Plus ou Pro.",
     recentPasses: "Profils passés récemment",
     recentPassesEmpty: "Aucun profil récent à récupérer.",
     rewindsLeft: "Il vous reste {{count}} retours au cours des dernières 24 heures.",
@@ -850,6 +854,9 @@ export const fr: LocaleTree = {
     timeDay: "{{count}}j",
     timeWeek: "{{count}}sem",
     recentSection: "Liste des personnes rencontrées",
+    datingMatchesTab: "Matchs Dating",
+    encountersConnectionsTab: "Rencontres et connexions",
+    datingMatchesLoadError: "Impossible de charger vos matchs Dating.",
     connectionsSection: "Connexions",
   },
   requests: {
@@ -884,6 +891,9 @@ export const fr: LocaleTree = {
   profile: {
     title: "Profil",
     titleScreen: "Mon profil",
+    completionComplete: "Terminé",
+    completionIncomplete: "À compléter",
+    completionCount: "{{complete}} étapes sur {{total}} du profil terminées",
     yourPhoto: "Votre photo",
     name: "Nom",
     namePlaceholder: "Votre nom",

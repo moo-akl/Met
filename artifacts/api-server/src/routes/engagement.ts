@@ -36,6 +36,8 @@ import { z } from "zod/v4";
 import { VerifyVenueQrBody } from "@workspace/api-zod";
 import {
   calculateTrustScoreReviewStats,
+  calculateWeightedReviewAverage,
+  hasCurrentApprovedDatingPhotoReview,
   recalcUserRating,
 } from "../lib/reviewRecalc";
 import { getVerifiedExplorerStatuses } from "../lib/verifiedExplorer";
@@ -1868,6 +1870,15 @@ router.post(
     }
 
     const now = new Date();
+    // Snapshot the reviewer's current, fully recalculated credibility. The
+    // snapshot is replaced if this same review is edited later.
+    await recalcUserRating(reviewerUid);
+    const [reviewerStats] = await db
+      .select({ trustScore: userStatsTable.trustScore })
+      .from(userStatsTable)
+      .where(eq(userStatsTable.userUid, reviewerUid))
+      .limit(1);
+    const reviewerTrustScore = reviewerStats?.trustScore ?? 100;
 
     // ---------------------------------------------------------------------------
     // Upsert the review row
@@ -1878,6 +1889,7 @@ router.post(
         receiverUid,
         context,
         starRating,
+        reviewerTrustScore,
         vibeTags: sanitisedVibeTags,
       });
     } catch (err: unknown) {
@@ -1885,7 +1897,11 @@ router.post(
       if (msg.includes("reviews_reviewer_receiver_context_uniq")) {
         await db
           .update(reviewsTable)
-          .set({ starRating, vibeTags: sanitisedVibeTags })
+          .set({
+            starRating,
+            reviewerTrustScore,
+            vibeTags: sanitisedVibeTags,
+          })
           .where(
             and(
               eq(reviewsTable.reviewerUid, reviewerUid),
@@ -1952,7 +1968,7 @@ router.get(
       .select({
         starRating: reviewsTable.starRating,
         vibeTags: reviewsTable.vibeTags,
-        reviewerUid: reviewsTable.reviewerUid,
+        reviewerTrustScore: reviewsTable.reviewerTrustScore,
       })
       .from(reviewsTable)
       .where(
@@ -1969,20 +1985,8 @@ router.get(
     }
 
     // Weighted average rating using reviewer trust scores
-    let weightedSum = 0;
-    let weightTotal = 0;
-    for (const row of reviews) {
-      if (row.starRating === null) continue;
-      const [rStats] = await db
-        .select({ trustScore: userStatsTable.trustScore })
-        .from(userStatsTable)
-        .where(eq(userStatsTable.userUid, row.reviewerUid))
-        .limit(1);
-      const w = (rStats?.trustScore ?? 100) / 100;
-      weightedSum += row.starRating * w;
-      weightTotal += w;
-    }
-    const avgRating = weightTotal > 0 ? weightedSum / weightTotal : 0;
+    const { averageRating: avgRating } =
+      calculateWeightedReviewAverage(reviews);
     const communityStanding = avgRating > 0 ? ((avgRating - 1) / 4) * 100 : 0;
     const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -2039,7 +2043,7 @@ router.get(
     const reviews = await db
       .select({
         starRating: reviewsTable.starRating,
-        reviewerUid: reviewsTable.reviewerUid,
+        reviewerTrustScore: reviewsTable.reviewerTrustScore,
       })
       .from(reviewsTable)
       .where(
@@ -2115,20 +2119,8 @@ router.get(
       return;
     }
 
-    let weightedSum = 0;
-    let weightTotal = 0;
-    for (const row of reviews) {
-      if (row.starRating === null) continue;
-      const [rStats] = await db
-        .select({ trustScore: userStatsTable.trustScore })
-        .from(userStatsTable)
-        .where(eq(userStatsTable.userUid, row.reviewerUid))
-        .limit(1);
-      const w = (rStats?.trustScore ?? 100) / 100;
-      weightedSum += row.starRating * w;
-      weightTotal += w;
-    }
-    const avgRating = weightTotal > 0 ? weightedSum / weightTotal : 0;
+    const { averageRating: avgRating } =
+      calculateWeightedReviewAverage(reviews);
     const communityStanding = avgRating > 0 ? ((avgRating - 1) / 4) * 100 : 0;
     const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -2166,7 +2158,10 @@ router.get(
       .limit(1);
 
     const rawReviews = await db
-      .select({ starRating: reviewsTable.starRating })
+      .select({
+        starRating: reviewsTable.starRating,
+        reviewerTrustScore: reviewsTable.reviewerTrustScore,
+      })
       .from(reviewsTable)
       .where(
         and(
@@ -2174,8 +2169,11 @@ router.get(
           isNotNull(reviewsTable.starRating),
         ),
       );
+    const hasCurrentPhotoReview =
+      await hasCurrentApprovedDatingPhotoReview(uid);
     const trustStats = calculateTrustScoreReviewStats(
       Array.isArray(rawReviews) ? rawReviews : [],
+      hasCurrentPhotoReview,
     );
     if (stats && stats.trustScore !== trustStats.trustScore) {
       await db

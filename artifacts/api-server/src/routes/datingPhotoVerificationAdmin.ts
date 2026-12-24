@@ -1,5 +1,5 @@
 import { Router, type Request, type RequestHandler } from "express";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import {
@@ -16,6 +16,7 @@ import {
 import { adminStorage } from "../lib/firebaseAdmin";
 import { sendPushWithStatus } from "../lib/push";
 import { getDatingPushCopy } from "../lib/datingPushCopy";
+import { recalcUserRating } from "../lib/reviewRecalc";
 
 const DecisionBody = z
   .object({
@@ -294,43 +295,55 @@ export function createDatingPhotoVerificationAdminRouter(
       res.status(409).json({ message: "This request has already been decided." });
       return;
     }
-    if (parsed.data.decision === "approve") {
-      const current = await getDatingVerificationPhotoSet(row.uid);
-      if (
-        current.urls.length === 0 ||
-        current.fingerprint !== row.photoFingerprint
-      ) {
-        res.status(409).json({
-          message:
-            "The Dating photos changed after submission. Ask the user for a new selfie.",
-        });
-        return;
-      }
-    }
-
     const decidedAt = new Date();
-    const [updated] = await db
-      .update(datingPhotoVerificationRequestsTable)
-      .set({
-        status: parsed.data.decision === "approve" ? "approved" : "rejected",
-        decisionNote:
-          parsed.data.decision === "reject"
-            ? parsed.data.reason!.trim()
-            : parsed.data.reason?.trim() || null,
-        decidedBy: actorUid,
-        decidedAt,
-      })
-      .where(
-        and(
-          eq(datingPhotoVerificationRequestsTable.id, id),
-          eq(datingPhotoVerificationRequestsTable.status, "pending"),
-        ),
-      )
-      .returning({
-        id: datingPhotoVerificationRequestsTable.id,
-        evidenceObjectPath:
-          datingPhotoVerificationRequestsTable.evidenceObjectPath,
+    const decisionResult = await db.transaction(async (tx) => {
+      await tx.execute(sql`
+        SELECT pg_advisory_xact_lock(hashtextextended(${row.uid}, 0))
+      `);
+      if (parsed.data.decision === "approve") {
+        const current = await getDatingVerificationPhotoSet(row.uid);
+        if (
+          current.urls.length === 0 ||
+          current.fingerprint !== row.photoFingerprint
+        ) {
+          return { kind: "photos-changed" as const };
+        }
+      }
+      const [updated] = await tx
+        .update(datingPhotoVerificationRequestsTable)
+        .set({
+          status: parsed.data.decision === "approve" ? "approved" : "rejected",
+          decisionNote:
+            parsed.data.decision === "reject"
+              ? parsed.data.reason!.trim()
+              : parsed.data.reason?.trim() || null,
+          decidedBy: actorUid,
+          decidedAt,
+        })
+        .where(
+          and(
+            eq(datingPhotoVerificationRequestsTable.id, id),
+            eq(datingPhotoVerificationRequestsTable.status, "pending"),
+          ),
+        )
+        .returning({
+          id: datingPhotoVerificationRequestsTable.id,
+          evidenceObjectPath:
+            datingPhotoVerificationRequestsTable.evidenceObjectPath,
+        });
+      return updated
+        ? { kind: "decided" as const, updated }
+        : { kind: "already-decided" as const };
+    });
+    if (decisionResult.kind === "photos-changed") {
+      res.status(409).json({
+        message:
+          "The Dating photos changed after submission. Ask the user for a new selfie.",
       });
+      return;
+    }
+    const updated =
+      decisionResult.kind === "decided" ? decisionResult.updated : null;
     if (!updated) {
       res.status(409).json({ message: "This request has already been decided." });
       return;
@@ -348,6 +361,14 @@ export function createDatingPhotoVerificationAdminRouter(
           "Private Dating selfie deletion needs retry",
         );
       }
+    }
+    try {
+      await recalcUserRating(row.uid);
+    } catch (error) {
+      req.log?.error?.(
+        { error, requestId: id, uid: row.uid },
+        "Dating photo decision trust-score refresh failed",
+      );
     }
     try {
       const [recipient] = await db

@@ -117,6 +117,10 @@ jest.mock("@workspace/api-client-react", () => ({
   getGetCommunityEventCreationUsageQueryKey: () => ["community-event-creation-usage"],
   getGetVenueOwnerMeEventQueryKey: (...args: unknown[]) => ["venue-owner-event", ...args],
   getGetVenueOwnerMeEventsQueryKey: () => ["venue-owner-events"],
+  getGetVenueOwnerMeGuestsQueryKey: (...args: unknown[]) => [
+    "venue-owner-guests",
+    ...args,
+  ],
   getSearchEventLocationsQueryOptions: () => ({ queryKey: ["event-locations"] }),
   useCreateCommunityEvent: () => ({ mutate: mockCreateCommunityEvent, isPending: false }),
   useCreateCommunityEventInviteLink: () => ({ mutateAsync: jest.fn() }),

@@ -84,7 +84,8 @@ describe("event invitation sign-in and passcode flow", () => {
     expect(eventDetailsSource).toMatch(
       /activityInviteShareMessage[\s\S]*?inviter,[\s\S]*?title: event\.title/,
     );
-    expect(eventDetailsSource).toContain('Platform.OS === "ios"');
+    expect(eventDetailsSource).toContain("buildEventInviteShareContent(invitationMessage, shareUrl, shareTitle)");
+    expect(eventDetailsSource).toMatch(/await Share\.share\(/);
     expect(eventDetailsSource).not.toContain("versionedUrl");
     expect(communityEventSource).toContain("profile?.name?.trim()");
     expect(communityEventSource).toContain("link.url");

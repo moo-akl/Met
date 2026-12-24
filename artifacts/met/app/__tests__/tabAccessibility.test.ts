@@ -39,6 +39,7 @@ describe("main tab accessibility", () => {
   it.each([
     ["index", "tabs.home"],
     ["connections", "tabs.connections"],
+    ["dating", "tabs.dating"],
     ["events", "tabs.networks"],
     ["profile", "tabs.profile"],
   ])("uses the localized title for the %s spoken name", (routeName, titleKey) => {
@@ -53,11 +54,11 @@ describe("main tab accessibility", () => {
       (match) => match[1],
     );
     expect(routes.filter((route) => !["recent", "networks"].includes(route)))
-      .toEqual(["index", "connections", "events", "profile"]);
+      .toEqual(["index", "connections", "dating", "events", "profile"]);
 
     expect(getTabBlock("recent")).toMatch(/href:\s*null/);
     expect(getTabBlock("networks")).toMatch(/href:\s*null/);
-    for (const route of ["index", "connections", "events", "profile"]) {
+    for (const route of ["index", "connections", "dating", "events", "profile"]) {
       expect(getTabBlock(route)).not.toMatch(/tabBarButton\s*:/);
     }
   });

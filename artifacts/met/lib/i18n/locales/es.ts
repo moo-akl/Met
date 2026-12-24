@@ -137,7 +137,7 @@ export const es: LocaleTree = {
     photoVerifiedBadge: "Foto verificada",
     photoVerificationTitle: "Verificación de fotos de Citas",
     photoVerificationSettingsDescription:
-      "Un administrador de Met compara un selfie privado con tus fotos de Citas. No verifica un documento oficial ni demuestra que la foto sea en directo, y no cambia tu puntuación de confianza.",
+      "Un administrador de Met compara un selfie privado con tus fotos actuales de Citas. Una comparación aprobada y vigente contribuye a tu puntuación de confianza; si cambias tus fotos de Citas, necesitarás otra revisión. No verifica un documento oficial ni demuestra que la foto sea en directo.",
     photoVerificationNotStarted: "Sin verificar",
     photoVerificationPending: "Pendiente de revisión",
     photoVerificationApproved: "Foto verificada",
@@ -183,15 +183,19 @@ export const es: LocaleTree = {
     previewProfileSub: "Mira cómo ven tu perfil de citas los demás.",
     trustInfoTitle: "¿Qué es la puntuación de confianza?",
     trustInfoSub: "Cómo funciona tu reputación en la comunidad.",
-    trustInfoSummary: "La puntuación de confianza refleja tu reputación en Met.",
+    trustInfoSummary:
+      "La puntuación de confianza ayuda a la comunidad a entender la credibilidad de tus interacciones en Met.",
     trustInfoCurrent: "Tu puntuación es {{score}} · Reseñas registradas: {{count}}.",
     trustInfoCurrentTitle: "Tu puntuación actual",
     trustInfoBreakdown: "Positivas {{positive}} · Neutras {{neutral}} · Negativas {{negative}}",
-    trustInfoNoReviews: "Sin reseñas, la puntuación inicial es 100.",
+    trustInfoNoReviews:
+      "Tu puntuación se irá formando a medida que se registren reseñas de encuentros reales.",
     trustInfoCalculationTitle: "¿Cómo se calcula?",
-    trustInfoCalculation: "Empieza en 100: las valoraciones de 4–5 estrellas suman 2, las de 1–2 restan 5 y las de 3 no cambian nada. Si editas una reseña, sustituye la anterior.",
+    trustInfoCalculation:
+      "Refleja reseñas de encuentros reales y una comparación de fotos aprobada y vigente. Las reseñas de personas con mayor credibilidad en la comunidad influyen más, y al editar una reseña se sustituye su versión anterior.",
     trustInfoImproveTitle: "Cómo mejorarla",
-    trustInfoImprove: "Construye confianza con interacciones auténticas y respetuosas y reseñas positivas de personas que hayas conocido.",
+    trustInfoImprove:
+      "Construye confianza con interacciones auténticas y respetuosas y reseñas sinceras de personas que hayas conocido. Mantén actualizadas tus fotos de Citas; si las cambias, necesitarás otra comparación.",
     trustInfoVerifiedReviews: "Solo se aceptan reseñas tras un encuentro registrado y una visita reciente al mismo lugar.",
     locationDenied: "El acceso a la ubicación está desactivado. Actívalo para encontrar gente cercana.",
     setupTitle: "Configura tu perfil de citas",
@@ -308,7 +312,7 @@ export const es: LocaleTree = {
     likesResetAt: "Tu próximo like gratis estará disponible a tu hora local: {{time}}.",
     likesYou: "Les gustas",
     likesYouEmpty: "Aún no tienes nuevos likes.",
-    likesYouProHint: "Descubre quién te ha dado like con Met Pro.",
+    likesYouPaidHint: "Descubre quién te ha dado like con Met Plus o Pro.",
     recentPasses: "Perfiles que pasaste",
     recentPassesEmpty: "No hay perfiles recientes disponibles para recuperar.",
     rewindsLeft: "Te quedan {{count}} recuperaciones en las últimas 24 horas.",
@@ -843,6 +847,9 @@ export const es: LocaleTree = {
     timeDay: "{{count}}d",
     timeWeek: "{{count}}sem",
     recentSection: "Lista de personas que conociste",
+    datingMatchesTab: "Matches de Dating",
+    encountersConnectionsTab: "Encuentros y conexiones",
+    datingMatchesLoadError: "No se pudieron cargar tus matches de Dating.",
     connectionsSection: "Conexiones",
   },
   requests: {
@@ -877,6 +884,9 @@ export const es: LocaleTree = {
   profile: {
     title: "Perfil",
     titleScreen: "Mi perfil",
+    completionComplete: "Completado",
+    completionIncomplete: "Incompleto",
+    completionCount: "{{complete}} de {{total}} pasos del perfil completados",
     yourPhoto: "Tu foto",
     name: "Nombre",
     namePlaceholder: "Tu nombre",

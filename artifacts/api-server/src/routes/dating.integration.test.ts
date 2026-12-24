@@ -19,6 +19,7 @@ import {
   datingSwipesTable,
   encountersTable,
   profilesTable,
+  reviewsTable,
   subscriptionsTable,
   userReportsTable,
   userStatsTable,
@@ -27,6 +28,8 @@ import {
   DATING_SPOTLIGHT_COOLDOWN_MS,
   DATING_SPOTLIGHT_DURATION_MS,
 } from "../lib/datingEntitlements";
+import { recalcUserRating } from "../lib/reviewRecalc";
+import { invalidateStaleDatingPhotoApprovals } from "../lib/datingPhotoVerification";
 
 const firestoreState = vi.hoisted(() => {
   const documents = new Map<string, Record<string, unknown>>();
@@ -231,22 +234,34 @@ const blockUidB = `${prefix}-block-b`;
 const blockUids = [blockUidA, blockUidB];
 const blockChatId = [...blockUids].sort().join("_");
 const likesSelfUid = `${prefix}-likes-self`;
+const likesPlusSelfUid = `${prefix}-likes-plus-self`;
+const likesFreeSelfUid = `${prefix}-likes-free-self`;
+const likesInactiveSelfUid = `${prefix}-likes-inactive-self`;
 const likesEligibleUid = `${prefix}-likes-eligible`;
 const likesBlockedUid = `${prefix}-likes-blocked`;
 const likesMatchedUid = `${prefix}-likes-matched`;
 const likesIncompatibleUid = `${prefix}-likes-incompatible`;
+const likesInactiveLikerUid = `${prefix}-likes-inactive-liker`;
 const likesDistantUid = `${prefix}-likes-distant`;
+const likesReportedBySelfUid = `${prefix}-likes-reported-by-self`;
+const likesReportingSelfUid = `${prefix}-likes-reporting-self`;
 const spotlightViewerUid = `${prefix}-spotlight-viewer`;
 const spotlightCandidateUid = `${prefix}-spotlight-candidate`;
 const regularCandidateUid = `${prefix}-regular-candidate`;
 const verificationUid = `${prefix}-verification-user`;
 const entitlementUids = [
   likesSelfUid,
+  likesPlusSelfUid,
+  likesFreeSelfUid,
+  likesInactiveSelfUid,
   likesEligibleUid,
   likesBlockedUid,
   likesMatchedUid,
   likesIncompatibleUid,
+  likesInactiveLikerUid,
   likesDistantUid,
+  likesReportedBySelfUid,
+  likesReportingSelfUid,
   spotlightViewerUid,
   spotlightCandidateUid,
   regularCandidateUid,
@@ -423,6 +438,22 @@ describe.skipIf(!hasDatabase)("Dating API flows (real database)", async () => {
         interestedIn: ["man"],
         maxDistanceKm: 20,
       },
+      {
+        uid: likesPlusSelfUid,
+        gender: "woman",
+        interestedIn: ["man"],
+      },
+      {
+        uid: likesFreeSelfUid,
+        gender: "woman",
+        interestedIn: ["man"],
+      },
+      {
+        uid: likesInactiveSelfUid,
+        gender: "woman",
+        interestedIn: ["man"],
+        isActive: false,
+      },
       { uid: likesEligibleUid, gender: "man", interestedIn: ["woman"] },
       { uid: likesBlockedUid, gender: "man", interestedIn: ["woman"] },
       { uid: likesMatchedUid, gender: "man", interestedIn: ["woman"] },
@@ -431,7 +462,23 @@ describe.skipIf(!hasDatabase)("Dating API flows (real database)", async () => {
         gender: "woman",
         interestedIn: ["woman"],
       },
+      {
+        uid: likesInactiveLikerUid,
+        gender: "man",
+        interestedIn: ["woman"],
+        isActive: false,
+      },
       { uid: likesDistantUid, gender: "man", interestedIn: ["woman"] },
+      {
+        uid: likesReportedBySelfUid,
+        gender: "man",
+        interestedIn: ["woman"],
+      },
+      {
+        uid: likesReportingSelfUid,
+        gender: "man",
+        interestedIn: ["woman"],
+      },
       {
         uid: spotlightViewerUid,
         gender: "another",
@@ -463,6 +510,24 @@ describe.skipIf(!hasDatabase)("Dating API flows (real database)", async () => {
         expiresAt: entitlementPresenceExpiresAt,
       },
       {
+        uid: likesPlusSelfUid,
+        lat: 13.75,
+        lng: 100.5,
+        expiresAt: entitlementPresenceExpiresAt,
+      },
+      {
+        uid: likesFreeSelfUid,
+        lat: 13.75,
+        lng: 100.5,
+        expiresAt: entitlementPresenceExpiresAt,
+      },
+      {
+        uid: likesInactiveSelfUid,
+        lat: 13.75,
+        lng: 100.5,
+        expiresAt: entitlementPresenceExpiresAt,
+      },
+      {
         uid: likesEligibleUid,
         lat: 13.75,
         lng: 100.5,
@@ -487,8 +552,26 @@ describe.skipIf(!hasDatabase)("Dating API flows (real database)", async () => {
         expiresAt: entitlementPresenceExpiresAt,
       },
       {
+        uid: likesInactiveLikerUid,
+        lat: 13.75,
+        lng: 100.5,
+        expiresAt: entitlementPresenceExpiresAt,
+      },
+      {
         uid: likesDistantUid,
         lat: 15,
+        lng: 100.5,
+        expiresAt: entitlementPresenceExpiresAt,
+      },
+      {
+        uid: likesReportedBySelfUid,
+        lat: 13.75,
+        lng: 100.5,
+        expiresAt: entitlementPresenceExpiresAt,
+      },
+      {
+        uid: likesReportingSelfUid,
+        lat: 13.75,
         lng: 100.5,
         expiresAt: entitlementPresenceExpiresAt,
       },
@@ -513,16 +596,22 @@ describe.skipIf(!hasDatabase)("Dating API flows (real database)", async () => {
     ]);
     const subscriptionExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60_000);
     await db.insert(subscriptionsTable).values(
-      [likesSelfUid, spotlightCandidateUid].map((uid) => ({
+      [
+        { uid: likesSelfUid, tier: "pro" },
+        { uid: likesPlusSelfUid, tier: "plus" },
+        { uid: likesInactiveSelfUid, tier: "plus" },
+        { uid: spotlightCandidateUid, tier: "pro" },
+      ].map(({ uid, tier }) => ({
         userUid: uid,
         accountId: uid,
-        tier: "pro",
+        tier,
         status: "active",
         expiryDate: subscriptionExpiresAt,
       })),
     );
     await db.insert(datingSwipesTable).values([
       { actorUid: likesEligibleUid, targetUid: likesSelfUid, direction: "like" },
+      { actorUid: likesEligibleUid, targetUid: likesPlusSelfUid, direction: "like" },
       { actorUid: likesBlockedUid, targetUid: likesSelfUid, direction: "like" },
       { actorUid: likesMatchedUid, targetUid: likesSelfUid, direction: "like" },
       {
@@ -530,7 +619,22 @@ describe.skipIf(!hasDatabase)("Dating API flows (real database)", async () => {
         targetUid: likesSelfUid,
         direction: "like",
       },
+      {
+        actorUid: likesInactiveLikerUid,
+        targetUid: likesSelfUid,
+        direction: "like",
+      },
       { actorUid: likesDistantUid, targetUid: likesSelfUid, direction: "like" },
+      {
+        actorUid: likesReportedBySelfUid,
+        targetUid: likesSelfUid,
+        direction: "like",
+      },
+      {
+        actorUid: likesReportingSelfUid,
+        targetUid: likesSelfUid,
+        direction: "like",
+      },
     ]);
     await db.insert(datingBlocksTable).values({
       blockerUid: likesSelfUid,
@@ -542,19 +646,64 @@ describe.skipIf(!hasDatabase)("Dating API flows (real database)", async () => {
       uidB: matchedUidB!,
       status: "active",
     });
+    await db.insert(userReportsTable).values([
+      {
+        reporterUid: likesSelfUid,
+        reportedUid: likesReportedBySelfUid,
+        reason: "spam",
+      },
+      {
+        reporterUid: likesReportingSelfUid,
+        reportedUid: likesSelfUid,
+        reason: "spam",
+      },
+    ]);
   });
 
   afterAll(cleanup);
 
-  it("shows Pro only incoming likes that remain mutually eligible and private", async () => {
+  it("shows Pro incoming likes only when compatible, unblocked, unreported, and unmatched", async () => {
     const response = await api()
       .get("/api/dating/likes")
       .set("x-test-uid", likesSelfUid);
 
     expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toContain("no-store");
     expect(
       response.body.map((candidate: { uid: string }) => candidate.uid).sort(),
     ).toEqual([likesEligibleUid, likesDistantUid].sort());
+  });
+
+  it("lets Plus members see eligible likes", async () => {
+    const response = await api()
+      .get("/api/dating/likes")
+      .set("x-test-uid", likesPlusSelfUid);
+
+    expect(response.status).toBe(200);
+    expect(response.body.map((candidate: { uid: string }) => candidate.uid)).toEqual([
+      likesEligibleUid,
+    ]);
+  });
+
+  it("does not return liker data to Free members", async () => {
+    const response = await api()
+      .get("/api/dating/likes")
+      .set("x-test-uid", likesFreeSelfUid);
+
+    expect(response.status).toBe(403);
+    expect(response.body).toMatchObject({ code: "DATING_PLUS_REQUIRED" });
+    expect(JSON.stringify(response.body)).not.toContain(likesEligibleUid);
+    expect(response.headers["cache-control"]).toContain("no-store");
+  });
+
+  it("does not return liker data when a paid member's Dating profile is inactive", async () => {
+    const response = await api()
+      .get("/api/dating/likes")
+      .set("x-test-uid", likesInactiveSelfUid);
+
+    expect(response.status).toBe(403);
+    expect(response.body).toMatchObject({ code: "DATING_PROFILE_INACTIVE" });
+    expect(JSON.stringify(response.body)).not.toContain(likesEligibleUid);
   });
 
   it("enforces Spotlight cooldown, exposes expiry state, and removes expired ranking priority", async () => {
@@ -1640,6 +1789,11 @@ describe.skipIf(!hasDatabase)("Dating API flows (real database)", async () => {
       .send({ decision: "approve" });
     expect(firstApproval.status).toBe(200);
     expect(firstApproval.body.status).toBe("approved");
+    const [scoreAfterFirstApproval] = await db
+      .select()
+      .from(userStatsTable)
+      .where(eq(userStatsTable.userUid, verificationUid));
+    expect(scoreAfterFirstApproval?.trustScore).toBe(120);
     expect(firestoreState.storageFiles.size).toBe(0);
     expect(firestoreState.sendPushWithStatus).toHaveBeenNthCalledWith(
       1,
@@ -1668,12 +1822,24 @@ describe.skipIf(!hasDatabase)("Dating API flows (real database)", async () => {
       .update(profilesTable)
       .set({ photoUrl: "https://example.com/verification-new.jpg" })
       .where(eq(profilesTable.uid, verificationUid));
+    await invalidateStaleDatingPhotoApprovals(verificationUid);
+    await recalcUserRating(verificationUid);
     const changedState = await userApi().get("/api/dating/photo-verification");
     expect(changedState.body).toMatchObject({
       status: "stale",
       canSubmit: true,
       canCancel: false,
     });
+    const [staleApproval] = await db
+      .select()
+      .from(datingPhotoVerificationRequestsTable)
+      .where(eq(datingPhotoVerificationRequestsTable.id, firstId));
+    expect(staleApproval?.status).toBe("stale");
+    const [scoreAfterPhotoChange] = await db
+      .select()
+      .from(userStatsTable)
+      .where(eq(userStatsTable.userUid, verificationUid));
+    expect(scoreAfterPhotoChange?.trustScore).toBe(100);
 
     const secondSubmission = await userApi()
       .post("/api/dating/photo-verification")
@@ -1741,5 +1907,81 @@ describe.skipIf(!hasDatabase)("Dating API flows (real database)", async () => {
       canCancel: false,
     });
     expect(firestoreState.storageFiles.size).toBe(0);
+  });
+
+  it("uses the same saved reviewer weights for Trust Score and community ratings after edits", async () => {
+    const receiverUid = `${prefix}-review-weighted-receiver`;
+    const trustedUid = `${prefix}-review-weighted-trusted`;
+    const lowerTrustUid = `${prefix}-review-weighted-lower`;
+    try {
+      await db.insert(userStatsTable).values([
+        { userUid: receiverUid, trustScore: 100 },
+        { userUid: trustedUid, trustScore: 150 },
+        { userUid: lowerTrustUid, trustScore: 50 },
+      ]);
+      await db.insert(reviewsTable).values([
+        {
+          reviewerUid: lowerTrustUid,
+          receiverUid,
+          context: "chat",
+          starRating: 5,
+          reviewerTrustScore: 50,
+        },
+        {
+          reviewerUid: trustedUid,
+          receiverUid,
+          context: "chat",
+          starRating: 1,
+          reviewerTrustScore: 150,
+        },
+      ]);
+
+      await recalcUserRating(receiverUid);
+      const [initial] = await db
+        .select()
+        .from(userStatsTable)
+        .where(eq(userStatsTable.userUid, receiverUid));
+      expect(initial).toMatchObject({
+        trustScore: 94,
+        reviewCount: 2,
+        communityStanding: 25,
+      });
+      expect(Number(initial?.averageRating)).toBe(2);
+
+      await db
+        .update(reviewsTable)
+        .set({ starRating: 1, reviewerTrustScore: 50 })
+        .where(
+          and(
+            eq(reviewsTable.reviewerUid, lowerTrustUid),
+            eq(reviewsTable.receiverUid, receiverUid),
+            eq(reviewsTable.context, "chat"),
+          ),
+        );
+      await recalcUserRating(receiverUid);
+      const [edited] = await db
+        .select()
+        .from(userStatsTable)
+        .where(eq(userStatsTable.userUid, receiverUid));
+      expect(edited).toMatchObject({
+        trustScore: 90,
+        reviewCount: 2,
+        communityStanding: 0,
+      });
+      expect(Number(edited?.averageRating)).toBe(1);
+    } finally {
+      await db
+        .delete(reviewsTable)
+        .where(eq(reviewsTable.receiverUid, receiverUid));
+      await db
+        .delete(userStatsTable)
+        .where(
+          inArray(userStatsTable.userUid, [
+            receiverUid,
+            trustedUid,
+            lowerTrustUid,
+          ]),
+        );
+    }
   });
 });

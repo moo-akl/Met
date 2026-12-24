@@ -137,7 +137,7 @@ export const vi: LocaleTree = {
     photoVerifiedBadge: "Ảnh đã xác minh",
     photoVerificationTitle: "Xác minh ảnh Hẹn hò",
     photoVerificationSettingsDescription:
-      "Quản trị viên Met sẽ so sánh ảnh selfie riêng tư với ảnh Hẹn hò của bạn. Việc này không xác minh giấy tờ tùy thân chính thức, không chứng minh ảnh được chụp trực tiếp và không thay đổi Điểm tin cậy của bạn.",
+      "Quản trị viên Met so sánh ảnh selfie riêng tư với ảnh Hẹn hò hiện tại của bạn. Kết quả so sánh ảnh được duyệt và còn hiệu lực góp phần vào Điểm tin cậy; nếu đổi ảnh Hẹn hò, bạn cần được xét duyệt lại. Việc này không xác minh giấy tờ tùy thân chính thức hay chứng minh ảnh được chụp trực tiếp.",
     photoVerificationNotStarted: "Chưa xác minh",
     photoVerificationPending: "Đang chờ xét duyệt",
     photoVerificationApproved: "Ảnh đã xác minh",
@@ -184,15 +184,19 @@ export const vi: LocaleTree = {
     previewProfileSub: "Xem hồ sơ hẹn hò của bạn hiển thị thế nào với người khác.",
     trustInfoTitle: "Điểm Tin cậy là gì?",
     trustInfoSub: "Cách danh tiếng của bạn trong cộng đồng hoạt động.",
-    trustInfoSummary: "Điểm Tin cậy thể hiện danh tiếng của bạn trên Met.",
+    trustInfoSummary:
+      "Điểm Tin cậy giúp cộng đồng hiểu mức độ đáng tin cậy trong các tương tác của bạn trên Met.",
     trustInfoCurrent: "Điểm hiện tại: {{score}} · Số đánh giá: {{count}}.",
     trustInfoCurrentTitle: "Điểm hiện tại của bạn",
     trustInfoBreakdown: "Tích cực {{positive}} · Trung lập {{neutral}} · Tiêu cực {{negative}}",
-    trustInfoNoReviews: "Khi chưa có đánh giá, điểm khởi đầu là 100.",
+    trustInfoNoReviews:
+      "Điểm của bạn sẽ dần được hình thành khi có đánh giá từ những lần gặp gỡ thực tế.",
     trustInfoCalculationTitle: "Cách tính điểm",
-    trustInfoCalculation: "Điểm bắt đầu ở mức 100: đánh giá 4–5 sao cộng 2, 1–2 sao trừ 5, còn 3 sao không thay đổi điểm. Khi sửa đánh giá, điểm cũ sẽ được thay thế.",
+    trustInfoCalculation:
+      "Điểm phản ánh đánh giá từ những lần gặp gỡ thực tế và kết quả so sánh ảnh được duyệt, còn hiệu lực. Đánh giá từ người có độ tin cậy cộng đồng cao hơn sẽ có ảnh hưởng lớn hơn; khi sửa đánh giá, nội dung mới thay thế bản cũ.",
     trustInfoImproveTitle: "Cách cải thiện",
-    trustInfoImprove: "Xây dựng niềm tin bằng cách tương tác chân thành, tôn trọng và nhận đánh giá tích cực từ những người bạn đã gặp.",
+    trustInfoImprove:
+      "Xây dựng niềm tin bằng cách tương tác chân thành, tôn trọng và nhận đánh giá có cân nhắc từ những người bạn đã gặp. Hãy giữ ảnh Hẹn hò luôn cập nhật; đổi ảnh sẽ cần so sánh lại.",
     trustInfoVerifiedReviews: "Chỉ có thể đánh giá sau khi cuộc gặp được ghi nhận và bạn vừa ghé cùng một địa điểm.",
     locationDenied: "Quyền truy cập vị trí đang tắt. Hãy bật để tìm người ở gần.",
     setupTitle: "Thiết lập hồ sơ hẹn hò",
@@ -309,7 +313,7 @@ export const vi: LocaleTree = {
     likesResetAt: "Lượt thích miễn phí tiếp theo sẽ có vào giờ địa phương của bạn: {{time}}.",
     likesYou: "Người thích bạn",
     likesYouEmpty: "Chưa có lượt thích mới.",
-    likesYouProHint: "Xem ai đã thích bạn với Met Pro.",
+    likesYouPaidHint: "Xem ai đã thích bạn với Met Plus hoặc Pro.",
     recentPasses: "Đã bỏ qua gần đây",
     recentPassesEmpty: "Không có hồ sơ gần đây để khôi phục.",
     rewindsLeft: "Bạn còn {{count}} lượt khôi phục trong 24 giờ qua.",
@@ -846,6 +850,9 @@ export const vi: LocaleTree = {
     timeDay: "{{count}}n",
     timeWeek: "{{count}}tu",
     recentSection: "Danh sách người bạn đã gặp",
+    datingMatchesTab: "Lượt ghép đôi Dating",
+    encountersConnectionsTab: "Lượt gặp và kết nối",
+    datingMatchesLoadError: "Không thể tải lượt ghép đôi Dating.",
     connectionsSection: "Kết nối",
   },
   requests: {
@@ -880,6 +887,9 @@ export const vi: LocaleTree = {
   profile: {
     title: "Hồ sơ",
     titleScreen: "Hồ sơ của tôi",
+    completionComplete: "Hoàn thành",
+    completionIncomplete: "Chưa hoàn thành",
+    completionCount: "Hoàn thành {{complete}} trên tổng số {{total}} bước hồ sơ",
     yourPhoto: "Ảnh của bạn",
     name: "Tên",
     namePlaceholder: "Tên của bạn",

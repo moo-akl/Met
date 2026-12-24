@@ -737,8 +737,8 @@ describe("cross-process privacy serialization", () => {
       "hide-cleanup",
     ]);
     // Encounter uses both xact locks; profile update uses the same session
-    // lock key on the same checked-out client that owns its Drizzle transaction.
-    expect(dbMocks.chain.execute).toHaveBeenCalledTimes(2);
+    // lock plus the photo-verification lock in its Drizzle transaction.
+    expect(dbMocks.chain.execute).toHaveBeenCalledTimes(3);
     expect(dbMocks.poolClient.query).toHaveBeenCalledTimes(2);
     expect(drizzleMocks.drizzle).toHaveBeenCalledWith(
       dbMocks.poolClient,

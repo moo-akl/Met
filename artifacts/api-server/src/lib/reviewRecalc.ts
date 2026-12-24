@@ -1,5 +1,21 @@
-import { and, eq, isNotNull } from "drizzle-orm";
-import { db, reviewsTable, userStatsTable } from "@workspace/db";
+import { and, desc, eq, isNotNull } from "drizzle-orm";
+import {
+  datingPhotoVerificationRequestsTable,
+  db,
+  reviewsTable,
+  userStatsTable,
+} from "@workspace/db";
+import { getDatingVerificationPhotoSet } from "./datingPhotoVerification";
+
+const DEFAULT_REVIEWER_TRUST_SCORE = 100;
+const MIN_REVIEW_WEIGHT = 0.25;
+const MAX_REVIEW_WEIGHT = 2;
+export const APPROVED_DATING_PHOTO_REVIEW_BONUS = 20;
+
+export type TrustScoreReview = {
+  starRating: number | null;
+  reviewerTrustScore?: number | null;
+};
 
 export type TrustScoreReviewStats = {
   trustScore: number;
@@ -10,11 +26,52 @@ export type TrustScoreReviewStats = {
 };
 
 /**
- * Calculates Trust Score from the current set of saved star reviews.
- * 4–5 stars add 2, 1–2 stars subtract 5, and 3 stars are neutral.
+ * A review keeps the reviewer's Trust Score at the time it was submitted or
+ * edited. Clamp the linear score ratio so every verified, eligible review has
+ * a positive, bounded influence. The stored score makes later recalculations
+ * stable and the weight straightforward to audit.
+ */
+export function getReviewerReviewWeight(
+  reviewerTrustScore: number | null | undefined,
+): number {
+  const score =
+    typeof reviewerTrustScore === "number" &&
+    Number.isFinite(reviewerTrustScore)
+      ? reviewerTrustScore
+      : DEFAULT_REVIEWER_TRUST_SCORE;
+  return Math.min(
+    MAX_REVIEW_WEIGHT,
+    Math.max(MIN_REVIEW_WEIGHT, score / DEFAULT_REVIEWER_TRUST_SCORE),
+  );
+}
+
+export function calculateWeightedReviewAverage(
+  reviews: readonly TrustScoreReview[],
+): { averageRating: number; reviewCount: number } {
+  let weightedSum = 0;
+  let weightTotal = 0;
+  let reviewCount = 0;
+  for (const review of reviews) {
+    if (review.starRating === null) continue;
+    const weight = getReviewerReviewWeight(review.reviewerTrustScore);
+    weightedSum += review.starRating * weight;
+    weightTotal += weight;
+    reviewCount += 1;
+  }
+  return {
+    averageRating: weightTotal > 0 ? weightedSum / weightTotal : 0,
+    reviewCount,
+  };
+}
+
+/**
+ * Calculates Trust Score from the current saved reviews. Reviewer credibility
+ * scales each review's contribution; editing replaces the saved row, so its
+ * effect is recomputed rather than added again.
  */
 export function calculateTrustScoreReviewStats(
-  reviews: readonly { starRating: number | null }[],
+  reviews: readonly TrustScoreReview[],
+  hasCurrentApprovedPhotoReview = false,
 ): TrustScoreReviewStats {
   const result: TrustScoreReviewStats = {
     trustScore: 100,
@@ -24,42 +81,76 @@ export function calculateTrustScoreReviewStats(
     negativeReviewCount: 0,
   };
 
+  let weightedChange = 0;
   for (const review of reviews) {
     if (review.starRating === null) continue;
     result.reviewCount += 1;
+    const weight = getReviewerReviewWeight(review.reviewerTrustScore);
     if (review.starRating >= 4) {
       result.positiveReviewCount += 1;
-      result.trustScore += 2;
+      weightedChange += 2 * weight;
     } else if (review.starRating <= 2) {
       result.negativeReviewCount += 1;
-      result.trustScore -= 5;
+      weightedChange -= 5 * weight;
     } else {
       result.neutralReviewCount += 1;
     }
   }
 
+  result.trustScore =
+    Math.round(
+      100 +
+        weightedChange +
+        (hasCurrentApprovedPhotoReview
+          ? APPROVED_DATING_PHOTO_REVIEW_BONUS
+          : 0),
+    );
   return result;
 }
 
 /**
+ * Only the newest decision for the current Dating photo set can earn the
+ * manual photo-comparison bonus. Pending, rejected, cancelled, stale, and
+ * older approvals do not qualify.
+ */
+export async function hasCurrentApprovedDatingPhotoReview(
+  uid: string,
+): Promise<boolean> {
+  const current = await getDatingVerificationPhotoSet(uid);
+  if (current.urls.length === 0) return false;
+  const [latest] = await db
+    .select({
+      status: datingPhotoVerificationRequestsTable.status,
+      photoFingerprint:
+        datingPhotoVerificationRequestsTable.photoFingerprint,
+    })
+    .from(datingPhotoVerificationRequestsTable)
+    .where(eq(datingPhotoVerificationRequestsTable.uid, uid))
+    .orderBy(
+      desc(datingPhotoVerificationRequestsTable.submittedAt),
+      desc(datingPhotoVerificationRequestsTable.id),
+    )
+    .limit(1);
+  return (
+    latest?.status === "approved" &&
+    latest.photoFingerprint === current.fingerprint
+  );
+}
+
+/**
  * Recomputes averageRating, reviewCount, communityStanding, and Trust Score
- * for a single user by reading all current review rows where receiverUid matches.
+ * from the current review rows and the current approved photo-comparison
+ * decision for one user.
  *
- * Called after:
- *   - a new review is submitted (POST /api/reviews)
- *   - a connection is removed (POST /api/connections/remove) — so that reviews
- *     written during the connection are purged from the receiver's standing.
- *
- * Weight = reviewer trust_score / 100 (defaults to 1.0 when no stats row).
- * communityStanding normalises the weighted avg (1–5) to 0–100.
- * Trust Score starts at 100; each 4–5 star review adds 2, each 1–2 star
- * review subtracts 5, and a 3-star review has no effect.
+ * Review weights are snapshots recorded at submission/edit time. This keeps
+ * both the Trust Score and community-rating paths consistent and prevents
+ * later reviewer score changes from silently rewriting old review influence.
  */
 export async function recalcUserRating(receiverUid: string): Promise<void> {
   const rawReviews = await db
     .select({
       starRating: reviewsTable.starRating,
-      reviewerUid: reviewsTable.reviewerUid,
+      reviewerTrustScore: reviewsTable.reviewerTrustScore,
     })
     .from(reviewsTable)
     .where(
@@ -69,27 +160,19 @@ export async function recalcUserRating(receiverUid: string): Promise<void> {
       ),
     );
   // Drizzle chain objects are not iterable in test mocks — guard defensively.
-  const starReviews = Array.isArray(rawReviews) ? rawReviews : [];
-
-  let weightedSum = 0;
-  let weightTotal = 0;
-  for (const row of starReviews) {
-    if (row.starRating === null) continue;
-    const [rStats] = await db
-      .select({ trustScore: userStatsTable.trustScore })
-      .from(userStatsTable)
-      .where(eq(userStatsTable.userUid, row.reviewerUid))
-      .limit(1);
-    const w = (rStats?.trustScore ?? 100) / 100;
-    weightedSum += row.starRating * w;
-    weightTotal += w;
-  }
-
-  const newAvgRating = weightTotal > 0 ? weightedSum / weightTotal : 0;
-  const trustScoreStats = calculateTrustScoreReviewStats(starReviews);
-  const newReviewCount = trustScoreStats.reviewCount;
-  const trustScore = trustScoreStats.trustScore;
-  const communityStanding = newAvgRating > 0 ? ((newAvgRating - 1) / 4) * 100 : 0;
+  const reviews: TrustScoreReview[] = Array.isArray(rawReviews)
+    ? rawReviews
+    : [];
+  const [{ averageRating: newAvgRating }, hasPhotoReview] = await Promise.all([
+    Promise.resolve(calculateWeightedReviewAverage(reviews)),
+    hasCurrentApprovedDatingPhotoReview(receiverUid),
+  ]);
+  const trustScoreStats = calculateTrustScoreReviewStats(
+    reviews,
+    hasPhotoReview,
+  );
+  const communityStanding =
+    newAvgRating > 0 ? ((newAvgRating - 1) / 4) * 100 : 0;
 
   const [statsRow] = await db
     .select()
@@ -102,8 +185,8 @@ export async function recalcUserRating(receiverUid: string): Promise<void> {
       .update(userStatsTable)
       .set({
         averageRating: String(parseFloat(newAvgRating.toFixed(2))),
-        reviewCount: newReviewCount,
-        trustScore,
+        reviewCount: trustScoreStats.reviewCount,
+        trustScore: trustScoreStats.trustScore,
         communityStanding,
         updatedAt: new Date(),
       })
@@ -112,9 +195,9 @@ export async function recalcUserRating(receiverUid: string): Promise<void> {
     await db.insert(userStatsTable).values({
       userUid: receiverUid,
       hubStreaks: {},
-      trustScore,
+      trustScore: trustScoreStats.trustScore,
       averageRating: String(parseFloat(newAvgRating.toFixed(2))),
-      reviewCount: newReviewCount,
+      reviewCount: trustScoreStats.reviewCount,
       communityStanding,
     });
   }

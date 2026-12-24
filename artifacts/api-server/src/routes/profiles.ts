@@ -39,6 +39,8 @@ import {
   startAccountDeletion,
 } from "../lib/accountDeletion";
 import { SUPPORTED_LOCALE_CODES } from "../lib/supportedLocales";
+import { invalidateStaleDatingPhotoApprovals } from "../lib/datingPhotoVerification";
+import { recalcUserRating } from "../lib/reviewRecalc";
 
 const router: IRouter = Router();
 const profileMutationLimit = createUserRateLimiter({
@@ -132,6 +134,9 @@ router.put("/profiles/me", requireUid, profileMutationLimit, async (req, res) =>
   const uidHash = uidToHash(uid);
   const outcome = await withProfilePrivacySessionLocks([uid], async (sessionDb) => {
     const committed = await sessionDb.transaction(async (tx) => {
+      await tx.execute(sql`
+        SELECT pg_advisory_xact_lock(hashtextextended(${uid}, 0))
+      `);
       const existingRows = await tx
         .select({
           isVisible: profilesTable.isVisible,
@@ -401,6 +406,17 @@ router.put("/profiles/me", requireUid, profileMutationLimit, async (req, res) =>
   if (outcome.status !== 200) {
     res.status(outcome.status).json({ message: outcome.message });
     return;
+  }
+  if (body.photoUrl !== undefined) {
+    try {
+      await invalidateStaleDatingPhotoApprovals(uid);
+      await recalcUserRating(uid);
+    } catch (error) {
+      req.log?.error?.(
+        { error, uid },
+        "Profile photo change trust-score refresh failed",
+      );
+    }
   }
   res.json(UpsertMyProfileResponse.parse(serialize(outcome.row)));
 });

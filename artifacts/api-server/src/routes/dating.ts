@@ -71,7 +71,9 @@ import {
   deleteDatingPhotoVerificationEvidence,
   getDatingPhotoVerificationState,
   getDatingVerificationPhotoSet,
+  invalidateStaleDatingPhotoApprovals,
 } from "../lib/datingPhotoVerification";
+import { recalcUserRating } from "../lib/reviewRecalc";
 
 const router: IRouter = Router();
 const datingSwipeLimit = createUserRateLimiter({
@@ -871,6 +873,15 @@ router.post(
         });
         return;
       }
+      try {
+        await invalidateStaleDatingPhotoApprovals(uid);
+        await recalcUserRating(uid);
+      } catch (error) {
+        req.log?.error?.(
+          { error, uid },
+          "Dating photo change trust-score refresh failed",
+        );
+      }
       res.status(201).json(saved);
     } catch (error) {
       await file.delete().catch(() => {});
@@ -907,14 +918,24 @@ router.delete(
       res.status(404).json({ message: "Dating photo not found." });
       return;
     }
-    await db
-      .delete(datingProfilePhotosTable)
-      .where(
-        and(
-          eq(datingProfilePhotosTable.id, photo.id),
-          eq(datingProfilePhotosTable.uid, req.uid!),
-        ),
-      );
+    const deleted = await db.transaction(async (tx) => {
+      await tx.execute(sql`
+        SELECT pg_advisory_xact_lock(hashtextextended(${req.uid!}, 0))
+      `);
+      return tx
+        .delete(datingProfilePhotosTable)
+        .where(
+          and(
+            eq(datingProfilePhotosTable.id, photo.id),
+            eq(datingProfilePhotosTable.uid, req.uid!),
+          ),
+        )
+        .returning({ id: datingProfilePhotosTable.id });
+    });
+    if (deleted.length === 0) {
+      res.status(404).json({ message: "Dating photo not found." });
+      return;
+    }
     await adminStorage()
       .bucket()
       .file(photo.objectPath)
@@ -922,6 +943,15 @@ router.delete(
       .catch((error) => {
         req.log?.warn?.({ error, uid: req.uid }, "Dating photo storage cleanup failed");
       });
+    try {
+      await invalidateStaleDatingPhotoApprovals(req.uid!);
+      await recalcUserRating(req.uid!);
+    } catch (error) {
+      req.log?.error?.(
+        { error, uid: req.uid },
+        "Dating photo deletion trust-score refresh failed",
+      );
+    }
     res.status(204).send();
   },
 );
@@ -1030,6 +1060,21 @@ router.delete("/dating/profile", requireUid, async (req, res): Promise<void> => 
       );
     await tx.delete(datingProfilesTable).where(eq(datingProfilesTable.uid, uid));
   });
+  await db
+    .update(datingPhotoVerificationRequestsTable)
+    .set({
+      status: "stale",
+      decidedAt: new Date(),
+      decidedBy: "system",
+      decisionNote: "Dating profile was removed.",
+    })
+    .where(
+      and(
+        eq(datingPhotoVerificationRequestsTable.uid, uid),
+        eq(datingPhotoVerificationRequestsTable.status, "approved"),
+      ),
+    );
+  await recalcUserRating(uid);
   await Promise.all(
     photoRows.map(({ objectPath }) =>
       adminStorage()
@@ -1234,13 +1279,14 @@ router.get(
 );
 
 router.get("/dating/likes", requireUid, datingDiscoveryLimit, async (req, res): Promise<void> => {
+  res.set("Cache-Control", "private, no-store, max-age=0");
   const uid = req.uid!;
   const now = new Date();
   const tier = await getDatingMembershipTier(uid, req.accountId, now);
-  if (tier !== "pro") {
+  if (!isDatingPaidTier(tier)) {
     res.status(403).json({
-      code: "DATING_PRO_REQUIRED",
-      message: "Met Pro is required to see who liked you.",
+      code: "DATING_PLUS_REQUIRED",
+      message: "Met Plus or Pro is required to see who liked you.",
     });
     return;
   }
@@ -1335,6 +1381,11 @@ router.get("/dating/likes", requireUid, datingDiscoveryLimit, async (req, res): 
           SELECT 1 FROM dating_blocks block
           WHERE (block.blocker_uid = me.uid AND block.blocked_uid = candidate.uid)
              OR (block.blocker_uid = candidate.uid AND block.blocked_uid = me.uid)
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM user_reports report
+          WHERE (report.reporter_uid = me.uid AND report.reported_uid = candidate.uid)
+             OR (report.reporter_uid = candidate.uid AND report.reported_uid = me.uid)
         )
     )
     SELECT uid, display_name, photo_url, bio, interests, age, distance_m, is_spotlight

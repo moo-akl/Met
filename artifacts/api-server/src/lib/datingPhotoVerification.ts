@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, ne } from "drizzle-orm";
 
 import {
   datingPhotoVerificationRequestsTable,
@@ -65,6 +65,35 @@ export async function getDatingVerificationPhotoSet(uid: string): Promise<{
     urls,
     fingerprint: createDatingPhotoFingerprint(urls),
   };
+}
+
+/**
+ * Permanently retire an approval as soon as its compared Dating photo set
+ * changes. The current-state check in getDatingPhotoVerificationState remains
+ * a second guard for older records and any interrupted cleanup.
+ */
+export async function invalidateStaleDatingPhotoApprovals(
+  uid: string,
+): Promise<void> {
+  const current = await getDatingVerificationPhotoSet(uid);
+  await db
+    .update(datingPhotoVerificationRequestsTable)
+    .set({
+      status: "stale",
+      decidedAt: new Date(),
+      decidedBy: "system",
+      decisionNote: "Dating photos changed after approval.",
+    })
+    .where(
+      and(
+        eq(datingPhotoVerificationRequestsTable.uid, uid),
+        eq(datingPhotoVerificationRequestsTable.status, "approved"),
+        ne(
+          datingPhotoVerificationRequestsTable.photoFingerprint,
+          current.fingerprint,
+        ),
+      ),
+    );
 }
 
 export async function getDatingPhotoVerificationState(

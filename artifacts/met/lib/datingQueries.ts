@@ -9,6 +9,10 @@ export const DATING_CANDIDATES_QUERY_KEY = ["datingCandidates"] as const;
 export const DATING_LIKES_QUERY_KEY = ["datingLikes"] as const;
 export const DATING_RECENT_PASSES_QUERY_KEY = ["datingRecentPasses"] as const;
 
+export function clearDatingLikesCache(queryClient: QueryClient): void {
+  queryClient.removeQueries({ queryKey: DATING_LIKES_QUERY_KEY });
+}
+
 type RefreshDatingQueryOptions = {
   profile?: boolean;
   matches?: boolean;

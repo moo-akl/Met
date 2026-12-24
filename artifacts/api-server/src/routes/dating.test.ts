@@ -999,7 +999,7 @@ describe("Dating API safety checks", () => {
     }
   });
 
-  it("keeps Likes You and Spotlight Pro-only", async () => {
+  it("requires an active Dating profile for Likes You and Pro for Spotlight", async () => {
     mocks.subscriptionRows = [
       {
         tier: "plus",
@@ -1016,7 +1016,7 @@ describe("Dating API safety checks", () => {
       .set("x-met-uid", "dating-user-a");
 
     expect(likes.status).toBe(403);
-    expect(likes.body.code).toBe("DATING_PRO_REQUIRED");
+    expect(likes.body.code).toBe("DATING_PROFILE_INACTIVE");
     expect(spotlight.status).toBe(403);
     expect(spotlight.body.code).toBe("DATING_PRO_REQUIRED");
   });

@@ -32,6 +32,10 @@ import { PhotoVerifier } from "@/components/PhotoVerifier";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { SettingsSheet } from "@/components/SettingsSheet";
 import { SocialLinkRow } from "@/components/SocialLinkRow";
+import {
+  ProfileCompletionPrompt,
+  type ProfileCompletionStep,
+} from "@/components/ProfileCompletionPrompt";
 import { GoldShimmerBorder } from "@/components/GoldShimmerBorder";
 import { PioneerModal, loadPioneerModalSeen } from "@/components/PioneerModal";
 import { TrophyCase, type Trophy } from "@/components/TrophyCase";
@@ -603,21 +607,36 @@ export default function ProfileScreen() {
         ) : null}
 
         {profileIncomplete ? (() => {
-          // step definitions: icon + done flag
-          const steps: Array<{ icon: React.ComponentProps<typeof Feather>["name"]; done: boolean }> = [
-            { icon: "user",      done: profileSteps[0] },
-            { icon: "camera",    done: profileSteps[1] },
-            { icon: "file-text", done: profileSteps[2] },
-            { icon: "link",      done: profileSteps[3] },
-            { icon: "tag",       done: profileSteps[4] },
+          const stepDefinitions: Array<
+            Omit<ProfileCompletionStep, "complete">
+          > = [
+            { id: "name", icon: "user", label: t("profile.name") },
+            { id: "photo", icon: "camera", label: t("profile.yourPhoto") },
+            { id: "bio", icon: "file-text", label: t("profile.bio") },
+            { id: "socials", icon: "link", label: t("profile.socialHandles") },
+            {
+              id: "interests",
+              icon: "tag",
+              label: t("encounter.interestsLabel"),
+            },
           ];
-          // Derive the first incomplete step index once; reuse it for both the
-          // hint text and the onPress scroll/highlight logic so they can never
-          // drift out of sync.
           const firstIncomplete = profileSteps.findIndex((done) => !done);
-          const hintText = t(getBannerHintKey(firstIncomplete));
+          const steps = stepDefinitions.map((step, index) => ({
+            ...step,
+            complete: profileSteps[index] ?? false,
+          }));
           return (
-            <Pressable
+            <ProfileCompletionPrompt
+              title={t("home.profileBannerTitle")}
+              count={`${profileScore}/${profileTotal}`}
+              countAccessibilityLabel={t("profile.completionCount", {
+                complete: profileScore,
+                total: profileTotal,
+              })}
+              completeLabel={t("profile.completionComplete")}
+              incompleteLabel={t("profile.completionIncomplete")}
+              hint={t(getBannerHintKey(firstIncomplete))}
+              steps={steps}
               onPress={() => {
                 setEditing(true);
                 // Find the first incomplete step and scroll to the relevant section.
@@ -665,125 +684,7 @@ export default function ProfileScreen() {
                   });
                 });
               }}
-              style={({ pressed }) => ({
-                backgroundColor: colors.primary + "18",
-                borderRadius: 16,
-                borderWidth: 1,
-                borderColor: colors.primary + "50",
-                padding: 16,
-                gap: 12,
-                opacity: pressed ? 0.82 : 1,
-              })}
-            >
-              {/* Header row */}
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <View
-                  style={{
-                    width: 28,
-                    height: 28,
-                    borderRadius: 8,
-                    backgroundColor: colors.primary + "25",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Feather name="user-check" size={14} color={colors.primary} />
-                </View>
-                <Text
-                  style={{
-                    fontFamily: "Inter_700Bold",
-                    fontSize: 14,
-                    color: colors.foreground,
-                    flex: 1,
-                  }}
-                >
-                  {t("home.profileBannerTitle")}
-                </Text>
-                <View
-                  style={{
-                    backgroundColor: actionColor,
-                    borderRadius: 20,
-                    paddingHorizontal: 9,
-                    paddingVertical: 3,
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontFamily: "Inter_700Bold",
-                      fontSize: 11,
-                      color: colors.primaryForeground,
-                    }}
-                  >
-                    {profileScore}/{profileTotal}
-                  </Text>
-                </View>
-              </View>
-
-              {/* Progress bar */}
-              <View style={{ flexDirection: "row", gap: 4 }}>
-                {profileSteps.map((done, i) => (
-                  <View
-                    key={i}
-                    style={{
-                      flex: 1,
-                      height: 4,
-                      borderRadius: 4,
-                      backgroundColor: done ? colors.primary : colors.primary + "28",
-                    }}
-                  />
-                ))}
-              </View>
-
-              {/* Step chips */}
-              <View style={{ flexDirection: "row", gap: 8 }}>
-                {steps.map((s, i) => (
-                  <View
-                    key={i}
-                    style={{
-                      flex: 1,
-                      aspectRatio: 1,
-                      borderRadius: 999,
-                      borderWidth: 1.5,
-                      borderColor: s.done ? colors.primary : colors.primary + "35",
-                      backgroundColor: s.done ? colors.primary + "22" : "transparent",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Feather
-                      name={s.icon}
-                      size={15}
-                      color={s.done ? colors.primary : colors.mutedForeground}
-                    />
-                  </View>
-                ))}
-              </View>
-
-              {/* Hint + CTA row */}
-              <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
-                <Text
-                  style={{
-                    fontFamily: "Inter_400Regular",
-                    fontSize: 12,
-                    color: colors.mutedForeground,
-                    lineHeight: 17,
-                    flex: 1,
-                  }}
-                >
-                  {hintText}
-                </Text>
-                <Text
-                  style={{
-                    fontFamily: "Inter_600SemiBold",
-                    fontSize: 12,
-                    color: colors.primary,
-                    flexShrink: 0,
-                  }}
-                >
-                  {t("home.profileBannerCta")}
-                </Text>
-              </View>
-            </Pressable>
+            />
           );
         })() : null}
 

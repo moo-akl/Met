@@ -157,6 +157,11 @@ export const reviewsTable = pgTable(
     reliability: integer("reliability"),
     // Community Impact Score fields
     starRating: integer("star_rating"), // 1–5
+    // Trust Score captured when this review is submitted or edited. Null rows
+    // are legacy reviews and retain the neutral/default reviewer weight.
+    reviewerTrustScore: integer("reviewer_trust_score")
+      .notNull()
+      .default(100),
     vibeTags: jsonb("vibe_tags").$type<string[]>(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()

@@ -18,11 +18,20 @@ let mockEventResponse: { event?: Record<string, unknown> } = {};
 jest.mock("@workspace/api-client-react", () => ({
   getGetVenueOwnerMeEventQueryKey: (id: number) => ["venue-event", id],
   getGetVenueOwnerMeEventsQueryKey: () => ["venue-owner-events"],
+  getGetVenueOwnerMeGuestsQueryKey: (params: unknown) => [
+    "venue-owner-guests",
+    params,
+  ],
   useGetVenueOwnerMeEvent: () => ({
     data: mockEventResponse,
     isLoading: false,
     isError: false,
     refetch: jest.fn(),
+  }),
+  useGetVenueOwnerMeGuests: () => ({
+    data: { guests: [] },
+    isLoading: false,
+    isError: false,
   }),
   useCreateVenueOwnerMeEvent: () => ({
     mutateAsync: mockCreateEvent,
@@ -185,6 +194,9 @@ describe("VenueOwnerEventForm", () => {
     );
     const welcomeNoteInput = screen.getByTestId("venue-event-welcome-note");
     await fireEvent.changeText(welcomeNoteInput, "Welcome to the opening night!");
+    await fireEvent.press(
+      screen.getByTestId("venue-event-welcome-note-customize"),
+    );
     expect(screen.getByText("Welcome to the opening night!")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("venue-event-welcome-note-clear"));
     expect(welcomeNoteInput.props.value).toBe("");

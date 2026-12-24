@@ -144,7 +144,7 @@ export const en = {
     photoVerifiedBadge: "Photo verified",
     photoVerificationTitle: "Dating photo verification",
     photoVerificationSettingsDescription:
-      "A private selfie is compared with your Dating photos by a Met admin. This is not a government-ID or liveness check and does not change your Trust Score.",
+      "A Met admin compares a private selfie with your current Dating photos. A current approved photo comparison contributes to your Trust Score; changing your Dating photos requires a new review. This is not government-ID or liveness verification.",
     photoVerificationNotStarted: "Not verified",
     photoVerificationPending: "Waiting for review",
     photoVerificationApproved: "Photo verified",
@@ -191,15 +191,19 @@ export const en = {
     previewProfileSub: "See how your Dating profile appears to others.",
     trustInfoTitle: "What is Trust Score?",
     trustInfoSub: "How your community reputation works.",
-    trustInfoSummary: "Trust Score is Met’s community reputation signal.",
+    trustInfoSummary:
+      "Trust Score helps the community understand the credibility of your interactions on Met.",
     trustInfoCurrent: "Your score is {{score}} · {{count}} reviews recorded.",
     trustInfoCurrentTitle: "Your current score",
     trustInfoBreakdown: "Positive {{positive}} · Neutral {{neutral}} · Negative {{negative}}",
-    trustInfoNoReviews: "With no reviews, the starting score is 100.",
+    trustInfoNoReviews:
+      "Your score will take shape as reviews from real encounters are recorded.",
     trustInfoCalculationTitle: "How is it calculated?",
-    trustInfoCalculation: "It starts at 100: 4–5 stars add 2, 1–2 stars subtract 5, and 3 stars have no effect. Editing a review replaces its earlier score.",
+    trustInfoCalculation:
+      "It reflects reviews from real encounters and a current approved photo comparison. Reviews from people with stronger community credibility carry more influence, and editing a review replaces its earlier version.",
     trustInfoImproveTitle: "How to improve it",
-    trustInfoImprove: "Build trust through genuine, respectful interactions and positive reviews from people you have met.",
+    trustInfoImprove:
+      "Build trust through genuine, respectful interactions and thoughtful reviews from people you have met. Keep your Dating photos current; changing them requires another comparison.",
     trustInfoVerifiedReviews: "Reviews are accepted only after a recorded encounter and a recent visit to the same venue.",
     locationDenied: "Location access is off. Allow it to find nearby people.",
     setupTitle: "Set up your Dating profile",
@@ -321,7 +325,7 @@ export const en = {
     likesResetAt: "Next free like available at your local time: {{time}}.",
     likesYou: "Likes you",
     likesYouEmpty: "No new likes yet.",
-    likesYouProHint: "See who liked you with Met Pro.",
+    likesYouPaidHint: "See who liked you with Met Plus or Pro.",
     recentPasses: "Recent passes",
     recentPassesEmpty: "No eligible recent passes.",
     rewindsLeft: "{{count}} pass rewinds left in the last 24 hours.",
@@ -861,6 +865,9 @@ export const en = {
     timeDay: "{{count}}d",
     timeWeek: "{{count}}w",
     recentSection: "Met List",
+    datingMatchesTab: "Dating matches",
+    encountersConnectionsTab: "Encounters & connections",
+    datingMatchesLoadError: "Your Dating matches couldn't load.",
     connectionsSection: "Connections",
   },
 
@@ -896,6 +903,9 @@ export const en = {
   profile: {
     title: "Profile",
     titleScreen: "My Profile",
+    completionComplete: "Complete",
+    completionIncomplete: "Incomplete",
+    completionCount: "{{complete}} of {{total}} profile steps complete",
     yourPhoto: "Your photo",
     name: "Name",
     namePlaceholder: "Your name",

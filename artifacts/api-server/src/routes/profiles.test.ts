@@ -123,6 +123,22 @@ vi.mock("../lib/firebaseAdmin", () => ({
   tryInitAdmin: vi.fn(() => null),
 }));
 
+vi.mock("../lib/datingPhotoVerification", () => ({
+  getDatingVerificationPhotoSet: vi.fn().mockResolvedValue({
+    urls: [],
+    fingerprint: "no-current-dating-photos",
+  }),
+  invalidateStaleDatingPhotoApprovals: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock("../lib/reviewRecalc", () => ({
+  calculateTrustScoreReviewStats: vi.fn(),
+  calculateWeightedReviewAverage: vi.fn(),
+  getReviewerReviewWeight: vi.fn(),
+  hasCurrentApprovedDatingPhotoReview: vi.fn(),
+  recalcUserRating: vi.fn().mockResolvedValue(undefined),
+}));
+
 // ---------------------------------------------------------------------------
 // App — imported after mocks are registered so mocked modules are in place.
 // ---------------------------------------------------------------------------
@@ -139,6 +155,8 @@ import {
   hideProfileFromFirestore,
   mirrorProfileToFirestore,
 } from "../lib/firestoreMirror";
+import { invalidateStaleDatingPhotoApprovals } from "../lib/datingPhotoVerification";
+import { recalcUserRating } from "../lib/reviewRecalc";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -337,6 +355,24 @@ describe("PATCH /api/profiles/me/notification-prefs", () => {
 });
 
 describe("PUT /api/profiles/me", () => {
+  it("retires a Dating photo approval and refreshes Trust Score when the profile photo changes", async () => {
+    dbMocks.chain.returning.mockResolvedValueOnce([
+      { ...profileFixture, photoUrl: "https://example.com/new-alice.jpg" },
+    ]);
+
+    const res = await request(app)
+      .put("/api/profiles/me")
+      .set("x-met-uid", "alice")
+      .send({
+        displayName: "Alice Wonderland",
+        photoUrl: "https://example.com/new-alice.jpg",
+      });
+
+    expect(res.status).toBe(200);
+    expect(invalidateStaleDatingPhotoApprovals).toHaveBeenCalledWith("alice");
+    expect(recalcUserRating).toHaveBeenCalledWith("alice");
+  });
+
   it("returns 401 when no auth header or x-met-uid is provided", async () => {
     const res = await request(app)
       .put("/api/profiles/me")

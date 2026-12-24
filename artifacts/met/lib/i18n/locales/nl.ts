@@ -137,7 +137,7 @@ export const nl: LocaleTree = {
     photoVerifiedBadge: "Foto geverifieerd",
     photoVerificationTitle: "Datingfoto's verifiëren",
     photoVerificationSettingsDescription:
-      "Een Met-beheerder vergelijkt een privéselfie met je Datingfoto's. Dit controleert geen officieel identiteitsbewijs, bewijst niet dat de foto live is gemaakt en verandert je vertrouwensscore niet.",
+      "Een Met-beheerder vergelijkt een privéselfie met je huidige Datingfoto's. Een goedgekeurde, actuele fotovergelijking telt mee voor je vertrouwensscore; als je Datingfoto's wijzigt, is een nieuwe beoordeling nodig. Dit controleert geen officieel identiteitsbewijs en bewijst niet dat de foto live is gemaakt.",
     photoVerificationNotStarted: "Niet geverifieerd",
     photoVerificationPending: "Wacht op beoordeling",
     photoVerificationApproved: "Foto geverifieerd",
@@ -184,15 +184,19 @@ export const nl: LocaleTree = {
     previewProfileSub: "Zo zien anderen je datingprofiel.",
     trustInfoTitle: "Wat is de vertrouwensscore?",
     trustInfoSub: "Zo werkt je reputatie binnen de community.",
-    trustInfoSummary: "De vertrouwensscore laat je reputatie op Met zien.",
+    trustInfoSummary:
+      "De vertrouwensscore helpt de community de betrouwbaarheid van je interacties op Met te begrijpen.",
     trustInfoCurrent: "Je score is {{score}} · geregistreerde beoordelingen: {{count}}.",
     trustInfoCurrentTitle: "Je huidige score",
     trustInfoBreakdown: "Positief {{positive}} · neutraal {{neutral}} · negatief {{negative}}",
-    trustInfoNoReviews: "Zonder beoordelingen begint de score op 100.",
+    trustInfoNoReviews:
+      "Je score groeit naarmate beoordelingen van echte ontmoetingen worden vastgelegd.",
     trustInfoCalculationTitle: "Hoe wordt de score berekend?",
-    trustInfoCalculation: "De score begint op 100: 4–5 sterren voegen 2 toe, 1–2 sterren trekken 5 af en 3 sterren veranderen niets. Een bewerkte beoordeling vervangt de eerdere score.",
+    trustInfoCalculation:
+      "De score weerspiegelt beoordelingen van echte ontmoetingen en een goedgekeurde, actuele fotovergelijking. Beoordelingen van mensen met meer communityvertrouwen wegen zwaarder; een bewerkte beoordeling vervangt de eerdere versie.",
     trustInfoImproveTitle: "Zo verbeter je de score",
-    trustInfoImprove: "Bouw vertrouwen op met oprechte, respectvolle ontmoetingen en positieve beoordelingen van mensen die je echt hebt ontmoet.",
+    trustInfoImprove:
+      "Bouw vertrouwen op met oprechte, respectvolle interacties en zorgvuldige beoordelingen van mensen die je hebt ontmoet. Houd je Datingfoto's actueel; wijzigingen vereisen een nieuwe vergelijking.",
     trustInfoVerifiedReviews: "Beoordelingen zijn alleen mogelijk na een geregistreerde ontmoeting en een recent bezoek aan dezelfde locatie.",
     locationDenied: "Locatietoegang staat uit. Zet deze aan om mensen in de buurt te vinden.",
     setupTitle: "Stel je datingprofiel in",
@@ -309,7 +313,7 @@ export const nl: LocaleTree = {
     likesResetAt: "Je volgende gratis like is beschikbaar op je lokale tijd: {{time}}.",
     likesYou: "Vinden jou leuk",
     likesYouEmpty: "Nog geen nieuwe likes.",
-    likesYouProHint: "Ontdek wie jou leuk vindt met Met Pro.",
+    likesYouPaidHint: "Ontdek wie jou leuk vindt met Met Plus of Pro.",
     recentPasses: "Recent overgeslagen",
     recentPassesEmpty: "Geen recente profielen om terug te halen.",
     rewindsLeft: "Je hebt nog {{count}} rewinds in de afgelopen 24 uur.",
@@ -846,6 +850,9 @@ export const nl: LocaleTree = {
     timeDay: "{{count}}d",
     timeWeek: "{{count}}w",
     recentSection: "Mensen die je hebt ontmoet",
+    datingMatchesTab: "Datingmatches",
+    encountersConnectionsTab: "Ontmoetingen en connecties",
+    datingMatchesLoadError: "Je Datingmatches konden niet worden geladen.",
     connectionsSection: "Connecties",
   },
   requests: {
@@ -880,6 +887,9 @@ export const nl: LocaleTree = {
   profile: {
     title: "Profiel",
     titleScreen: "Mijn profiel",
+    completionComplete: "Voltooid",
+    completionIncomplete: "Niet voltooid",
+    completionCount: "{{complete}} van {{total}} profielstappen voltooid",
     yourPhoto: "Je foto",
     name: "Naam",
     namePlaceholder: "Je naam",

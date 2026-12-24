@@ -90,6 +90,22 @@ vi.mock("../lib/revenueCat", () => ({
   getVerifiedTier: vi.fn().mockResolvedValue("free"),
 }));
 
+vi.mock("../lib/datingPhotoVerification", () => ({
+  getDatingVerificationPhotoSet: vi.fn().mockResolvedValue({
+    urls: [],
+    fingerprint: "no-current-dating-photos",
+  }),
+}));
+
+vi.mock("../lib/reviewRecalc", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../lib/reviewRecalc")>();
+  return {
+    ...actual,
+    recalcUserRating: vi.fn().mockResolvedValue(undefined),
+  };
+});
+
 // ---------------------------------------------------------------------------
 // App — imported after mocks are registered.
 // ---------------------------------------------------------------------------
@@ -97,6 +113,7 @@ vi.mock("../lib/revenueCat", () => ({
 import request from "supertest";
 import app from "../app";
 import { sendPush } from "../lib/push";
+import { getDatingVerificationPhotoSet } from "../lib/datingPhotoVerification";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -155,6 +172,10 @@ beforeEach(() => {
   // sendPush must return a Promise after resetAllMocks() wipes its implementation,
   // otherwise .catch(() => {}) in the weekly-recap handler throws.
   vi.mocked(sendPush).mockResolvedValue(undefined);
+  vi.mocked(getDatingVerificationPhotoSet).mockResolvedValue({
+    urls: [],
+    fingerprint: "no-current-dating-photos",
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -311,6 +332,7 @@ describe("POST /api/reviews — Firestore encounter guard", () => {
       receiverUid: "receiver-uid",
       context: "meeting",
       starRating: 5,
+      reviewerTrustScore: 100,
       vibeTags: ["kind"],
     });
   });

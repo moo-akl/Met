@@ -135,7 +135,22 @@ describe("ChatMessageBanner", () => {
 
       fireEvent.press(screen.getByText("Alice"));
 
-      expect(onNavigate).toHaveBeenCalledWith("peer-uid-123");
+      expect(onNavigate).toHaveBeenCalledWith("peer-uid-123", undefined);
+    });
+
+    it("forwards Dating chat taps to the Dating conversation", async () => {
+      const onNavigate = jest.fn();
+      await render(
+        <ChatMessageBanner
+          payload={{ ...mockPayload, chatType: "dating" }}
+          onNavigate={onNavigate}
+          onDismiss={jest.fn()}
+        />,
+      );
+
+      fireEvent.press(screen.getByText("Alice"));
+
+      expect(onNavigate).toHaveBeenCalledWith("peer-uid-123", "dating");
     });
 
     it("calls onDismiss BEFORE onNavigate so the banner cannot reappear on the destination screen", async () => {

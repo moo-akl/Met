@@ -27,6 +27,7 @@ import {
 } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AppState,
   ActivityIndicator,
   Alert,
   Animated,
@@ -64,6 +65,7 @@ import {
   DATING_CANDIDATES_QUERY_KEY,
   DATING_LIKES_QUERY_KEY,
   DATING_RECENT_PASSES_QUERY_KEY,
+  clearDatingLikesCache,
   refreshDatingQueries,
 } from "@/lib/datingQueries";
 
@@ -163,11 +165,20 @@ function DatingScreen() {
     },
   });
   const datingProfile = profileQuery.data;
+  const canAccessLikesYou = Boolean(
+    authedUid &&
+      datingProfile?.hasProfile &&
+      datingProfile.isActive &&
+      (datingProfile.tier === "plus" || datingProfile.tier === "pro"),
+  );
   useFocusEffect(
     useCallback(() => {
-      if (authedUid) void profileQuery.refetch();
+      if (authedUid) {
+        clearDatingLikesCache(queryClient);
+        void profileQuery.refetch();
+      }
       return undefined;
-    }, [authedUid, profileQuery.refetch]),
+    }, [authedUid, profileQuery.refetch, queryClient]),
   );
   useEffect(() => {
     if (
@@ -217,14 +228,20 @@ function DatingScreen() {
   const likesYouQuery = useQuery({
     queryKey: [...DATING_LIKES_QUERY_KEY, authedUid],
     queryFn: () => getDatingLikes(),
-    enabled:
-      !!datingProfile?.hasProfile &&
-      datingProfile.isActive &&
-      datingProfile.tier === "pro" &&
-      !!coords &&
-      candidatesQuery.isSuccess,
+    enabled: canAccessLikesYou && !!coords && candidatesQuery.isSuccess,
     staleTime: 30_000,
   });
+  useEffect(() => {
+    if (!canAccessLikesYou) clearDatingLikesCache(queryClient);
+  }, [canAccessLikesYou, queryClient]);
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state !== "active" || !authedUid) return;
+      clearDatingLikesCache(queryClient);
+      void profileQuery.refetch();
+    });
+    return () => subscription.remove();
+  }, [authedUid, profileQuery.refetch, queryClient]);
 
   useEffect(() => {
     if (!lastPassedCandidate) return;
@@ -912,7 +929,7 @@ function DatingScreen() {
                     color={colors.primary}
                     style={{ marginVertical: 24 }}
                   />
-                ) : datingProfile?.tier === "pro" ? (
+                ) : canAccessLikesYou ? (
                   <LikesYouSection
                     candidates={likesYouQuery.data ?? []}
                     isLoading={likesYouQuery.isPending}
@@ -927,7 +944,7 @@ function DatingScreen() {
                 ) : (
                   <LockedBenefitCard
                     title={t("dating.likesYou")}
-                    body={t("dating.likesYouProHint")}
+                    body={t("dating.likesYouPaidHint")}
                     colors={colors}
                     t={t}
                     onPress={openPaywall}
