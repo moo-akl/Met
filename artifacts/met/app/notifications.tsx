@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useApp } from "@/contexts/AppContext";
 import { useColors } from "@/hooks/useColors";
+import { getNotificationPresentation } from "@/lib/notificationPresentation";
 import { useT } from "@/lib/i18n";
 import { routeNotifTap, type NotifData } from "@/lib/notifications";
 import {
@@ -35,50 +36,6 @@ function formatDate(value: string): string {
     hour: "numeric",
     minute: "2-digit",
   });
-}
-
-function notificationPresentation(
-  data: Record<string, unknown>,
-  colors: ReturnType<typeof useColors>,
-): {
-  icon: React.ComponentProps<typeof Feather>["name"];
-  color: string;
-} {
-  const type = typeof data.type === "string" ? data.type : undefined;
-  if (type === "dating_like") return { icon: "heart", color: colors.destructive };
-  if (type === "dating_match") return { icon: "heart", color: colors.primary };
-  if (type === "dating_nearby") {
-    return { icon: "map-pin", color: colors.secondaryForeground };
-  }
-  if (type === "dating_photo_verification_decision") {
-    return { icon: "camera", color: colors.primary };
-  }
-  if (type === "dating_government_id_verification_decision") {
-    return { icon: "shield", color: colors.text };
-  }
-  if (type === "chat_message" && data.chatType === "dating") {
-    return { icon: "message-circle", color: colors.accent };
-  }
-  if (
-    type === "chat_message" ||
-    type === "event_plan_message" ||
-    type === "event_invitation"
-  ) {
-    return {
-      icon: type === "event_invitation" ? "mail" : "message-circle",
-      color: colors.primary,
-    };
-  }
-  if (type?.startsWith("hangout_") || type === "event_reminder" || type === "venue_event_notification") {
-    return { icon: "calendar", color: colors.secondaryForeground };
-  }
-  if (
-    type === "reveal_accepted" ||
-    type === "reveal_request"
-  ) {
-    return { icon: "heart", color: colors.primary };
-  }
-  return { icon: "bell", color: colors.mutedForeground };
 }
 
 export default function NotificationsScreen() {
@@ -236,7 +193,7 @@ export default function NotificationsScreen() {
         >
           {items.map((item) => {
             const unread = !item.readAt;
-            const visual = notificationPresentation(
+            const visual = getNotificationPresentation(
               item.data as Record<string, unknown>,
               colors,
             );

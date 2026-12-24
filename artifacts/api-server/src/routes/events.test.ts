@@ -11,6 +11,8 @@ import {
   communityEventPlanNotificationPreferencesTable,
   communityEventRsvpsTable,
   communityEventsTable,
+  datingBlocksTable,
+  datingMatchesTable,
   db,
   eventAttendanceCorrectionsTable,
   eventAttendanceTable,
@@ -100,6 +102,7 @@ process.env["NODE_ENV"] = "test";
 
 const seed = randomUUID();
 const hostUid = `explorer-events-host-${seed}`;
+const datingMatchUid = `dating-match-invitee-${seed}`;
 const explorerUid = `explorer-events-member-${seed}`;
 const explorerRequesterUid = `explorer-events-requester-${seed}`;
 const acceptedRequestOnlyUid = `explorer-events-accepted-only-${seed}`;
@@ -115,8 +118,31 @@ const app = express()
   .use("/api", router)
   .use("/api", engagementRouter);
 let eventId: number | null = null;
+let createdDatingPlanId: number | null = null;
 
 async function removeFixture() {
+  if (createdDatingPlanId != null) {
+    await db
+      .delete(communityEventsTable)
+      .where(eq(communityEventsTable.id, createdDatingPlanId));
+    createdDatingPlanId = null;
+  }
+  await db
+    .delete(datingMatchesTable)
+    .where(
+      and(
+        eq(datingMatchesTable.uidA, hostUid),
+        eq(datingMatchesTable.uidB, datingMatchUid),
+      ),
+    );
+  await db
+    .delete(datingBlocksTable)
+    .where(
+      and(
+        eq(datingBlocksTable.blockerUid, hostUid),
+        eq(datingBlocksTable.blockedUid, datingMatchUid),
+      ),
+    );
   if (eventId == null) return;
   await db.delete(eventAttendanceCorrectionsTable).where(and(
     eq(eventAttendanceCorrectionsTable.eventType, "member"),
@@ -279,6 +305,58 @@ describe("event map feed", () => {
       .set("x-test-uid", hostUid)
       .expect(200);
     expect(expiredFeed.body.events.some((event: { id: number }) => event.id === eventId)).toBe(false);
+  });
+});
+
+describe("Dating match plan invitations", () => {
+  it("allows an active Dating match to be preselected and invited to a private plan", async () => {
+    await db.insert(datingMatchesTable).values({
+      uidA: hostUid,
+      uidB: datingMatchUid,
+      status: "active",
+    });
+
+    const startsAt = new Date(Date.now() + 2 * 60 * 60_000);
+    const response = await request(app)
+      .post("/api/events")
+      .set("x-test-uid", hostUid)
+      .send({
+        title: "A plan with a Dating match",
+        startsAt: startsAt.toISOString(),
+        endsAt: new Date(startsAt.getTime() + 60 * 60_000).toISOString(),
+        visibility: "invite_only",
+        inviteeUids: [datingMatchUid],
+        inviteLinkEnabled: false,
+        joinApprovalRequired: false,
+        verifiedExplorersOnly: false,
+      })
+      .expect(201);
+
+    const createdId = response.body.id as number;
+    createdDatingPlanId = createdId;
+    const [savedPlan] = await db
+      .select({ inviteeUids: communityEventsTable.inviteeUids })
+      .from(communityEventsTable)
+      .where(eq(communityEventsTable.id, createdId));
+    expect(savedPlan?.inviteeUids).toContain(datingMatchUid);
+
+    await db.insert(datingBlocksTable).values({
+      blockerUid: hostUid,
+      blockedUid: datingMatchUid,
+    });
+    await request(app)
+      .post("/api/events")
+      .set("x-test-uid", hostUid)
+      .send({
+        title: "Blocked matches cannot be invited",
+        startsAt: new Date(Date.now() + 3 * 60 * 60_000).toISOString(),
+        visibility: "invite_only",
+        inviteeUids: [datingMatchUid],
+        inviteLinkEnabled: false,
+        joinApprovalRequired: false,
+        verifiedExplorersOnly: false,
+      })
+      .expect(403);
   });
 });
 

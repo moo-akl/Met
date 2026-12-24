@@ -176,9 +176,11 @@ describe("DatingPhotoVerificationCard", () => {
       screen.getByTestId("dating-photo-verification-capture"),
     );
 
-    expect(
-      screen.getByTestId("verification-camera-frame-face"),
-    ).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        screen.getByTestId("verification-camera-frame-face"),
+      ).toBeTruthy(),
+    );
     await fireEvent.press(screen.getByTestId("verification-camera-shutter"));
 
     await waitFor(() =>

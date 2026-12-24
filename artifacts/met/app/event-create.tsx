@@ -11,7 +11,7 @@ export default function CreateEventScreen() {
     inviteePhotoUrl?: string | string[];
   }>();
   const mode = Array.isArray(params.mode) ? params.mode[0] : params.mode;
-  const planKind = mode === "hangout" || mode === "plan" ? "hangout" : "friends";
+  const planKind = mode === "hangout" ? "hangout" : "friends";
   const inviteeUid = Array.isArray(params.inviteeUid)
     ? params.inviteeUid[0]
     : params.inviteeUid;

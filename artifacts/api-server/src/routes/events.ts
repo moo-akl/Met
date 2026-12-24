@@ -30,6 +30,7 @@ import {
   communityEventWelcomeNoteDeliveriesTable,
   communityEventsTable,
   db,
+  datingBlocksTable,
   datingMatchesTable,
   eventAttendanceTable,
   eventAttendanceCorrectionsTable,
@@ -338,7 +339,7 @@ async function validateCommunityInvitees(
   const newInvitees = inviteeUids.filter((inviteeUid) => !existing.has(inviteeUid));
   if (newInvitees.length === 0) return true;
 
-  const [connections, datingMatches] = await Promise.all([
+  const [connections, datingMatches, datingBlocks] = await Promise.all([
     db
     .select({
       senderUid: revealRequestsTable.senderUid,
@@ -377,6 +378,22 @@ async function validateCommunityInvitees(
           ),
         ),
       )),
+    db
+      .select({
+        blockerUid: datingBlocksTable.blockerUid,
+        blockedUid: datingBlocksTable.blockedUid,
+      })
+      .from(datingBlocksTable)
+      .where(or(
+        and(
+          eq(datingBlocksTable.blockerUid, ownerUid),
+          inArray(datingBlocksTable.blockedUid, newInvitees),
+        ),
+        and(
+          eq(datingBlocksTable.blockedUid, ownerUid),
+          inArray(datingBlocksTable.blockerUid, newInvitees),
+        ),
+      )),
   ]);
   const connectedUids = new Set(
     connections.map(({ senderUid, recipientUid }) =>
@@ -385,6 +402,11 @@ async function validateCommunityInvitees(
   );
   for (const match of datingMatches) {
     connectedUids.add(match.uidA === ownerUid ? match.uidB : match.uidA);
+  }
+  for (const block of datingBlocks) {
+    connectedUids.delete(
+      block.blockerUid === ownerUid ? block.blockedUid : block.blockerUid,
+    );
   }
   return newInvitees.every((inviteeUid) => connectedUids.has(inviteeUid));
 }

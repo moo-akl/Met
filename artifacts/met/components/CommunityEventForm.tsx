@@ -141,7 +141,10 @@ export default function CommunityEventForm({
     [encounters],
   );
   const invitePeople = useMemo(() => {
-    const people = new Map(
+    const people = new Map<
+      string,
+      { id: string; name: string; imageUri?: string | null }
+    >(
       connections.map((connection) => [
         connection.id,
         {

@@ -166,10 +166,12 @@ describe("DatingGovernmentIdVerificationCard", () => {
     await fireEvent.press(
       screen.getByTestId("dating-government-id-verification-capture"),
     );
-    expect(
-      screen.getByTestId("verification-camera-frame-document").props
-        .accessibilityLabel,
-    ).toBe("back");
+    await waitFor(() =>
+      expect(
+        screen.getByTestId("verification-camera-frame-document").props
+          .accessibilityLabel,
+      ).toBe("back"),
+    );
     await fireEvent.press(screen.getByTestId("verification-camera-shutter"));
     await waitFor(() => expect(mockSubmitId).toHaveBeenCalledTimes(1));
     expect(mockSubmitId).toHaveBeenCalledWith({
