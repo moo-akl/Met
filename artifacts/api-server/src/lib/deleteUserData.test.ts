@@ -98,6 +98,11 @@ vi.mock("@workspace/db", () => ({
   referralCodesTable: { _name: "referral_codes" },
   referralRedemptionsTable: { _name: "referral_redemptions" },
   presenceTable: { _name: "presence" },
+  datingGovernmentIdVerificationRequestsTable: {
+    _name: "dating_government_id_verification_requests",
+    uid: "uid",
+    evidenceObjectPath: "evidenceObjectPath",
+  },
   pioneerReferralsTable: { _name: "pioneer_referrals" },
   hubCheckinsTable: { _name: "hub_checkins" },
   venueQrVerificationsTable: { _name: "venue_qr_verifications" },

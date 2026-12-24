@@ -40,6 +40,7 @@ import {
   datingBlocksTable,
   datingProfilePhotosTable,
   datingPhotoVerificationRequestsTable,
+  datingGovernmentIdVerificationRequestsTable,
 } from "@workspace/db";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { adminAuth, adminDb, adminStorage } from "./firebaseAdmin";
@@ -99,11 +100,19 @@ async function deletePostgresUserData(uid: string, accountId?: string): Promise<
       })
       .from(datingPhotoVerificationRequestsTable)
       .where(eq(datingPhotoVerificationRequestsTable.uid, uid));
+    const governmentIdEvidenceRows = await tx
+      .select({
+        objectPath:
+          datingGovernmentIdVerificationRequestsTable.evidenceObjectPath,
+      })
+      .from(datingGovernmentIdVerificationRequestsTable)
+      .where(eq(datingGovernmentIdVerificationRequestsTable.uid, uid));
     const mediaPaths = [
       ...mediaPathRows.map((row) => row.mediaObjectPath),
       ...uploadPathRows.map((row) => row.objectPath),
       ...datingPhotoPathRows.map((row) => row.objectPath),
       ...verificationEvidenceRows.map((row) => row.objectPath),
+      ...governmentIdEvidenceRows.map((row) => row.objectPath),
     ].filter((path): path is string => Boolean(path));
 
     await tx.delete(venueGuestbookTable).where(eq(venueGuestbookTable.authorUid, uid));
@@ -295,6 +304,9 @@ async function deletePostgresUserData(uid: string, accountId?: string): Promise<
     await tx
       .delete(datingPhotoVerificationRequestsTable)
       .where(eq(datingPhotoVerificationRequestsTable.uid, uid));
+    await tx
+      .delete(datingGovernmentIdVerificationRequestsTable)
+      .where(eq(datingGovernmentIdVerificationRequestsTable.uid, uid));
     await tx.delete(datingProfilesTable).where(eq(datingProfilesTable.uid, uid));
     await tx
       .delete(encountersTable)
@@ -389,7 +401,8 @@ async function deleteStorageAssets(
         (path) =>
           path.startsWith("community-event-plan-media/") ||
           path.startsWith("dating-profile-photos/") ||
-          path.startsWith("dating-photo-verification/"),
+          path.startsWith("dating-photo-verification/") ||
+          path.startsWith("dating-government-id-verification/"),
       )
       .map((path) => bucket.file(path));
     await Promise.all(

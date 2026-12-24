@@ -29,6 +29,13 @@
       "when": 1798087970979,
       "tag": "0003_reviewer_trust_score",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798097193228,
+      "tag": "0004_dating_government_id_verification",
+      "breakpoints": true
     }
   ]
 }

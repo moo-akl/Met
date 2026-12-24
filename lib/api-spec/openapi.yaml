@@ -692,6 +692,103 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /dating/government-id-verification:
+    get:
+      operationId: getDatingGovernmentIdVerification
+      tags: [dating]
+      summary: Get the current user's manual government-ID review status
+      security:
+        - MetUid: []
+      responses:
+        "200":
+          description: Review status without private document evidence
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatingGovernmentIdVerificationState"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: submitDatingGovernmentIdVerification
+      tags: [dating]
+      summary: Submit a private government-ID image for manual review
+      security:
+        - MetUid: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DatingGovernmentIdVerificationSubmitInput"
+      responses:
+        "201":
+          description: Private ID image queued for manual review
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatingGovernmentIdVerificationState"
+        "400":
+          description: Invalid image payload or consent missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A Dating profile is required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Request already pending or ID already reviewed for this profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: Unsupported image format or file too large
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Dating profile photo is required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Submission limit reached
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: cancelDatingGovernmentIdVerification
+      tags: [dating]
+      summary: Cancel a pending request and remove its private ID image
+      security:
+        - MetUid: []
+      responses:
+        "204":
+          description: Pending request cancelled
+        "404":
+          description: No pending request exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Request cancelled but private evidence cleanup needs retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /dating/profile/photos:
     post:
       operationId: uploadDatingProfilePhoto
@@ -5762,6 +5859,109 @@ paths:
         "409":
           description: Pending requests cannot have evidence deleted
 
+  /admin/venue-owner/dating-government-id-verifications:
+    get:
+      operationId: listDatingGovernmentIdVerifications
+      tags: [admin]
+      summary: List Dating government-ID requests for manual review
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [pending, approved, rejected, cancelled, stale, all]
+            default: pending
+      responses:
+        "200":
+          description: Requests with profile details but no private ID image
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatingGovernmentIdVerificationAdminList"
+        "401":
+          description: Admin sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /admin/venue-owner/dating-government-id-verifications/{requestId}:
+    get:
+      operationId: getDatingGovernmentIdVerificationReview
+      tags: [admin]
+      summary: Get one pending request and a short-lived private ID image URL
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Private government-ID review details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatingGovernmentIdVerificationAdminDetail"
+        "401":
+          description: Admin sign-in required
+        "404":
+          description: Request not found
+        "503":
+          description: The private review image could not be made available
+
+  /admin/venue-owner/dating-government-id-verifications/{requestId}/decision:
+    post:
+      operationId: decideDatingGovernmentIdVerification
+      tags: [admin]
+      summary: Approve or reject a Dating government-ID request
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DatingGovernmentIdVerificationDecisionInput"
+      responses:
+        "200":
+          description: Decision recorded; private evidence deletion was attempted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatingGovernmentIdVerificationAdminListItem"
+        "400":
+          description: Invalid decision or missing rejection reason
+        "401":
+          description: Admin sign-in required
+        "404":
+          description: Request not found
+        "409":
+          description: Request already decided or profile changed
+
+  /admin/venue-owner/dating-government-id-verifications/{requestId}/evidence:
+    delete:
+      operationId: retryDatingGovernmentIdEvidenceDeletion
+      tags: [admin]
+      summary: Retry deleting private evidence after a completed decision
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "204":
+          description: Private evidence deleted or already absent
+        "401":
+          description: Admin sign-in required
+        "404":
+          description: Request or evidence not found
+        "409":
+          description: Pending requests cannot have evidence deleted
+
   /admin/venue-owner/outreach/manual-send:
     post:
       operationId: sendManualVenueEmail
@@ -7135,7 +7335,7 @@ components:
           format: date-time
     DatingCandidate:
       type: object
-      required: [uid, displayName, photoUrl, photoUrls, bio, prompts, age, interests, approximateDistanceKm, isSpotlight, isPhotoVerified]
+      required: [uid, displayName, photoUrl, photoUrls, bio, prompts, age, interests, approximateDistanceKm, isSpotlight, isPhotoVerified, isGovernmentIdReviewed]
       properties:
         uid: { type: string }
         displayName: { type: string }
@@ -7159,6 +7359,7 @@ components:
           description: Coarse display bucket, not exact distance.
         isSpotlight: { type: boolean }
         isPhotoVerified: { type: boolean }
+        isGovernmentIdReviewed: { type: boolean }
     DatingPhotoVerificationState:
       type: object
       additionalProperties: false
@@ -7209,6 +7410,68 @@ components:
           properties:
             evidenceUrl: { type: ["string", "null"], format: uri }
     DatingPhotoVerificationDecisionInput:
+      type: object
+      additionalProperties: false
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [approve, reject]
+        reason: { type: string, maxLength: 240 }
+    DatingGovernmentIdVerificationState:
+      type: object
+      additionalProperties: false
+      required: [status, canSubmit, canCancel, submittedAt, decidedAt, reason]
+      properties:
+        status:
+          type: string
+          enum: [not_started, pending, approved, rejected, cancelled, stale]
+        canSubmit: { type: boolean }
+        canCancel: { type: boolean }
+        submittedAt: { type: ["string", "null"], format: date-time }
+        decidedAt: { type: ["string", "null"], format: date-time }
+        reason: { type: ["string", "null"], maxLength: 240 }
+    DatingGovernmentIdVerificationSubmitInput:
+      type: object
+      additionalProperties: false
+      required: [base64, consent]
+      properties:
+        base64: { type: string, minLength: 64, maxLength: 5242880 }
+        consent: { type: boolean, enum: [true] }
+    DatingGovernmentIdVerificationAdminListItem:
+      type: object
+      required: [id, uid, displayName, status, submittedAt, decidedAt, decisionNote, currentPhotos, profileAge, profileBirthDate, profileChanged, cleanupPending]
+      properties:
+        id: { type: integer, minimum: 1 }
+        uid: { type: string }
+        displayName: { type: string }
+        status:
+          type: string
+          enum: [pending, approved, rejected, cancelled, stale]
+        submittedAt: { type: string, format: date-time }
+        decidedAt: { type: ["string", "null"], format: date-time }
+        decisionNote: { type: ["string", "null"] }
+        currentPhotos:
+          type: array
+          items: { type: string, format: uri }
+        profileAge: { type: ["integer", "null"] }
+        profileBirthDate:
+          type: ["string", "null"]
+          pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+        profileChanged: { type: boolean }
+        cleanupPending: { type: boolean }
+    DatingGovernmentIdVerificationAdminList:
+      type: array
+      items:
+        $ref: "#/components/schemas/DatingGovernmentIdVerificationAdminListItem"
+    DatingGovernmentIdVerificationAdminDetail:
+      allOf:
+        - $ref: "#/components/schemas/DatingGovernmentIdVerificationAdminListItem"
+        - type: object
+          required: [evidenceUrl]
+          properties:
+            evidenceUrl: { type: ["string", "null"], format: uri }
+    DatingGovernmentIdVerificationDecisionInput:
       type: object
       additionalProperties: false
       required: [decision]

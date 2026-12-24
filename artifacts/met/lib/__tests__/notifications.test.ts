@@ -160,6 +160,17 @@ describe("routeNotifTap", () => {
     );
   });
 
+  it("opens Dating settings for government-ID review decisions", () => {
+    const result = routeNotifTap(
+      { type: "dating_government_id_verification_decision" },
+      { push },
+    );
+    expect(result).toBe(true);
+    expect(push).toHaveBeenCalledWith(
+      "/(tabs)/dating?openSettings=governmentIdVerification",
+    );
+  });
+
   it.each(["dating_match", "chat_message"] as const)(
     "shows an unavailable state when a %s notification has no safe Dating target",
     (type) => {

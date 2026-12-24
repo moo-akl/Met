@@ -194,6 +194,17 @@ jest.mock("@workspace/api-client-react", () => ({
     },
     isLoading: false,
   }),
+  useGetDatingGovernmentIdVerification: () => ({
+    data: {
+      status: "not_started",
+      canSubmit: true,
+      canCancel: false,
+      submittedAt: null,
+      decidedAt: null,
+      reason: null,
+    },
+    isLoading: false,
+  }),
 }));
 
 jest.mock("@/components/KeyboardAwareScrollViewCompat", () => {
@@ -235,6 +246,14 @@ jest.mock("@/components/DatingPhotoVerificationCard", () => {
   return {
     DatingPhotoVerificationCard: () => (
       <View testID="dating-photo-verification-card" />
+    ),
+  };
+});
+jest.mock("@/components/DatingGovernmentIdVerificationCard", () => {
+  const { View } = require("react-native");
+  return {
+    DatingGovernmentIdVerificationCard: () => (
+      <View testID="dating-government-id-verification-card" />
     ),
   };
 });

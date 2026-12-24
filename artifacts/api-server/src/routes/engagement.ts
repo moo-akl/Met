@@ -30,7 +30,7 @@ import { requireUid } from "../middlewares/requireUid";
 import { createUserRateLimiter } from "../middlewares/rateLimit";
 import { sendPush } from "../lib/push";
 import { logger } from "../lib/logger";
-import { getVerifiedTier } from "../lib/revenueCat";
+import { getVerifiedSubscription } from "../lib/revenueCat";
 import { adminDb, verifyAppCheckToken } from "../lib/firebaseAdmin";
 import { z } from "zod/v4";
 import { VerifyVenueQrBody } from "@workspace/api-zod";
@@ -2235,7 +2235,6 @@ router.get(
 const SyncSubscriptionBody = z.object({
   tier: z.enum(["free", "plus", "pro"]),
   status: z.enum(["active", "inactive"]),
-  expiryDate: z.string().nullable().optional(),
 });
 
 router.post(
@@ -2249,12 +2248,16 @@ router.post(
       res.status(400).json({ message: "Invalid subscription body", errors: parsed.error.flatten() });
       return;
     }
-    const { expiryDate } = parsed.data;
-
-    // Verify the tier server-side using the RevenueCat API. This ensures a
-    // user cannot self-upgrade by crafting a POST with tier:"pro". If RC is
-    // unavailable, getVerifiedTier falls back to "free" (safe default).
-    const tier = await getVerifiedTier(req.accountId!);
+    // Client values are only hints. Never downgrade a paid row when RevenueCat
+    // cannot be reached, and never trust a client-supplied expiration date.
+    const verified = await getVerifiedSubscription(req.accountId!);
+    if (!verified) {
+      res.status(503).json({
+        message: "Subscription verification is temporarily unavailable.",
+      });
+      return;
+    }
+    const { tier, expiryDate } = verified;
     const status = tier === "free" ? "inactive" : "active";
 
     await db
@@ -2264,7 +2267,7 @@ router.post(
         accountId: req.accountId!,
         tier,
         status,
-        expiryDate: expiryDate ? new Date(expiryDate) : null,
+        expiryDate,
         updatedAt: new Date(),
       })
       .onConflictDoUpdate({
@@ -2273,7 +2276,7 @@ router.post(
           tier,
           status,
           accountId: req.accountId!,
-          expiryDate: expiryDate ? new Date(expiryDate) : null,
+          expiryDate,
           updatedAt: new Date(),
         },
       });

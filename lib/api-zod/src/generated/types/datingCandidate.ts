@@ -30,4 +30,5 @@ export interface DatingCandidate {
   approximateDistanceKm: number;
   isSpotlight: boolean;
   isPhotoVerified: boolean;
+  isGovernmentIdReviewed: boolean;
 }

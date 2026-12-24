@@ -86,6 +86,7 @@ vi.mock("../lib/push", () => ({
 import {
   datingMatchesTable,
   datingProfilePhotosTable,
+  datingGovernmentIdVerificationRequestsTable,
   datingProfilesTable,
   datingSwipesTable,
   subscriptionsTable,
@@ -125,7 +126,8 @@ beforeEach(() => {
   mocks.chain.then.mockImplementation((resolve, reject) => {
     const rows =
       mocks.selectedTable === datingProfilePhotosTable ||
-      mocks.selectedTable === datingProfilesTable
+      mocks.selectedTable === datingProfilesTable ||
+      mocks.selectedTable === datingGovernmentIdVerificationRequestsTable
         ? []
         : mocks.matchProfiles;
     return Promise.resolve(rows).then(resolve, reject);
@@ -301,6 +303,7 @@ function configureDatingDiscoveryDb(options: {
     [],
     [],
     [],
+    [],
     options.notificationProfiles ?? [],
   ];
   mocks.db.select.mockImplementation(
@@ -422,6 +425,7 @@ describe("Dating API safety checks", () => {
     const existingProfile = {
       isActive: true,
       bio: "My existing Dating bio",
+      birthDate: "1995-01-01",
     };
     const profile = {
       uid: "dating-test-uid",
@@ -480,6 +484,7 @@ describe("Dating API safety checks", () => {
     const existingProfile = {
       isActive: true,
       bio: "Saved intro",
+      birthDate: "1995-01-01",
     };
     const savedProfile = {
       uid: "dating-test-uid",

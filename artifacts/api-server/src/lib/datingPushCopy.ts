@@ -3,7 +3,9 @@ type DatingPushKind =
   | "nearby"
   | "match"
   | "photoVerificationApproved"
-  | "photoVerificationRejected";
+  | "photoVerificationRejected"
+  | "governmentIdVerificationApproved"
+  | "governmentIdVerificationRejected";
 
 type Copy = { title: string; body: string };
 
@@ -26,6 +28,14 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
       title: "Dating photo review complete",
       body: "Your Dating photos were not approved. Open Dating settings to see the review note.",
     },
+    governmentIdVerificationApproved: {
+      title: "Dating ID review complete",
+      body: "Your ID review was approved. Open Dating settings to see your status.",
+    },
+    governmentIdVerificationRejected: {
+      title: "Dating ID review complete",
+      body: "Your ID review needs another try. Open Dating settings to see the note.",
+    },
   },
   es: {
     like: { title: "Le gustas a alguien", body: "Abre Citas para descubrir quién." },
@@ -44,6 +54,14 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
     photoVerificationRejected: {
       title: "Revisión de fotos de Citas completada",
       body: "Tus fotos de Citas no fueron aprobadas. Abre los ajustes de Citas para ver la nota.",
+    },
+    governmentIdVerificationApproved: {
+      title: "Revisión de identidad de Citas completada",
+      body: "Tu revisión de identidad fue aprobada. Abre los ajustes de Citas para ver el estado.",
+    },
+    governmentIdVerificationRejected: {
+      title: "Revisión de identidad de Citas completada",
+      body: "Debes volver a enviar tu documento. Abre los ajustes de Citas para ver la nota.",
     },
   },
   fr: {
@@ -64,6 +82,14 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
       title: "Vérification des photos Rencontres terminée",
       body: "Vos photos Rencontres n'ont pas été approuvées. Ouvrez les réglages Rencontres pour voir la note.",
     },
+    governmentIdVerificationApproved: {
+      title: "Vérification d'identité Rencontres terminée",
+      body: "Votre vérification a été approuvée. Ouvrez les réglages Rencontres pour voir le statut.",
+    },
+    governmentIdVerificationRejected: {
+      title: "Vérification d'identité Rencontres terminée",
+      body: "Veuillez réessayer. Ouvrez les réglages Rencontres pour lire la note.",
+    },
   },
   pt: {
     like: { title: "Alguém curtiu você", body: "Abra Encontros para descobrir quem." },
@@ -82,6 +108,14 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
     photoVerificationRejected: {
       title: "Revisão das fotos de Dating concluída",
       body: "Suas fotos de Dating não foram aprovadas. Abra as configurações de Dating para ver a observação.",
+    },
+    governmentIdVerificationApproved: {
+      title: "Revisão de identidade do Dating concluída",
+      body: "Sua revisão de identidade foi aprovada. Abra as configurações do Dating para ver o status.",
+    },
+    governmentIdVerificationRejected: {
+      title: "Revisão de identidade do Dating concluída",
+      body: "Envie seu documento novamente. Abra as configurações do Dating para ver a observação.",
     },
   },
   nl: {
@@ -102,6 +136,14 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
       title: "Dating-fotobeoordeling afgerond",
       body: "Je Dating-foto's zijn niet goedgekeurd. Open de Dating-instellingen om de opmerking te bekijken.",
     },
+    governmentIdVerificationApproved: {
+      title: "Dating-ID-controle afgerond",
+      body: "Je ID-controle is goedgekeurd. Open de Dating-instellingen voor je status.",
+    },
+    governmentIdVerificationRejected: {
+      title: "Dating-ID-controle afgerond",
+      body: "Probeer het opnieuw. Open de Dating-instellingen om de toelichting te bekijken.",
+    },
   },
   ru: {
     like: { title: "Вы кому-то нравитесь", body: "Откройте «Знакомства», чтобы узнать кому." },
@@ -120,6 +162,14 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
     photoVerificationRejected: {
       title: "Проверка фото для знакомств завершена",
       body: "Ваши фото для знакомств не одобрены. Откройте настройки знакомств, чтобы прочитать примечание.",
+    },
+    governmentIdVerificationApproved: {
+      title: "Проверка документа для знакомств завершена",
+      body: "Проверка документа одобрена. Откройте настройки знакомств, чтобы увидеть статус.",
+    },
+    governmentIdVerificationRejected: {
+      title: "Проверка документа для знакомств завершена",
+      body: "Попробуйте отправить документ ещё раз. Откройте настройки знакомств, чтобы прочитать примечание.",
     },
   },
   vi: {
@@ -140,6 +190,14 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
       title: "Đã hoàn tất xét duyệt ảnh hẹn hò",
       body: "Ảnh hẹn hò của bạn chưa được duyệt. Mở cài đặt Hẹn hò để xem ghi chú.",
     },
+    governmentIdVerificationApproved: {
+      title: "Đã hoàn tất xét duyệt giấy tờ hẹn hò",
+      body: "Giấy tờ của bạn đã được duyệt. Mở cài đặt Hẹn hò để xem trạng thái.",
+    },
+    governmentIdVerificationRejected: {
+      title: "Đã hoàn tất xét duyệt giấy tờ hẹn hò",
+      body: "Vui lòng thử lại. Mở cài đặt Hẹn hò để xem ghi chú.",
+    },
   },
   zh: {
     like: { title: "有人喜欢你", body: "打开约会，看看是谁。" },
@@ -158,6 +216,14 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
     photoVerificationRejected: {
       title: "约会照片审核已完成",
       body: "你的约会照片未通过审核。打开约会设置查看说明。",
+    },
+    governmentIdVerificationApproved: {
+      title: "约会身份审核已完成",
+      body: "你的证件审核已通过。打开约会设置查看状态。",
+    },
+    governmentIdVerificationRejected: {
+      title: "约会身份审核已完成",
+      body: "请重新提交证件。打开约会设置查看说明。",
     },
   },
   ar: {
@@ -178,6 +244,14 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
       title: "اكتملت مراجعة صور التعارف",
       body: "لم تتم الموافقة على صور التعارف. افتح إعدادات التعارف لقراءة الملاحظة.",
     },
+    governmentIdVerificationApproved: {
+      title: "اكتملت مراجعة الهوية في المواعدة",
+      body: "تمت الموافقة على مراجعة الهوية. افتح إعدادات المواعدة لمعرفة الحالة.",
+    },
+    governmentIdVerificationRejected: {
+      title: "اكتملت مراجعة الهوية في المواعدة",
+      body: "يرجى المحاولة مرة أخرى. افتح إعدادات المواعدة لقراءة الملاحظة.",
+    },
   },
   th: {
     like: { title: "มีคนกดถูกใจคุณ", body: "เปิดส่วนหาคู่เพื่อดูว่าเป็นใคร" },
@@ -196,6 +270,14 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
     photoVerificationRejected: {
       title: "ตรวจสอบรูปโปรไฟล์หาคู่เสร็จแล้ว",
       body: "รูปโปรไฟล์หาคู่ของคุณยังไม่ได้รับอนุมัติ เปิดการตั้งค่าหาคู่เพื่ออ่านหมายเหตุ",
+    },
+    governmentIdVerificationApproved: {
+      title: "ตรวจสอบเอกสารยืนยันตัวตนเสร็จแล้ว",
+      body: "เอกสารของคุณได้รับการอนุมัติ เปิดการตั้งค่าหาคู่เพื่อดูสถานะ",
+    },
+    governmentIdVerificationRejected: {
+      title: "ตรวจสอบเอกสารยืนยันตัวตนเสร็จแล้ว",
+      body: "โปรดลองส่งเอกสารอีกครั้ง เปิดการตั้งค่าหาคู่เพื่ออ่านหมายเหตุ",
     },
   },
 };

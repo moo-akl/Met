@@ -815,6 +815,56 @@ export const CancelDatingPhotoVerificationResponse = zod.void()
 
 
 /**
+ * @summary Get the current user's manual government-ID review status
+ */
+export const getDatingGovernmentIdVerificationResponseReasonMax = 240;
+
+
+
+export const GetDatingGovernmentIdVerificationResponse = zod.object({
+  "status": zod.enum(['not_started', 'pending', 'approved', 'rejected', 'cancelled', 'stale']),
+  "canSubmit": zod.boolean(),
+  "canCancel": zod.boolean(),
+  "submittedAt": zod.coerce.date().nullable(),
+  "decidedAt": zod.coerce.date().nullable(),
+  "reason": zod.string().max(getDatingGovernmentIdVerificationResponseReasonMax).nullable()
+})
+
+
+/**
+ * @summary Submit a private government-ID image for manual review
+ */
+export const submitDatingGovernmentIdVerificationBodyBase64Min = 64;
+export const submitDatingGovernmentIdVerificationBodyBase64Max = 5242880;
+
+
+
+export const SubmitDatingGovernmentIdVerificationBody = zod.object({
+  "base64": zod.string().min(submitDatingGovernmentIdVerificationBodyBase64Min).max(submitDatingGovernmentIdVerificationBodyBase64Max),
+  "consent": zod.literal(true)
+})
+
+export const submitDatingGovernmentIdVerificationResponseReasonMax = 240;
+
+
+
+export const SubmitDatingGovernmentIdVerificationResponse = zod.object({
+  "status": zod.enum(['not_started', 'pending', 'approved', 'rejected', 'cancelled', 'stale']),
+  "canSubmit": zod.boolean(),
+  "canCancel": zod.boolean(),
+  "submittedAt": zod.coerce.date().nullable(),
+  "decidedAt": zod.coerce.date().nullable(),
+  "reason": zod.string().max(submitDatingGovernmentIdVerificationResponseReasonMax).nullable()
+})
+
+
+/**
+ * @summary Cancel a pending request and remove its private ID image
+ */
+export const CancelDatingGovernmentIdVerificationResponse = zod.void()
+
+
+/**
  * Free users may keep up to three Dating photos. Plus and Pro users have
  * no product cap. Photos are moderated, owned by the authenticated user,
  * and stored separately from the general profile photo.
@@ -908,16 +958,17 @@ export const GetDatingCandidatesResponseItem = zod.object({
   "interests": zod.array(zod.string()),
   "approximateDistanceKm": zod.number().int().min(1).describe('Coarse display bucket, not exact distance.'),
   "isSpotlight": zod.boolean(),
-  "isPhotoVerified": zod.boolean()
+  "isPhotoVerified": zod.boolean(),
+  "isGovernmentIdReviewed": zod.boolean()
 })
 export const GetDatingCandidatesResponse = zod.array(GetDatingCandidatesResponseItem)
 
 
 /**
- * Pro-only. Returns only active, mutually compatible profiles that still
- * meet the user's distance preferences and are not blocked or matched.
- * A mutual match still requires the user to like the profile back.
- * @summary List active profiles that liked the authenticated Pro user
+ * Plus and Pro only. Returns only active, mutually compatible profiles
+ * that are not blocked, reported, or matched. A mutual match still
+ * requires the user to like the profile back.
+ * @summary List active profiles that liked the authenticated Plus or Pro user
  */
 export const getDatingLikesResponsePromptsItemAnswerMax = 240;
 
@@ -943,7 +994,8 @@ export const GetDatingLikesResponseItem = zod.object({
   "interests": zod.array(zod.string()),
   "approximateDistanceKm": zod.number().int().min(1).describe('Coarse display bucket, not exact distance.'),
   "isSpotlight": zod.boolean(),
-  "isPhotoVerified": zod.boolean()
+  "isPhotoVerified": zod.boolean(),
+  "isGovernmentIdReviewed": zod.boolean()
 })
 export const GetDatingLikesResponse = zod.array(GetDatingLikesResponseItem)
 
@@ -975,7 +1027,8 @@ export const GetDatingRecentPassesResponseItem = zod.object({
   "interests": zod.array(zod.string()),
   "approximateDistanceKm": zod.number().int().min(1).describe('Coarse display bucket, not exact distance.'),
   "isSpotlight": zod.boolean(),
-  "isPhotoVerified": zod.boolean()
+  "isPhotoVerified": zod.boolean(),
+  "isGovernmentIdReviewed": zod.boolean()
 })
 export const GetDatingRecentPassesResponse = zod.array(GetDatingRecentPassesResponseItem)
 
@@ -8574,6 +8627,120 @@ export const RetryDatingPhotoVerificationEvidenceDeletionParams = zod.object({
 })
 
 export const RetryDatingPhotoVerificationEvidenceDeletionResponse = zod.void()
+
+
+/**
+ * @summary List Dating government-ID requests for manual review
+ */
+export const listDatingGovernmentIdVerificationsQueryStatusDefault = `pending`;
+
+export const ListDatingGovernmentIdVerificationsQueryParams = zod.object({
+  "status": zod.enum(['pending', 'approved', 'rejected', 'cancelled', 'stale', 'all']).default(listDatingGovernmentIdVerificationsQueryStatusDefault)
+})
+
+
+export const listDatingGovernmentIdVerificationsResponseProfileBirthDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const ListDatingGovernmentIdVerificationsResponseItem = zod.object({
+  "id": zod.number().int().min(1),
+  "uid": zod.string(),
+  "displayName": zod.string(),
+  "status": zod.enum(['pending', 'approved', 'rejected', 'cancelled', 'stale']),
+  "submittedAt": zod.coerce.date(),
+  "decidedAt": zod.coerce.date().nullable(),
+  "decisionNote": zod.string().nullable(),
+  "currentPhotos": zod.array(zod.string().url()),
+  "profileAge": zod.number().int().nullable(),
+  "profileBirthDate": zod.string().regex(listDatingGovernmentIdVerificationsResponseProfileBirthDateRegExp).nullable(),
+  "profileChanged": zod.boolean(),
+  "cleanupPending": zod.boolean()
+})
+export const ListDatingGovernmentIdVerificationsResponse = zod.array(ListDatingGovernmentIdVerificationsResponseItem)
+
+
+/**
+ * @summary Get one pending request and a short-lived private ID image URL
+ */
+
+
+
+export const GetDatingGovernmentIdVerificationReviewParams = zod.object({
+  "requestId": zod.coerce.number().int().min(1)
+})
+
+
+export const getDatingGovernmentIdVerificationReviewResponseOneProfileBirthDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const GetDatingGovernmentIdVerificationReviewResponse = zod.object({
+  "id": zod.number().int().min(1),
+  "uid": zod.string(),
+  "displayName": zod.string(),
+  "status": zod.enum(['pending', 'approved', 'rejected', 'cancelled', 'stale']),
+  "submittedAt": zod.coerce.date(),
+  "decidedAt": zod.coerce.date().nullable(),
+  "decisionNote": zod.string().nullable(),
+  "currentPhotos": zod.array(zod.string().url()),
+  "profileAge": zod.number().int().nullable(),
+  "profileBirthDate": zod.string().regex(getDatingGovernmentIdVerificationReviewResponseOneProfileBirthDateRegExp).nullable(),
+  "profileChanged": zod.boolean(),
+  "cleanupPending": zod.boolean()
+}).and(zod.object({
+  "evidenceUrl": zod.string().url().nullable()
+}))
+
+
+/**
+ * @summary Approve or reject a Dating government-ID request
+ */
+
+
+
+export const DecideDatingGovernmentIdVerificationParams = zod.object({
+  "requestId": zod.coerce.number().int().min(1)
+})
+
+export const decideDatingGovernmentIdVerificationBodyReasonMax = 240;
+
+
+
+export const DecideDatingGovernmentIdVerificationBody = zod.object({
+  "decision": zod.enum(['approve', 'reject']),
+  "reason": zod.string().max(decideDatingGovernmentIdVerificationBodyReasonMax).optional()
+})
+
+
+export const decideDatingGovernmentIdVerificationResponseProfileBirthDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const DecideDatingGovernmentIdVerificationResponse = zod.object({
+  "id": zod.number().int().min(1),
+  "uid": zod.string(),
+  "displayName": zod.string(),
+  "status": zod.enum(['pending', 'approved', 'rejected', 'cancelled', 'stale']),
+  "submittedAt": zod.coerce.date(),
+  "decidedAt": zod.coerce.date().nullable(),
+  "decisionNote": zod.string().nullable(),
+  "currentPhotos": zod.array(zod.string().url()),
+  "profileAge": zod.number().int().nullable(),
+  "profileBirthDate": zod.string().regex(decideDatingGovernmentIdVerificationResponseProfileBirthDateRegExp).nullable(),
+  "profileChanged": zod.boolean(),
+  "cleanupPending": zod.boolean()
+})
+
+
+/**
+ * @summary Retry deleting private evidence after a completed decision
+ */
+
+
+
+export const RetryDatingGovernmentIdEvidenceDeletionParams = zod.object({
+  "requestId": zod.coerce.number().int().min(1)
+})
+
+export const RetryDatingGovernmentIdEvidenceDeletionResponse = zod.void()
 
 
 /**

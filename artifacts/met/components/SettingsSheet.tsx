@@ -26,6 +26,7 @@ import { Avatar } from "@/components/Avatar";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import DatingProfileSetup from "@/components/DatingProfileSetup";
 import { DatingFullProfileModal } from "@/components/DatingFullProfileModal";
+import { DatingGovernmentIdVerificationCard } from "@/components/DatingGovernmentIdVerificationCard";
 import { DatingPhotoVerificationCard } from "@/components/DatingPhotoVerificationCard";
 import { SheetHandle } from "@/components/SheetHandle";
 import { TierBadge } from "@/components/TierBadge";
@@ -39,6 +40,7 @@ import {
   saveDatingProfile,
   submitAppFeedback,
   uploadDatingProfilePhoto,
+  useGetDatingGovernmentIdVerification,
   useGetDatingPhotoVerification,
   useGetDatingProfile,
 } from "@workspace/api-client-react";
@@ -309,6 +311,12 @@ export function SettingsSheet({
       enabled: visible && datingProfileQuery.data?.hasProfile === true,
     },
   });
+  const datingGovernmentIdVerificationQuery =
+    useGetDatingGovernmentIdVerification({
+      query: {
+        enabled: visible && datingProfileQuery.data?.hasProfile === true,
+      },
+    });
   const datingTrustQuery = useQuery({
     queryKey: ["dating-self-trust-score", authedUid],
     queryFn: () =>
@@ -621,6 +629,8 @@ export function SettingsSheet({
       isSpotlight: false,
       isPhotoVerified:
         datingPhotoVerificationQuery.data?.status === "approved",
+      isGovernmentIdReviewed:
+        datingGovernmentIdVerificationQuery.data?.status === "approved",
     });
     setView("datingPreview");
   };
@@ -1135,6 +1145,12 @@ export function SettingsSheet({
 
                   {datingProfileQuery.data?.hasProfile ? (
                     <DatingPhotoVerificationCard
+                      colors={colors}
+                      enabled={visible}
+                    />
+                  ) : null}
+                  {datingProfileQuery.data?.hasProfile ? (
+                    <DatingGovernmentIdVerificationCard
                       colors={colors}
                       enabled={visible}
                     />

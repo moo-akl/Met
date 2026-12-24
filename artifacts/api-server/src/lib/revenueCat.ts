@@ -9,6 +9,40 @@ const PROJECT_ID = process.env.REVENUECAT_PROJECT_ID;
 const PLUS_ENTITLEMENT = "plus";
 const REWARD_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
 
+export type VerifiedSubscription = {
+  tier: "free" | "plus" | "pro";
+  expiryDate: Date | null;
+};
+
+export function resolveVerifiedSubscription(
+  entitlements: Array<{ entitlement_id: string; expires_at: number | null }>,
+): VerifiedSubscription {
+  const tier = entitlements.some((item) => item.entitlement_id === "pro")
+    ? "pro"
+    : entitlements.some((item) => item.entitlement_id === "plus")
+      ? "plus"
+      : "free";
+
+  if (tier === "free") return { tier, expiryDate: null };
+
+  // The highest active tier determines the stored expiry. A non-expiring
+  // entitlement for that tier means it has no expiration date.
+  const tierEntitlements = entitlements.filter(
+    (item) => item.entitlement_id === tier,
+  );
+  if (tierEntitlements.some((item) => item.expires_at === null)) {
+    return { tier, expiryDate: null };
+  }
+
+  const latestExpiry = Math.max(
+    ...tierEntitlements.map((item) => item.expires_at ?? 0),
+  );
+  return {
+    tier,
+    expiryDate: latestExpiry > 0 ? new Date(latestExpiry) : null,
+  };
+}
+
 let _connectionSettings: { settings: { access_token?: string; expires_at?: string; oauth?: { credentials?: { access_token?: string } } } } | null = null;
 
 async function getAccessToken(): Promise<string> {
@@ -62,20 +96,18 @@ async function getRcClient() {
 }
 
 /**
- * Fetches the caller's active entitlements from RevenueCat and returns the
- * verified tier. Used server-side so the subscription endpoint never trusts
- * the tier value the client claims to have.
- *
- * Returns "free" when the customer has no active paid entitlements or when
- * the RevenueCat connector is not yet connected (fail-open so first-launch
- * sync doesn't break).
+ * Fetches the caller's active entitlements from RevenueCat. A successful
+ * empty response is a verified Free result; a connector/API failure is
+ * unknown (`null`) and must not overwrite an existing subscription row.
  */
-export async function getVerifiedTier(
+export async function getVerifiedSubscription(
   customerUid: string,
-): Promise<"free" | "plus" | "pro"> {
+): Promise<VerifiedSubscription | null> {
   if (!PROJECT_ID) {
-    logger.warn("REVENUECAT_PROJECT_ID not set — skipping server-side tier verification");
-    return "free";
+    logger.warn(
+      "REVENUECAT_PROJECT_ID not set — subscription verification unavailable",
+    );
+    return null;
   }
   try {
     const client = await getRcClient();
@@ -84,16 +116,19 @@ export async function getVerifiedTier(
       path: { project_id: PROJECT_ID, customer_id: customerUid },
     });
     if (result.error) {
-      logger.warn({ error: result.error, customerUid }, "RevenueCat listCustomerActiveEntitlements error");
-      return "free";
+      logger.warn(
+        { error: result.error, customerUid },
+        "RevenueCat listCustomerActiveEntitlements error",
+      );
+      return null;
     }
-    const ids = (result.data?.items ?? []).map((e) => e.entitlement_id);
-    if (ids.includes("pro")) return "pro";
-    if (ids.includes("plus")) return "plus";
-    return "free";
+    return resolveVerifiedSubscription(result.data?.items ?? []);
   } catch (err) {
-    logger.warn({ err: (err as Error)?.message, customerUid }, "RevenueCat tier verification failed — defaulting to free");
-    return "free";
+    logger.warn(
+      { err: (err as Error)?.message, customerUid },
+      "RevenueCat subscription verification failed",
+    );
+    return null;
   }
 }
 

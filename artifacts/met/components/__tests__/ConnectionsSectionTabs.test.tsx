@@ -43,6 +43,8 @@ describe("ConnectionsSectionTabs", () => {
     expect(socialTab.props.accessibilityLabel).toBe(
       "Encounters & connections, 7",
     );
+    expect(screen.getByTestId("connections-section-dating-icon")).toBeTruthy();
+    expect(screen.getByTestId("connections-section-social-icon")).toBeTruthy();
   });
 
   it("switches the selected group when a tab is pressed", async () => {

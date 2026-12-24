@@ -10,7 +10,7 @@ const syncerSource =
   "";
 
 describe("RevenueCat subscription server sync", () => {
-  it("sends refreshed tiers for active signed-in accounts", () => {
+  it("syncs active accounts and retries after errors", () => {
     expect(syncerSource).toMatch(/api\s*\.syncSubscription\s*\(/);
     expect(syncerSource).toMatch(
       /if \(!authedUid \|\| accountLifecycle\.status !== "active" \|\| !isSubscriptionReady\) return;/,
@@ -19,7 +19,10 @@ describe("RevenueCat subscription server sync", () => {
       /\{ tier, status: tier === "free" \? "inactive" : "active" \}/,
     );
     expect(syncerSource).toMatch(
-      /\[authedUid, accountLifecycle\.status, tier, isSubscriptionReady\]/,
+      /AppState\.addEventListener\("change"/,
     );
+    expect(syncerSource).toMatch(/retryDelays = \[1_500, 5_000, 15_000\]/);
+    expect(syncerSource).toMatch(/console\.warn\(/);
+    expect(syncerSource).not.toMatch(/catch\(\(\) => \{\}\)/);
   });
 });

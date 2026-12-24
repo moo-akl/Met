@@ -25,6 +25,7 @@ import {
   isRevenueCatTestMode,
   useSubscription,
 } from "@/lib/revenuecat";
+import { getStorePriceLabel } from "@/lib/paywallPricing";
 import { useT } from "@/lib/i18n";
 
 const PRIVACY_URL =
@@ -35,17 +36,6 @@ const TERMS_URL =
 type PaidTier = "plus" | "pro";
 type Billing = "monthly" | "yearly";
 
-const FALLBACK_PRICES: Record<PaidTier, Record<Billing, { price: string; yearly12: number; monthly1: number }>> = {
-  plus: {
-    monthly: { price: "$2.99", yearly12: 35.88, monthly1: 2.99 },
-    yearly: { price: "$29.99", yearly12: 29.99, monthly1: 2.50 },
-  },
-  pro: {
-    monthly: { price: "$4.99", yearly12: 59.88, monthly1: 4.99 },
-    yearly: { price: "$49.99", yearly12: 49.99, monthly1: 4.17 },
-  },
-};
-
 type ColorPalette = ReturnType<typeof useColors>;
 
 type FeatureMatrix = {
@@ -54,137 +44,132 @@ type FeatureMatrix = {
   free: string | true | false;
   plus: string | true | false;
   pro: string | true | false;
-  datingEntitlement?: "likes" | "rewinds" | "likesYou";
 };
-
-const FEATURES: FeatureMatrix[] = [
-  {
-    icon: "users",
-    label: "Daily encounters",
-    free: "20",
-    plus: "Unlimited",
-    pro: "Unlimited",
-  },
-  {
-    icon: "heart",
-    label: "Dating likes",
-    free: "15 / 24 hrs",
-    plus: "Unlimited",
-    pro: "Unlimited",
-    datingEntitlement: "likes",
-  },
-  {
-    icon: "rotate-ccw",
-    label: "Dating pass rewinds",
-    free: "Latest / 10 min",
-    plus: "5 / day",
-    pro: "5 / day",
-    datingEntitlement: "rewinds",
-  },
-  {
-    icon: "heart",
-    label: "See who likes you",
-    free: false,
-    plus: false,
-    pro: true,
-    datingEntitlement: "likesYou",
-  },
-  {
-    icon: "image",
-    label: "Profile photos",
-    free: "1",
-    plus: "3 (1 main + 2)",
-    pro: "6 (1 main + 5)",
-  },
-  {
-    icon: "send",
-    label: "Connection requests",
-    free: "4 / day",
-    plus: "Unlimited",
-    pro: "Unlimited",
-  },
-  {
-    icon: "message-circle",
-    label: "Opening messages",
-    free: false,
-    plus: "5 / day",
-    pro: "Unlimited",
-  },
-  {
-    icon: "clock",
-    label: "Encounter history",
-    free: "3 preview",
-    plus: "30 days",
-    pro: "Unlimited",
-  },
-  {
-    icon: "calendar",
-    label: "Plans, Hangouts & Events",
-    free: "5 / month",
-    plus: "20 / month",
-    pro: "Unlimited",
-  },
-  {
-    icon: "eye",
-    label: "Read receipts",
-    free: false,
-    plus: true,
-    pro: true,
-  },
-  {
-    icon: "repeat",
-    label: "Frequent paths",
-    free: false,
-    plus: true,
-    pro: true,
-  },
-  {
-    icon: "lock",
-    label: "Privacy mode",
-    free: false,
-    plus: true,
-    pro: true,
-  },
-  {
-    icon: "check-circle",
-    label: "Verified badge",
-    free: false,
-    plus: true,
-    pro: true,
-  },
-  {
-    icon: "trending-up",
-    label: "Boost — encounters & Dating",
-    free: false,
-    plus: false,
-    pro: "Encounters + 1×30m Dating / week",
-  },
-  {
-    icon: "user-check",
-    label: "See who viewed your profile",
-    free: false,
-    plus: false,
-    pro: true,
-  },
-  {
-    icon: "star",
-    label: "Premium gold badge",
-    free: false,
-    plus: false,
-    pro: true,
-  },
-  {
-    icon: "slash",
-    label: "Ad-free experience",
-    free: false,
-    plus: true,
-    pro: true,
-  },
-];
 
 export default function PaywallScreen() {
   const colors = useColors();
   const { t } = useT();
+  const features: FeatureMatrix[] = [
+    {
+      icon: "users",
+      label: t("paywall.featureDailyEncounters"),
+      free: t("paywall.featureDailyEncountersFree"),
+      plus: t("paywall.featureUnlimited"),
+      pro: t("paywall.featureUnlimited"),
+    },
+    {
+      icon: "heart",
+      label: t("paywall.featureDatingLikesLabel"),
+      free: t("dating.likesRemaining", { count: 15 }),
+      plus: t("common.unlimited"),
+      pro: t("common.unlimited"),
+    },
+    {
+      icon: "rotate-ccw",
+      label: t("dating.recentPasses"),
+      free: t("dating.freeRewindValue"),
+      plus: t("dating.rewindsLeft", { count: 5 }),
+      pro: t("dating.rewindsLeft", { count: 5 }),
+    },
+    {
+      icon: "heart",
+      label: t("dating.likesYou"),
+      free: false,
+      plus: true,
+      pro: true,
+    },
+    {
+      icon: "image",
+      label: t("paywall.featurePhotosLabel"),
+      free: t("paywall.featurePhotosFree"),
+      plus: t("paywall.featurePhotosPlus"),
+      pro: t("paywall.featurePhotosPro"),
+    },
+    {
+      icon: "send",
+      label: t("paywall.featureRevealsLabel"),
+      free: t("paywall.featureRevealsFreeValue"),
+      plus: t("paywall.featureUnlimited"),
+      pro: t("paywall.featureUnlimited"),
+    },
+    {
+      icon: "message-circle",
+      label: t("paywall.featureOpeningsLabel"),
+      free: false,
+      plus: t("paywall.featureOpeningsPlus"),
+      pro: t("paywall.featureOpeningsPro"),
+    },
+    {
+      icon: "clock",
+      label: t("paywall.featureHistoryLabel"),
+      free: t("paywall.featureHistoryFreeValue"),
+      plus: t("paywall.featureHistoryPlusValue"),
+      pro: t("paywall.featureUnlimited"),
+    },
+    {
+      icon: "calendar",
+      label: t("paywall.featurePlanActivitiesLabel"),
+      free: t("paywall.featurePlanActivitiesFreeValue"),
+      plus: t("paywall.featurePlanActivitiesPlusValue"),
+      pro: t("paywall.featureUnlimited"),
+    },
+    {
+      icon: "eye",
+      label: t("paywall.featureReceiptsLabel"),
+      free: false,
+      plus: true,
+      pro: true,
+    },
+    {
+      icon: "repeat",
+      label: t("paywall.featureFrequentLabel"),
+      free: false,
+      plus: true,
+      pro: true,
+    },
+    {
+      icon: "lock",
+      label: t("paywall.featurePrivacyLabel"),
+      free: false,
+      plus: true,
+      pro: true,
+    },
+    {
+      icon: "check-circle",
+      label: t("paywall.featureVerifiedLabel"),
+      free: false,
+      plus: true,
+      pro: true,
+    },
+    {
+      icon: "trending-up",
+      label: t("paywall.featureBoostLabel"),
+      free: false,
+      plus: false,
+      pro: t("paywall.featureBoostProValue"),
+    },
+    {
+      icon: "user-check",
+      label: t("paywall.featureProfileViewsLabel"),
+      free: false,
+      plus: false,
+      pro: true,
+    },
+    {
+      icon: "star",
+      label: t("paywall.featureGoldLabel"),
+      free: false,
+      plus: false,
+      pro: true,
+    },
+    {
+      icon: "slash",
+      label: t("paywall.featureAdFreeLabel"),
+      free: false,
+      plus: true,
+      pro: true,
+    },
+  ];
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const {
@@ -246,62 +231,45 @@ export default function PaywallScreen() {
   const selectedPackage = packageFor(selectedTier, billing);
 
   const priceLabelFor = (
-    t: PaidTier,
+    planTier: PaidTier,
     b: Billing,
-  ): { price: string; perMonth: string } => {
-    const pkg = packageFor(t, b);
-    const fb = FALLBACK_PRICES[t][b];
-    if (!pkg) {
-      if (b === "yearly") {
-        const perMonth = `$${fb.monthly1.toFixed(2)} / mo`;
-        return { price: fb.price, perMonth };
-      }
-      return { price: fb.price, perMonth: "Billed monthly" };
-    }
-    const total = pkg.product.price;
-    const cur = pkg.product.currencyCode || "USD";
-    if (b === "yearly") {
-      const perMonthAmt = total / 12;
-      let perMonth: string;
-      try {
-        perMonth = `${new Intl.NumberFormat(undefined, {
-          style: "currency",
-          currency: cur,
-        }).format(perMonthAmt)} / mo`;
-      } catch {
-        perMonth = `${perMonthAmt.toFixed(2)} / mo`;
-      }
-      return { price: pkg.product.priceString, perMonth };
-    }
-    return { price: pkg.product.priceString, perMonth: "Billed monthly" };
+  ): { price: string; billingLabel: string } => {
+    const label = getStorePriceLabel(packageFor(planTier, b), b, t);
+    return { price: label.price, billingLabel: label.billingLabel };
   };
 
-  const yearlySavingsFor = (t: PaidTier): string | null => {
-    const m = packageFor(t, "monthly");
-    const y = packageFor(t, "yearly");
-    if (!m?.product.price || !y?.product.price) {
-      const fb = FALLBACK_PRICES[t];
-      const yearlyAsMonthly = fb.monthly.monthly1 * 12;
-      const saved = Math.round(
-        ((yearlyAsMonthly - fb.yearly.yearly12) / yearlyAsMonthly) * 100,
-      );
-      return saved > 0 ? `Save ${saved}%` : null;
-    }
+  const yearlySavingsFor = (planTier: PaidTier): string | null => {
+    const m = packageFor(planTier, "monthly");
+    const y = packageFor(planTier, "yearly");
+    if (!m?.product.price || !y?.product.price) return null;
     const yearlyAsMonthly = m.product.price * 12;
     const saved = Math.round(
       ((yearlyAsMonthly - y.product.price) / yearlyAsMonthly) * 100,
     );
-    return saved > 0 ? `Save ${saved}%` : null;
+    return saved > 0 ? t("paywall.saveX", { percent: saved }) : null;
   };
 
   const ctaLabel = useMemo(() => {
-    if (isProSubscriber) return "You're on Met Pro";
-    if (isPlusSubscriber && selectedTier === "plus") return "You're on Met Plus";
-    if (!selectedPackage) return "Plan unavailable";
+    if (isProSubscriber) return t("paywall.onProAlready");
+    if (isPlusSubscriber && selectedTier === "plus") {
+      return t("paywall.onPlusAlready");
+    }
+    if (!selectedPackage) return t("paywall.planUnavailable");
     const { price } = priceLabelFor(selectedTier, billing);
-    const tierName = selectedTier === "pro" ? "Met Pro" : "Met Plus";
-    return `Start ${tierName} — ${price} / ${billing === "yearly" ? "year" : "month"}`;
-  }, [isProSubscriber, isPlusSubscriber, selectedTier, billing, selectedPackage]);
+    const tierName =
+      selectedTier === "pro" ? t("paywall.proName") : t("paywall.plusName");
+    const period = t(
+      billing === "yearly" ? "paywall.period_year" : "paywall.period_month",
+    );
+    return t("paywall.startPlan", { tier: tierName, price, period });
+  }, [
+    isProSubscriber,
+    isPlusSubscriber,
+    selectedTier,
+    billing,
+    selectedPackage,
+    t,
+  ]);
 
   const ctaDisabled =
     !isRevenueCatIdentityReady ||
@@ -359,7 +327,8 @@ export default function PaywallScreen() {
     selectedTier === "pro" ? ["#1B7A23", "#0F4D17"] : ["#3DCC44", "#2BA331"];
   const heroPillIcon: React.ComponentProps<typeof Feather>["name"] =
     selectedTier === "pro" ? "star" : "zap";
-  const heroPillLabel = selectedTier === "pro" ? "Met Pro" : "Met Plus";
+  const heroPillLabel =
+    selectedTier === "pro" ? t("paywall.proName") : t("paywall.plusName");
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -385,13 +354,13 @@ export default function PaywallScreen() {
 
         <Text style={styles.heroTitle}>
           {selectedTier === "pro"
-            ? "Stand out, message more,\nsee who's checking you out."
-            : "Connect with everyone\nyou cross paths with."}
+            ? t("paywall.heroTitlePro")
+            : t("paywall.heroTitlePlus")}
         </Text>
         <Text style={styles.heroSub}>
           {selectedTier === "pro"
-            ? "Everything in Plus, plus Likes You, Dating Spotlight, profile views, and the gold badge."
-            : "Unlimited reveals, full history, and your verified badge."}
+            ? t("paywall.heroSubPro")
+            : t("paywall.heroSubPlus")}
         </Text>
       </LinearGradient>
 
@@ -405,18 +374,21 @@ export default function PaywallScreen() {
       >
         {/* Tier toggle */}
         <View style={[styles.tierToggle, { backgroundColor: colors.muted }]}>
-          {(["plus", "pro"] as PaidTier[]).map((t) => {
-            const isActive = selectedTier === t;
-            const label = t === "pro" ? "Met Pro" : "Met Plus";
+          {(["plus", "pro"] as PaidTier[]).map((planTier) => {
+            const isActive = selectedTier === planTier;
+            const label =
+              planTier === "pro"
+                ? t("paywall.proName")
+                : t("paywall.plusName");
             return (
               <Pressable
-                key={t}
-                onPress={() => pickTier(t)}
+                key={planTier}
+                onPress={() => pickTier(planTier)}
                 style={[
                   styles.tierToggleBtn,
                   {
                     backgroundColor: isActive
-                      ? t === "pro"
+                      ? planTier === "pro"
                         ? "#1B7A23"
                         : colors.primary
                       : "transparent",
@@ -424,7 +396,7 @@ export default function PaywallScreen() {
                 ]}
               >
                 <Feather
-                  name={t === "pro" ? "star" : "zap"}
+                  name={planTier === "pro" ? "star" : "zap"}
                   size={14}
                   color={isActive ? "#FFFFFF" : colors.foreground}
                 />
@@ -444,15 +416,15 @@ export default function PaywallScreen() {
         {/* Billing cards */}
         <View style={styles.planRow}>
           {(["monthly", "yearly"] as Billing[]).map((b) => {
-            const { price, perMonth } = priceLabelFor(selectedTier, b);
+            const { price, billingLabel } = priceLabelFor(selectedTier, b);
             const pkg = packageFor(selectedTier, b);
             const savings = b === "yearly" ? yearlySavingsFor(selectedTier) : null;
             return (
               <PlanCard
                 key={b}
-                label={b === "yearly" ? "Yearly" : "Monthly"}
+                label={t(b === "yearly" ? "paywall.yearly" : "paywall.monthly")}
                 price={price}
-                sub={perMonth}
+                sub={billingLabel}
                 badge={savings}
                 selected={billing === b}
                 disabled={!pkg}
@@ -475,7 +447,7 @@ export default function PaywallScreen() {
         >
           <View style={styles.tableHeader}>
             <Text style={[styles.tableHeaderCell, styles.colFeature, { color: colors.mutedForeground }]}>
-              What you get
+              {t("paywall.whatYouGet")}
             </Text>
             <Text
               style={[
@@ -484,7 +456,7 @@ export default function PaywallScreen() {
                 { color: colors.mutedForeground },
               ]}
             >
-              Free
+              {t("paywall.free")}
             </Text>
             <Text
               style={[
@@ -493,7 +465,7 @@ export default function PaywallScreen() {
                 { color: colors.primary },
               ]}
             >
-              Plus
+              {t("paywall.plus")}
             </Text>
             <Text
               style={[
@@ -502,43 +474,23 @@ export default function PaywallScreen() {
                 { color: "#1B7A23" },
               ]}
             >
-              Pro
+              {t("paywall.pro")}
             </Text>
           </View>
-          {FEATURES.map((feature, idx) => {
-            const f =
-              feature.datingEntitlement === "likes"
-                ? {
-                    ...feature,
-                    label: t("dating.likesLimitTitle"),
-                    free: t("dating.likesRemaining", { count: 15 }),
-                    plus: t("common.unlimited"),
-                    pro: t("common.unlimited"),
-                  }
-                : feature.datingEntitlement === "rewinds"
-                  ? {
-                      ...feature,
-                      label: t("dating.recentPasses"),
-                      free: t("dating.freeRewindValue"),
-                      plus: t("dating.rewindsLeft", { count: 5 }),
-                      pro: t("dating.rewindsLeft", { count: 5 }),
-                    }
-                  : feature.datingEntitlement === "likesYou"
-                    ? { ...feature, label: t("dating.likesYou") }
-                    : feature;
+          {features.map((feature, idx) => {
             return (
               <View
                 key={feature.label}
                 style={[
                   styles.tableRow,
-                  idx !== FEATURES.length - 1
+                  idx !== features.length - 1
                     ? { borderBottomWidth: 1, borderBottomColor: colors.border }
                     : null,
                 ]}
               >
                 <View style={[styles.colFeature, styles.featureCell]}>
                   <Feather
-                    name={f.icon}
+                    name={feature.icon}
                     size={14}
                     color={colors.mutedForeground}
                   />
@@ -546,30 +498,32 @@ export default function PaywallScreen() {
                     style={[styles.featureLabel, { color: colors.foreground }]}
                     numberOfLines={2}
                   >
-                    {f.label}
+                    {feature.label}
                   </Text>
                 </View>
-                <Cell value={f.free} colors={colors} />
-                <Cell value={f.plus} colors={colors} accent={colors.primary} />
-                <Cell value={f.pro} colors={colors} accent="#1B7A23" />
+                <Cell value={feature.free} colors={colors} />
+                <Cell value={feature.plus} colors={colors} accent={colors.primary} />
+                <Cell value={feature.pro} colors={colors} accent="#1B7A23" />
               </View>
             );
           })}
         </View>
 
         <Text style={[styles.legal, { color: colors.mutedForeground }]}>
-          {testMode
-            ? "Sandbox mode — no real charge. On a real device the purchase goes through Apple or Google."
-            : "Subscriptions auto-renew until cancelled. Manage anytime in your store account."}
+          {testMode ? t("paywall.sandboxLegal") : t("paywall.realLegal")}
         </Text>
 
         <View style={styles.legalLinks}>
           <Pressable onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})}>
-            <Text style={[styles.legalLink, { color: colors.primary }]}>Privacy Policy</Text>
+            <Text style={[styles.legalLink, { color: colors.primary }]}>
+              {t("settings.aboutPrivacy")}
+            </Text>
           </Pressable>
           <Text style={[styles.legal, { color: colors.mutedForeground }]}>·</Text>
           <Pressable onPress={() => Linking.openURL(TERMS_URL).catch(() => {})}>
-            <Text style={[styles.legalLink, { color: colors.primary }]}>Terms of Use</Text>
+            <Text style={[styles.legalLink, { color: colors.primary }]}>
+              {t("settings.aboutTerms")}
+            </Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -601,7 +555,7 @@ export default function PaywallScreen() {
                 },
               ]}
             >
-              <Text style={styles.ctaText}>Done</Text>
+              <Text style={styles.ctaText}>{t("paywall.doneBtn")}</Text>
             </Pressable>
           </View>
         ) : !isRevenueCatIdentityReady ? (
@@ -617,15 +571,15 @@ export default function PaywallScreen() {
           >
             <Text style={[styles.legal, { color: colors.mutedForeground }]}>
               {!hasAuthenticatedAccount
-                ? "Sign in before purchasing a subscription."
+                ? t("paywall.signInBeforePurchasing")
                 : revenueCatIdentityStatus === "error"
-                  ? "We couldn’t verify your account. Tap to retry."
-                  : "Verifying your account…"}
+                  ? t("paywall.verifyAccountRetry")
+                  : t("paywall.verifyingAccount")}
             </Text>
           </Pressable>
         ) : isLoading ? (
           <Text style={[styles.legal, { color: colors.mutedForeground }]}>
-            Loading plans…
+            {t("paywall.loadingPlans")}
           </Text>
         ) : !isSubscriptionReady ? (
           <Pressable
@@ -635,27 +589,26 @@ export default function PaywallScreen() {
             accessibilityRole="button"
           >
             <Text style={[styles.legal, { color: colors.destructive }]}>
-              Couldn’t verify your subscription.
+              {t("paywall.subscriptionVerifyUnavailable")}
             </Text>
             <Text style={[styles.legal, { color: colors.primary, textDecorationLine: "underline" }]}>
-              Tap to retry
+              {t("common.retry")}
             </Text>
           </Pressable>
         ) : !plusOffering && !proOffering ? (
           <Pressable onPress={refetch} style={{ alignItems: "center", gap: 4 }}>
             <Text style={[styles.legal, { color: colors.destructive }]}>
-              Plans aren&rsquo;t available right now.
+              {t("paywall.plansUnavailable")}
             </Text>
             <Text style={[styles.legal, { color: colors.primary, textDecorationLine: "underline" }]}>
-              Tap to retry
+              {t("common.retry")}
             </Text>
           </Pressable>
         ) : (
           <>
             {purchaseError ? (
               <Text style={[styles.errorText, { color: colors.destructive }]}>
-                {(purchaseError as Error).message ||
-                  "Purchase failed. Please try again."}
+                {t("paywall.purchaseFailed")}
               </Text>
             ) : null}
 
@@ -674,7 +627,7 @@ export default function PaywallScreen() {
               ]}
             >
               <Text style={styles.ctaText}>
-                {isPurchasing ? "Processing…" : ctaLabel}
+                {isPurchasing ? t("paywall.purchasing") : ctaLabel}
               </Text>
             </Pressable>
 
@@ -684,7 +637,7 @@ export default function PaywallScreen() {
                 testID="paywall-restore-error"
                 accessibilityRole="alert"
               >
-                Couldn’t restore purchases. Check your connection, then tap Restore purchases to try again.
+                {t("paywall.restoreFailed")}
               </Text>
             ) : null}
             <Pressable
@@ -695,7 +648,7 @@ export default function PaywallScreen() {
               style={{ alignItems: "center", paddingVertical: 6 }}
             >
               <Text style={[styles.restore, { color: colors.mutedForeground }]}>
-                {isRestoring ? "Restoring…" : "Restore purchases"}
+                {isRestoring ? t("paywall.restoring") : t("paywall.restore")}
               </Text>
             </Pressable>
           </>
@@ -721,12 +674,18 @@ export default function PaywallScreen() {
           >
             <Feather name="info" size={24} color={colors.primary} />
             <Text style={[styles.modalTitle, { color: colors.foreground }]}>
-              Test purchase
+              {t("paywall.testTitle")}
             </Text>
             <Text style={[styles.modalSub, { color: colors.mutedForeground }]}>
-              You&rsquo;re running in test mode — no real charge. Confirm the
-              {billing === "yearly" ? " yearly" : " monthly"}{" "}
-              {selectedTier === "pro" ? "Met Pro" : "Met Plus"} plan?
+              {t(
+                billing === "yearly"
+                  ? selectedTier === "pro"
+                    ? "paywall.testBodyYearlyPro"
+                    : "paywall.testBodyYearlyPlus"
+                  : selectedTier === "pro"
+                    ? "paywall.testBodyMonthlyPro"
+                    : "paywall.testBodyMonthlyPlus",
+              )}
             </Text>
             <View style={{ flexDirection: "row", gap: 10, marginTop: 8 }}>
               <Pressable
@@ -743,7 +702,7 @@ export default function PaywallScreen() {
                 <Text
                   style={[styles.modalBtnText, { color: colors.foreground }]}
                 >
-                  Cancel
+                  {t("paywall.cancelBtn")}
                 </Text>
               </Pressable>
               <Pressable
@@ -760,7 +719,7 @@ export default function PaywallScreen() {
                 ]}
               >
                 <Text style={[styles.modalBtnText, { color: "#FFFFFF" }]}>
-                  Confirm
+                  {t("paywall.confirm")}
                 </Text>
               </Pressable>
             </View>

@@ -321,6 +321,7 @@ export interface DatingCandidate {
   approximateDistanceKm: number;
   isSpotlight: boolean;
   isPhotoVerified: boolean;
+  isGovernmentIdReviewed: boolean;
 }
 
 export type DatingPhotoVerificationStateStatus = typeof DatingPhotoVerificationStateStatus[keyof typeof DatingPhotoVerificationStateStatus];
@@ -403,6 +404,97 @@ export const DatingPhotoVerificationDecisionInputDecision = {
 
 export interface DatingPhotoVerificationDecisionInput {
   decision: DatingPhotoVerificationDecisionInputDecision;
+  /** @maxLength 240 */
+  reason?: string;
+}
+
+export type DatingGovernmentIdVerificationStateStatus = typeof DatingGovernmentIdVerificationStateStatus[keyof typeof DatingGovernmentIdVerificationStateStatus];
+
+
+export const DatingGovernmentIdVerificationStateStatus = {
+  not_started: 'not_started',
+  pending: 'pending',
+  approved: 'approved',
+  rejected: 'rejected',
+  cancelled: 'cancelled',
+  stale: 'stale',
+} as const;
+
+export interface DatingGovernmentIdVerificationState {
+  status: DatingGovernmentIdVerificationStateStatus;
+  canSubmit: boolean;
+  canCancel: boolean;
+  /** @nullable */
+  submittedAt: string | null;
+  /** @nullable */
+  decidedAt: string | null;
+  /**
+     * @maxLength 240
+     * @nullable
+     */
+  reason: string | null;
+}
+
+export interface DatingGovernmentIdVerificationSubmitInput {
+  /**
+     * @minLength 64
+     * @maxLength 5242880
+     */
+  base64: string;
+  consent: true;
+}
+
+export type DatingGovernmentIdVerificationAdminListItemStatus = typeof DatingGovernmentIdVerificationAdminListItemStatus[keyof typeof DatingGovernmentIdVerificationAdminListItemStatus];
+
+
+export const DatingGovernmentIdVerificationAdminListItemStatus = {
+  pending: 'pending',
+  approved: 'approved',
+  rejected: 'rejected',
+  cancelled: 'cancelled',
+  stale: 'stale',
+} as const;
+
+export interface DatingGovernmentIdVerificationAdminListItem {
+  /** @minimum 1 */
+  id: number;
+  uid: string;
+  displayName: string;
+  status: DatingGovernmentIdVerificationAdminListItemStatus;
+  submittedAt: string;
+  /** @nullable */
+  decidedAt: string | null;
+  /** @nullable */
+  decisionNote: string | null;
+  currentPhotos: string[];
+  /** @nullable */
+  profileAge: number | null;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  profileBirthDate: string | null;
+  profileChanged: boolean;
+  cleanupPending: boolean;
+}
+
+export type DatingGovernmentIdVerificationAdminList = DatingGovernmentIdVerificationAdminListItem[];
+
+export type DatingGovernmentIdVerificationAdminDetail = DatingGovernmentIdVerificationAdminListItem & ({
+  /** @nullable */
+  evidenceUrl: string | null;
+});
+
+export type DatingGovernmentIdVerificationDecisionInputDecision = typeof DatingGovernmentIdVerificationDecisionInputDecision[keyof typeof DatingGovernmentIdVerificationDecisionInputDecision];
+
+
+export const DatingGovernmentIdVerificationDecisionInputDecision = {
+  approve: 'approve',
+  reject: 'reject',
+} as const;
+
+export interface DatingGovernmentIdVerificationDecisionInput {
+  decision: DatingGovernmentIdVerificationDecisionInputDecision;
   /** @maxLength 240 */
   reason?: string;
 }
@@ -5624,6 +5716,22 @@ export type ListDatingPhotoVerificationsStatus = typeof ListDatingPhotoVerificat
 
 
 export const ListDatingPhotoVerificationsStatus = {
+  pending: 'pending',
+  approved: 'approved',
+  rejected: 'rejected',
+  cancelled: 'cancelled',
+  stale: 'stale',
+  all: 'all',
+} as const;
+
+export type ListDatingGovernmentIdVerificationsParams = {
+status?: ListDatingGovernmentIdVerificationsStatus;
+};
+
+export type ListDatingGovernmentIdVerificationsStatus = typeof ListDatingGovernmentIdVerificationsStatus[keyof typeof ListDatingGovernmentIdVerificationsStatus];
+
+
+export const ListDatingGovernmentIdVerificationsStatus = {
   pending: 'pending',
   approved: 'approved',
   rejected: 'rejected',

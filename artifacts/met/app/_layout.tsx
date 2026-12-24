@@ -471,16 +471,76 @@ function NotificationTapController({
 function SubscriptionSyncer() {
   const { tier, isSubscriptionReady } = useSubscription();
   const { authedUid, accountLifecycle } = useApp();
+  const [foregroundRefresh, setForegroundRefresh] = useState(0);
+
+  useEffect(() => {
+    const listener = AppState.addEventListener("change", (state) => {
+      if (state === "active") {
+        setForegroundRefresh((current) => current + 1);
+      }
+    });
+    return () => listener.remove();
+  }, []);
 
   useEffect(() => {
     if (!authedUid || accountLifecycle.status !== "active" || !isSubscriptionReady) return;
-    api
-      .syncSubscription(
-        { uid: authedUid },
-        { tier, status: tier === "free" ? "inactive" : "active" },
-      )
-      .catch(() => {});
-  }, [authedUid, accountLifecycle.status, tier, isSubscriptionReady]);
+    let cancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let cancelRetryDelay: (() => void) | null = null;
+    const controller = new AbortController();
+    const retryDelays = [1_500, 5_000, 15_000] as const;
+
+    const waitBeforeRetry = (milliseconds: number) =>
+      new Promise<boolean>((resolve) => {
+        retryTimer = setTimeout(() => {
+          retryTimer = null;
+          cancelRetryDelay = null;
+          resolve(true);
+        }, milliseconds);
+        cancelRetryDelay = () => {
+          if (retryTimer) clearTimeout(retryTimer);
+          retryTimer = null;
+          cancelRetryDelay = null;
+          resolve(false);
+        };
+      });
+
+    const syncWithRetry = async () => {
+      for (let attempt = 0; !cancelled; attempt += 1) {
+        try {
+          await api.syncSubscription(
+            { uid: authedUid, signal: controller.signal },
+            { tier, status: tier === "free" ? "inactive" : "active" },
+          );
+          return;
+        } catch (error) {
+          if (cancelled) return;
+          if (attempt >= retryDelays.length) {
+            console.warn(
+              "[subscriptions] Server sync failed; it will retry when the app returns to the foreground.",
+              error,
+            );
+            return;
+          }
+          const shouldRetry = await waitBeforeRetry(retryDelays[attempt]);
+          if (!shouldRetry || cancelled) return;
+        }
+      }
+    };
+
+    void syncWithRetry();
+    return () => {
+      cancelled = true;
+      controller.abort();
+      cancelRetryDelay?.();
+    };
+  }, [
+    authedUid,
+    accountLifecycle.status,
+    tier,
+    isSubscriptionReady,
+    foregroundRefresh,
+  ]);
 
   return null;
 }

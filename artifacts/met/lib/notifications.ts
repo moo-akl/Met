@@ -170,6 +170,7 @@ export type NotifData = {
     | "dating_like"
     | "dating_nearby"
     | "dating_photo_verification_decision"
+    | "dating_government_id_verification_decision"
     | "venue_owner_approved"
     | "venue_owner_rejected"
     | "venue_owner_changes_requested"
@@ -248,6 +249,10 @@ export function routeNotifTap(data: NotifData, router: NotifRouter): boolean {
   }
   if (data.type === "dating_photo_verification_decision") {
     router.push("/(tabs)/dating?openSettings=photoVerification");
+    return true;
+  }
+  if (data.type === "dating_government_id_verification_decision") {
+    router.push("/(tabs)/dating?openSettings=governmentIdVerification");
     return true;
   }
   if (data.type === "dating_match") {

@@ -144,7 +144,7 @@ export const en = {
     photoVerifiedBadge: "Photo verified",
     photoVerificationTitle: "Dating photo verification",
     photoVerificationSettingsDescription:
-      "A Met admin compares a private selfie with your current Dating photos. A current approved photo comparison contributes to your Trust Score; changing your Dating photos requires a new review. This is not government-ID or liveness verification.",
+      "Complete a selfie check for the photo-verified badge and Trust points.",
     photoVerificationNotStarted: "Not verified",
     photoVerificationPending: "Waiting for review",
     photoVerificationApproved: "Photo verified",
@@ -180,6 +180,43 @@ export const en = {
     photoVerificationConsent:
       "I agree to send this selfie to Met for manual review. I understand this does not verify a government ID or prove liveness, and the selfie is deleted after a decision.",
     photoVerificationOpenCamera: "Open front camera",
+    governmentIdVerificationTitle: "Government ID review",
+    governmentIdVerificationDescription:
+      "Submit a government ID for review to earn the ID-reviewed badge.",
+    governmentIdVerificationNotStarted: "Not submitted",
+    governmentIdVerificationPending: "Waiting for review",
+    governmentIdVerificationApproved: "ID reviewed",
+    governmentIdVerificationRejected: "Please resubmit",
+    governmentIdVerificationCancelled: "Request cancelled",
+    governmentIdVerificationStale: "Profile changed",
+    governmentIdVerificationWaiting: "An authorized Met admin is reviewing your document.",
+    governmentIdVerificationReviewNote: "Review note: {{reason}}",
+    governmentIdVerificationStart: "Submit government ID",
+    governmentIdVerificationResubmit: "Submit a new photo",
+    governmentIdVerificationCancelRequest: "Cancel request",
+    governmentIdVerificationCaptureFailed:
+      "We couldn't capture or send your ID photo. Please try again.",
+    governmentIdVerificationSubmittedTitle: "ID photo submitted",
+    governmentIdVerificationSubmittedBody:
+      "An authorized Met admin will compare it with your current Dating profile photo and date of birth. The image will be deleted after a decision.",
+    governmentIdVerificationCancelTitle: "Cancel ID review?",
+    governmentIdVerificationCancelBody:
+      "This cancels the pending request and removes its private ID photo.",
+    governmentIdVerificationCleanupPendingTitle: "Request cancelled",
+    governmentIdVerificationCleanupPendingBody:
+      "The ID photo could not be removed yet. It is no longer available for review and cleanup will be retried.",
+    governmentIdVerificationModalTitle: "Review your government ID",
+    governmentIdVerificationInstructions:
+      "Use the back camera to capture the front/photo page of your government ID. An authorized Met admin will compare it manually with your current Dating profile photo and date of birth. This review does not prove the document is authentic or that the photo is live.",
+    governmentIdVerificationPrivacyTitle: "How your ID image is handled",
+    governmentIdVerificationPrivacy:
+      "The image is stored privately and visible only to authorized Met admins. Met does not use an automated third-party identity service. The image is deleted after a decision; we keep only the review outcome and date. Manual review cannot prove document authenticity or liveness.",
+    governmentIdVerificationConsent:
+      "I agree to let authorized Met admins view this ID image and compare it with my Dating profile photo and date of birth. I understand it will be deleted after a decision and that manual review cannot prove authenticity or liveness.",
+    governmentIdVerificationCameraPermissionBody:
+      "Allow camera access to photograph the front/photo page of your ID.",
+    governmentIdVerificationOpenCamera: "Open back camera",
+    governmentIdVerificationBadge: "ID reviewed",
     profile: "Profile",
     matchOptions: "Match options",
     openProfile: "View full profile",
@@ -1401,6 +1438,21 @@ export const en = {
     featureBoostLabel: "Boost — rank higher in others' encounters",
     featureProfileViewsLabel: "See who viewed your profile",
     featureGoldLabel: "Premium gold badge",
+    billedYearly: "Billed yearly",
+    featureDatingLikesLabel: "Dating likes",
+    featureHistoryFreeValue: "3 previews",
+    featureHistoryPlusValue: "30 days",
+    featurePlanActivitiesLabel: "Plans, Hangouts & Events",
+    featurePlanActivitiesFreeValue: "5 / month",
+    featurePlanActivitiesPlusValue: "20 / month",
+    featureBoostProValue: "Encounters + one 30-minute Dating boost / week",
+    featureAdFreeLabel: "Ad-free experience",
+    signInBeforePurchasing: "Sign in before purchasing a subscription.",
+    verifyAccountRetry: "We couldn’t verify your account. Tap to retry.",
+    verifyingAccount: "Verifying your account…",
+    subscriptionVerifyUnavailable: "Couldn’t verify your subscription.",
+    restoreFailed:
+      "Couldn’t restore purchases. Check your connection, then try again.",
   },
 
   settings: {

@@ -66,6 +66,7 @@ describe("DatingFullProfileModal", () => {
       approximateDistanceKm: 4,
       isSpotlight: false,
       isPhotoVerified: false,
+      isGovernmentIdReviewed: true,
     };
 
     const { getAllByTestId, getByTestId, getByText } = await render(
@@ -85,6 +86,9 @@ describe("DatingFullProfileModal", () => {
     const intro = within(getByTestId("dating-full-profile-intro"));
     expect(intro.getByTestId("dating-full-profile-first-photo")).toBeTruthy();
     expect(intro.getByTestId("dating-full-profile-bio")).toBeTruthy();
+    expect(
+      intro.getByTestId("dating-full-profile-government-id-reviewed"),
+    ).toBeTruthy();
     expect(
       intro
         .getAllByTestId(/^dating-full-profile-(first-photo|bio)$/)
@@ -123,6 +127,7 @@ describe("DatingFullProfileModal", () => {
       approximateDistanceKm: 4,
       isSpotlight: false,
       isPhotoVerified: false,
+      isGovernmentIdReviewed: false,
     };
 
     const { queryByTestId, getByTestId, queryByText } = await render(

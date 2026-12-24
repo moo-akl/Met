@@ -5,11 +5,12 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import express from "express";
 import request from "supertest";
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 import {
   db,
   datingBlocksTable,
   datingEntitlementEventsTable,
+  datingGovernmentIdVerificationRequestsTable,
   datingMatchesTable,
   datingNearbyNoticesTable,
   datingPhotoVerificationRequestsTable,
@@ -136,6 +137,9 @@ const firestoreState = vi.hoisted(() => {
               }
               storageFiles.delete(path);
               publicStorageFiles.delete(path);
+            },
+            async exists() {
+              return [storageFiles.has(path)];
             },
             async makePublic() {
               publicStorageFiles.add(path);
@@ -271,6 +275,9 @@ const allUids = [...uids, ...blockUids, ...entitlementUids];
 
 async function cleanup() {
   await db
+    .delete(datingGovernmentIdVerificationRequestsTable)
+    .where(inArray(datingGovernmentIdVerificationRequestsTable.uid, allUids));
+  await db
     .delete(datingPhotoVerificationRequestsTable)
     .where(inArray(datingPhotoVerificationRequestsTable.uid, allUids));
   await db
@@ -355,6 +362,8 @@ describe.skipIf(!hasDatabase)("Dating API flows (real database)", async () => {
   const api = () => request(app);
   const { createDatingPhotoVerificationAdminRouter } =
     await import("./datingPhotoVerificationAdmin");
+  const { createDatingGovernmentIdVerificationAdminRouter } =
+    await import("./datingGovernmentIdVerificationAdmin");
   const adminApp = express();
   adminApp.use(express.json());
   adminApp.use(
@@ -364,9 +373,43 @@ describe.skipIf(!hasDatabase)("Dating API flows (real database)", async () => {
       () => "admin:test-reviewer",
     ),
   );
+  adminApp.use(
+    "/api/admin/venue-owner/dating-government-id-verifications",
+    createDatingGovernmentIdVerificationAdminRouter(
+      (_req, _res, next) => next(),
+      () => "admin:test-reviewer",
+    ),
+  );
   const adminApi = () => request(adminApp);
 
   beforeAll(async () => {
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS dating_government_id_verification_requests (
+        id serial PRIMARY KEY,
+        uid text NOT NULL,
+        status text NOT NULL DEFAULT 'pending',
+        evidence_object_path text,
+        profile_fingerprint text NOT NULL,
+        decision_note text,
+        decided_by text,
+        submitted_at timestamptz NOT NULL DEFAULT now(),
+        decided_at timestamptz,
+        evidence_deleted_at timestamptz
+      )
+    `);
+    await db.execute(sql`
+      CREATE INDEX IF NOT EXISTS dating_gov_id_uid_submitted_idx
+      ON dating_government_id_verification_requests (uid, submitted_at)
+    `);
+    await db.execute(sql`
+      CREATE INDEX IF NOT EXISTS dating_gov_id_status_submitted_idx
+      ON dating_government_id_verification_requests (status, submitted_at)
+    `);
+    await db.execute(sql`
+      CREATE UNIQUE INDEX IF NOT EXISTS dating_gov_id_one_pending_per_user
+      ON dating_government_id_verification_requests (uid)
+      WHERE status = 'pending'
+    `);
     await cleanup();
     await db.insert(profilesTable).values([
       {
@@ -1983,5 +2026,117 @@ describe.skipIf(!hasDatabase)("Dating API flows (real database)", async () => {
           ]),
         );
     }
+  });
+
+  it("keeps government-ID evidence private, deletes it after review, and expires the badge after profile changes", async () => {
+    const idImage = Buffer.concat([
+      Buffer.from([0xff, 0xd8, 0xff]),
+      Buffer.alloc(100, 0x01),
+    ]);
+    const userApi = () => ({
+      get: (path: string) =>
+        api().get(path).set("x-test-uid", verificationUid),
+      post: (path: string) =>
+        api().post(path).set("x-test-uid", verificationUid),
+    });
+    const submit = await userApi()
+      .post("/api/dating/government-id-verification")
+      .send({ base64: idImage.toString("base64"), consent: true });
+
+    expect(submit.status).toBe(201);
+    expect(submit.body).toMatchObject({
+      status: "pending",
+      canSubmit: false,
+      canCancel: true,
+    });
+    expect(JSON.stringify(submit.body)).not.toContain("dating-government-id-verification/");
+
+    const queue = await adminApi().get(
+      "/api/admin/venue-owner/dating-government-id-verifications?status=pending",
+    );
+    expect(queue.status).toBe(200);
+    expect(queue.body).toHaveLength(1);
+    expect(queue.body[0]).not.toHaveProperty("evidenceObjectPath");
+    const requestId = queue.body[0].id as number;
+    const review = await adminApi().get(
+      `/api/admin/venue-owner/dating-government-id-verifications/${requestId}`,
+    );
+    expect(review.status).toBe(200);
+    expect(review.body.evidenceUrl).toMatch(/^https:\/\/signed\.test\//);
+    expect(review.body.profileBirthDate).toBe("1995-01-01");
+
+    const approved = await adminApi()
+      .post(
+        `/api/admin/venue-owner/dating-government-id-verifications/${requestId}/decision`,
+      )
+      .send({ decision: "approve" });
+    expect(approved.status).toBe(200);
+    expect(approved.body).toMatchObject({
+      status: "approved",
+      cleanupPending: false,
+    });
+    expect(firestoreState.storageFiles.size).toBe(0);
+    const [scoreAfterGovernmentIdApproval] = await db
+      .select()
+      .from(userStatsTable)
+      .where(eq(userStatsTable.userUid, verificationUid));
+    expect(scoreAfterGovernmentIdApproval?.trustScore).toBe(100);
+
+    const approvedState = await userApi().get(
+      "/api/dating/government-id-verification",
+    );
+    expect(approvedState.body).toMatchObject({
+      status: "approved",
+      canSubmit: false,
+      canCancel: false,
+    });
+
+    await db.insert(datingPresenceTable).values([
+      {
+        uid: verificationUid,
+        lat: 13.75,
+        lng: 100.5,
+        expiresAt: new Date(Date.now() + 20 * 60_000),
+      },
+    ]);
+    const candidates = await api()
+      .get("/api/dating/candidates")
+      .set("x-test-uid", uidB)
+      .query({ lat: "13.75", lng: "100.5" });
+    expect(candidates.status).toBe(200);
+    expect(candidates.body).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          uid: verificationUid,
+          isGovernmentIdReviewed: true,
+        }),
+      ]),
+    );
+
+    await db
+      .update(datingProfilesTable)
+      .set({ birthDate: "1994-01-01" })
+      .where(eq(datingProfilesTable.uid, verificationUid));
+    const staleState = await userApi().get(
+      "/api/dating/government-id-verification",
+    );
+    expect(staleState.body).toMatchObject({
+      status: "stale",
+      canSubmit: true,
+      canCancel: false,
+    });
+    const staleCandidates = await api()
+      .get("/api/dating/candidates")
+      .set("x-test-uid", uidB)
+      .query({ lat: "13.75", lng: "100.5" });
+    expect(staleCandidates.status).toBe(200);
+    expect(staleCandidates.body).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          uid: verificationUid,
+          isGovernmentIdReviewed: false,
+        }),
+      ]),
+    );
   });
 });

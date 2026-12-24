@@ -102,6 +102,7 @@ import { deleteVenueOwnerProfile } from "../lib/deleteVenueOwnerProfile";
 import { adminAuth, adminStorage } from "../lib/firebaseAdmin";
 import { deleteVenueStorageFiles } from "../lib/deleteVenueStorageFiles";
 import { createDatingPhotoVerificationAdminRouter } from "./datingPhotoVerificationAdmin";
+import { createDatingGovernmentIdVerificationAdminRouter } from "./datingGovernmentIdVerificationAdmin";
 import {
   EVENT_PHOTO_MAX_COUNT,
   getEventPhotosExpireAt,
@@ -295,6 +296,13 @@ const router: IRouter = Router();
 router.use(
   "/admin/venue-owner/dating-photo-verifications",
   createDatingPhotoVerificationAdminRouter(requireAdminSession, adminActorUid),
+);
+router.use(
+  "/admin/venue-owner/dating-government-id-verifications",
+  createDatingGovernmentIdVerificationAdminRouter(
+    requireAdminSession,
+    adminActorUid,
+  ),
 );
 const eventWelcomeNoteStyleSchema = z.object({
   font: z.enum(["classic", "handwritten", "serif"]),

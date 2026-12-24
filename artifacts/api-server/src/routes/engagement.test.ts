@@ -87,7 +87,9 @@ vi.mock("../lib/push", () => ({
 }));
 
 vi.mock("../lib/revenueCat", () => ({
-  getVerifiedTier: vi.fn().mockResolvedValue("free"),
+  getVerifiedSubscription: vi
+    .fn()
+    .mockResolvedValue({ tier: "free", expiryDate: null }),
 }));
 
 vi.mock("../lib/datingPhotoVerification", () => ({
@@ -114,6 +116,7 @@ import request from "supertest";
 import app from "../app";
 import { sendPush } from "../lib/push";
 import { getDatingVerificationPhotoSet } from "../lib/datingPhotoVerification";
+import { getVerifiedSubscription } from "../lib/revenueCat";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -176,6 +179,10 @@ beforeEach(() => {
     urls: [],
     fingerprint: "no-current-dating-photos",
   });
+  vi.mocked(getVerifiedSubscription).mockResolvedValue({
+    tier: "free",
+    expiryDate: null,
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -189,9 +196,50 @@ vi.mock("../middlewares/requireUid", () => ({
     next: () => void,
   ) => {
     req.uid = "alice";
+    (req as typeof req & { accountId: string }).accountId = "account-alice";
     next();
   },
 }));
+
+describe("subscription synchronization", () => {
+  it("preserves the current subscription row when RevenueCat verification is unavailable", async () => {
+    vi.mocked(getVerifiedSubscription).mockResolvedValueOnce(null);
+
+    const response = await request(app)
+      .post("/api/user/subscription")
+      .set("Authorization", AUTH_HEADER)
+      .send({ tier: "free", status: "inactive" });
+
+    expect(response.status).toBe(503);
+    expect(dbMocks.chain.insert).not.toHaveBeenCalled();
+  });
+
+  it("stores the server-verified tier and expiration, not the client hint", async () => {
+    const expiryDate = new Date("2027-01-20T00:00:00.000Z");
+    vi.mocked(getVerifiedSubscription).mockResolvedValueOnce({
+      tier: "plus",
+      expiryDate,
+    });
+
+    const response = await request(app)
+      .post("/api/user/subscription")
+      .set("Authorization", AUTH_HEADER)
+      .send({
+        tier: "free",
+        status: "inactive",
+        expiryDate: "2099-01-01T00:00:00.000Z",
+      });
+
+    expect(response.status).toBe(200);
+    expect(dbMocks.chain.values).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tier: "plus",
+        status: "active",
+        expiryDate,
+      }),
+    );
+  });
+});
 
 // ---------------------------------------------------------------------------
 // Tests: POST /api/reviews — Firestore encounter guard

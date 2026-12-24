@@ -78,6 +78,12 @@ import type {
   DatingBlockInput,
   DatingBlocksResponse,
   DatingCandidatesResponse,
+  DatingGovernmentIdVerificationAdminDetail,
+  DatingGovernmentIdVerificationAdminList,
+  DatingGovernmentIdVerificationAdminListItem,
+  DatingGovernmentIdVerificationDecisionInput,
+  DatingGovernmentIdVerificationState,
+  DatingGovernmentIdVerificationSubmitInput,
   DatingMatchesResponse,
   DatingPhotoUploadInput,
   DatingPhotoVerificationAdminDetail,
@@ -147,6 +153,7 @@ import type {
   LinkGmailBounceToVenueOutreachInput,
   LinkGmailBounceToVenueOutreachResult,
   ListAdminOpenStreetMapAttractionsParams,
+  ListDatingGovernmentIdVerificationsParams,
   ListDatingPhotoVerificationsParams,
   ListNetworksParams,
   ListVenueApplicationsParams,
@@ -2957,6 +2964,269 @@ export const useCancelDatingPhotoVerification = <TError = ErrorType<Error>,
       return useMutation(getCancelDatingPhotoVerificationMutationOptions(options), queryClient);
     }
 
+export const getGetDatingGovernmentIdVerificationUrl = () => {
+
+
+
+
+  return `/api/dating/government-id-verification`
+}
+
+/**
+ * @summary Get the current user's manual government-ID review status
+ */
+export const getDatingGovernmentIdVerification = async ( options?: Parameters<typeof customFetch>[1]): Promise<DatingGovernmentIdVerificationState> => {
+
+  return customFetch<DatingGovernmentIdVerificationState>(getGetDatingGovernmentIdVerificationUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDatingGovernmentIdVerificationQueryKey = () => {
+    return [
+    `/api/dating/government-id-verification`
+    ] as const;
+    }
+
+
+export const getGetDatingGovernmentIdVerificationQueryOptions = <TData = Awaited<ReturnType<typeof getDatingGovernmentIdVerification>>, TError = ErrorType<Error>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingGovernmentIdVerification>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDatingGovernmentIdVerificationQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDatingGovernmentIdVerification>>> = ({ signal }) => getDatingGovernmentIdVerification({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDatingGovernmentIdVerification>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDatingGovernmentIdVerificationQueryResult = NonNullable<Awaited<ReturnType<typeof getDatingGovernmentIdVerification>>>
+export type GetDatingGovernmentIdVerificationQueryError = ErrorType<Error>
+
+
+export function useGetDatingGovernmentIdVerification<TData = Awaited<ReturnType<typeof getDatingGovernmentIdVerification>>, TError = ErrorType<Error>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingGovernmentIdVerification>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDatingGovernmentIdVerification>>,
+          TError,
+          Awaited<ReturnType<typeof getDatingGovernmentIdVerification>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDatingGovernmentIdVerification<TData = Awaited<ReturnType<typeof getDatingGovernmentIdVerification>>, TError = ErrorType<Error>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingGovernmentIdVerification>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDatingGovernmentIdVerification>>,
+          TError,
+          Awaited<ReturnType<typeof getDatingGovernmentIdVerification>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDatingGovernmentIdVerification<TData = Awaited<ReturnType<typeof getDatingGovernmentIdVerification>>, TError = ErrorType<Error>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingGovernmentIdVerification>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get the current user's manual government-ID review status
+ */
+
+export function useGetDatingGovernmentIdVerification<TData = Awaited<ReturnType<typeof getDatingGovernmentIdVerification>>, TError = ErrorType<Error>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingGovernmentIdVerification>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDatingGovernmentIdVerificationQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSubmitDatingGovernmentIdVerificationUrl = () => {
+
+
+
+
+  return `/api/dating/government-id-verification`
+}
+
+/**
+ * @summary Submit a private government-ID image for manual review
+ */
+export const submitDatingGovernmentIdVerification = async (datingGovernmentIdVerificationSubmitInput: DatingGovernmentIdVerificationSubmitInput, options?: Parameters<typeof customFetch>[1]): Promise<DatingGovernmentIdVerificationState> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<DatingGovernmentIdVerificationState>(getSubmitDatingGovernmentIdVerificationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(datingGovernmentIdVerificationSubmitInput)
+  }
+);}
+
+
+
+
+
+export const getSubmitDatingGovernmentIdVerificationMutationKey = () => ['submitDatingGovernmentIdVerification'] as const;
+
+export const getSubmitDatingGovernmentIdVerificationMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitDatingGovernmentIdVerification>>, TError,SubmitDatingGovernmentIdVerificationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof submitDatingGovernmentIdVerification>>, TError,SubmitDatingGovernmentIdVerificationMutationVariables, TContext> => {
+
+const mutationKey = getSubmitDatingGovernmentIdVerificationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitDatingGovernmentIdVerification>>, SubmitDatingGovernmentIdVerificationMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  submitDatingGovernmentIdVerification(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SubmitDatingGovernmentIdVerificationMutationResult = NonNullable<Awaited<ReturnType<typeof submitDatingGovernmentIdVerification>>>
+    export type SubmitDatingGovernmentIdVerificationMutationBody = BodyType<DatingGovernmentIdVerificationSubmitInput>
+    export type SubmitDatingGovernmentIdVerificationMutationError = ErrorType<Error>
+    export type SubmitDatingGovernmentIdVerificationMutationVariables = {data: BodyType<DatingGovernmentIdVerificationSubmitInput>}
+
+    /**
+ * @summary Submit a private government-ID image for manual review
+ */
+export const useSubmitDatingGovernmentIdVerification = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitDatingGovernmentIdVerification>>, TError,SubmitDatingGovernmentIdVerificationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof submitDatingGovernmentIdVerification>>,
+        TError,
+        SubmitDatingGovernmentIdVerificationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSubmitDatingGovernmentIdVerificationMutationOptions(options), queryClient);
+    }
+
+export const getCancelDatingGovernmentIdVerificationUrl = () => {
+
+
+
+
+  return `/api/dating/government-id-verification`
+}
+
+/**
+ * @summary Cancel a pending request and remove its private ID image
+ */
+export const cancelDatingGovernmentIdVerification = async ( options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getCancelDatingGovernmentIdVerificationUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getCancelDatingGovernmentIdVerificationMutationKey = () => ['cancelDatingGovernmentIdVerification'] as const;
+
+export const getCancelDatingGovernmentIdVerificationMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelDatingGovernmentIdVerification>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelDatingGovernmentIdVerification>>, TError,void, TContext> => {
+
+const mutationKey = getCancelDatingGovernmentIdVerificationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelDatingGovernmentIdVerification>>, void> = () => {
+
+
+          return  cancelDatingGovernmentIdVerification(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelDatingGovernmentIdVerificationMutationResult = NonNullable<Awaited<ReturnType<typeof cancelDatingGovernmentIdVerification>>>
+
+    export type CancelDatingGovernmentIdVerificationMutationError = ErrorType<Error>
+
+
+    /**
+ * @summary Cancel a pending request and remove its private ID image
+ */
+export const useCancelDatingGovernmentIdVerification = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelDatingGovernmentIdVerification>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof cancelDatingGovernmentIdVerification>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getCancelDatingGovernmentIdVerificationMutationOptions(options), queryClient);
+    }
+
 export const getUploadDatingProfilePhotoUrl = () => {
 
 
@@ -3343,10 +3613,10 @@ export const getGetDatingLikesUrl = () => {
 }
 
 /**
- * Pro-only. Returns only active, mutually compatible profiles that still
- * meet the user's distance preferences and are not blocked or matched.
- * A mutual match still requires the user to like the profile back.
- * @summary List active profiles that liked the authenticated Pro user
+ * Plus and Pro only. Returns only active, mutually compatible profiles
+ * that are not blocked, reported, or matched. A mutual match still
+ * requires the user to like the profile back.
+ * @summary List active profiles that liked the authenticated Plus or Pro user
  */
 export const getDatingLikes = async ( options?: Parameters<typeof customFetch>[1]): Promise<DatingCandidatesResponse> => {
 
@@ -3417,7 +3687,7 @@ export function useGetDatingLikes<TData = Awaited<ReturnType<typeof getDatingLik
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary List active profiles that liked the authenticated Pro user
+ * @summary List active profiles that liked the authenticated Plus or Pro user
  */
 
 export function useGetDatingLikes<TData = Awaited<ReturnType<typeof getDatingLikes>>, TError = ErrorType<Error>>(
@@ -21054,6 +21324,378 @@ export const useRetryDatingPhotoVerificationEvidenceDeletion = <TError = ErrorTy
         TContext
       > => {
       return useMutation(getRetryDatingPhotoVerificationEvidenceDeletionMutationOptions(options), queryClient);
+    }
+
+export const getListDatingGovernmentIdVerificationsUrl = (params?: ListDatingGovernmentIdVerificationsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/venue-owner/dating-government-id-verifications?${stringifiedParams}` : `/api/admin/venue-owner/dating-government-id-verifications`
+}
+
+/**
+ * @summary List Dating government-ID requests for manual review
+ */
+export const listDatingGovernmentIdVerifications = async (params?: ListDatingGovernmentIdVerificationsParams, options?: Parameters<typeof customFetch>[1]): Promise<DatingGovernmentIdVerificationAdminList> => {
+
+  return customFetch<DatingGovernmentIdVerificationAdminList>(getListDatingGovernmentIdVerificationsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListDatingGovernmentIdVerificationsQueryKey = (params?: ListDatingGovernmentIdVerificationsParams,) => {
+    return [
+    `/api/admin/venue-owner/dating-government-id-verifications`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListDatingGovernmentIdVerificationsQueryOptions = <TData = Awaited<ReturnType<typeof listDatingGovernmentIdVerifications>>, TError = ErrorType<Error>>(params?: ListDatingGovernmentIdVerificationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDatingGovernmentIdVerifications>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListDatingGovernmentIdVerificationsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listDatingGovernmentIdVerifications>>> = ({ signal }) => listDatingGovernmentIdVerifications(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listDatingGovernmentIdVerifications>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListDatingGovernmentIdVerificationsQueryResult = NonNullable<Awaited<ReturnType<typeof listDatingGovernmentIdVerifications>>>
+export type ListDatingGovernmentIdVerificationsQueryError = ErrorType<Error>
+
+
+export function useListDatingGovernmentIdVerifications<TData = Awaited<ReturnType<typeof listDatingGovernmentIdVerifications>>, TError = ErrorType<Error>>(
+ params: undefined |  ListDatingGovernmentIdVerificationsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDatingGovernmentIdVerifications>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listDatingGovernmentIdVerifications>>,
+          TError,
+          Awaited<ReturnType<typeof listDatingGovernmentIdVerifications>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListDatingGovernmentIdVerifications<TData = Awaited<ReturnType<typeof listDatingGovernmentIdVerifications>>, TError = ErrorType<Error>>(
+ params?: ListDatingGovernmentIdVerificationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDatingGovernmentIdVerifications>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listDatingGovernmentIdVerifications>>,
+          TError,
+          Awaited<ReturnType<typeof listDatingGovernmentIdVerifications>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListDatingGovernmentIdVerifications<TData = Awaited<ReturnType<typeof listDatingGovernmentIdVerifications>>, TError = ErrorType<Error>>(
+ params?: ListDatingGovernmentIdVerificationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDatingGovernmentIdVerifications>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Dating government-ID requests for manual review
+ */
+
+export function useListDatingGovernmentIdVerifications<TData = Awaited<ReturnType<typeof listDatingGovernmentIdVerifications>>, TError = ErrorType<Error>>(
+ params?: ListDatingGovernmentIdVerificationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDatingGovernmentIdVerifications>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListDatingGovernmentIdVerificationsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetDatingGovernmentIdVerificationReviewUrl = (requestId: number,) => {
+
+
+
+
+  return `/api/admin/venue-owner/dating-government-id-verifications/${requestId}`
+}
+
+/**
+ * @summary Get one pending request and a short-lived private ID image URL
+ */
+export const getDatingGovernmentIdVerificationReview = async (requestId: number, options?: Parameters<typeof customFetch>[1]): Promise<DatingGovernmentIdVerificationAdminDetail> => {
+
+  return customFetch<DatingGovernmentIdVerificationAdminDetail>(getGetDatingGovernmentIdVerificationReviewUrl(requestId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDatingGovernmentIdVerificationReviewQueryKey = (requestId: number,) => {
+    return [
+    `/api/admin/venue-owner/dating-government-id-verifications/${requestId}`
+    ] as const;
+    }
+
+
+export const getGetDatingGovernmentIdVerificationReviewQueryOptions = <TData = Awaited<ReturnType<typeof getDatingGovernmentIdVerificationReview>>, TError = ErrorType<void>>(requestId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingGovernmentIdVerificationReview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDatingGovernmentIdVerificationReviewQueryKey(requestId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDatingGovernmentIdVerificationReview>>> = ({ signal }) => getDatingGovernmentIdVerificationReview(requestId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: requestId !== null && requestId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDatingGovernmentIdVerificationReview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDatingGovernmentIdVerificationReviewQueryResult = NonNullable<Awaited<ReturnType<typeof getDatingGovernmentIdVerificationReview>>>
+export type GetDatingGovernmentIdVerificationReviewQueryError = ErrorType<void>
+
+
+export function useGetDatingGovernmentIdVerificationReview<TData = Awaited<ReturnType<typeof getDatingGovernmentIdVerificationReview>>, TError = ErrorType<void>>(
+ requestId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingGovernmentIdVerificationReview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDatingGovernmentIdVerificationReview>>,
+          TError,
+          Awaited<ReturnType<typeof getDatingGovernmentIdVerificationReview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDatingGovernmentIdVerificationReview<TData = Awaited<ReturnType<typeof getDatingGovernmentIdVerificationReview>>, TError = ErrorType<void>>(
+ requestId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingGovernmentIdVerificationReview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDatingGovernmentIdVerificationReview>>,
+          TError,
+          Awaited<ReturnType<typeof getDatingGovernmentIdVerificationReview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetDatingGovernmentIdVerificationReview<TData = Awaited<ReturnType<typeof getDatingGovernmentIdVerificationReview>>, TError = ErrorType<void>>(
+ requestId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingGovernmentIdVerificationReview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get one pending request and a short-lived private ID image URL
+ */
+
+export function useGetDatingGovernmentIdVerificationReview<TData = Awaited<ReturnType<typeof getDatingGovernmentIdVerificationReview>>, TError = ErrorType<void>>(
+ requestId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDatingGovernmentIdVerificationReview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDatingGovernmentIdVerificationReviewQueryOptions(requestId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDecideDatingGovernmentIdVerificationUrl = (requestId: number,) => {
+
+
+
+
+  return `/api/admin/venue-owner/dating-government-id-verifications/${requestId}/decision`
+}
+
+/**
+ * @summary Approve or reject a Dating government-ID request
+ */
+export const decideDatingGovernmentIdVerification = async (requestId: number,
+    datingGovernmentIdVerificationDecisionInput: DatingGovernmentIdVerificationDecisionInput, options?: Parameters<typeof customFetch>[1]): Promise<DatingGovernmentIdVerificationAdminListItem> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<DatingGovernmentIdVerificationAdminListItem>(getDecideDatingGovernmentIdVerificationUrl(requestId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(datingGovernmentIdVerificationDecisionInput)
+  }
+);}
+
+
+
+
+
+export const getDecideDatingGovernmentIdVerificationMutationKey = () => ['decideDatingGovernmentIdVerification'] as const;
+
+export const getDecideDatingGovernmentIdVerificationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideDatingGovernmentIdVerification>>, TError,DecideDatingGovernmentIdVerificationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof decideDatingGovernmentIdVerification>>, TError,DecideDatingGovernmentIdVerificationMutationVariables, TContext> => {
+
+const mutationKey = getDecideDatingGovernmentIdVerificationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof decideDatingGovernmentIdVerification>>, DecideDatingGovernmentIdVerificationMutationVariables> = (props) => {
+          const {requestId,data} = props ?? {};
+
+          return  decideDatingGovernmentIdVerification(requestId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DecideDatingGovernmentIdVerificationMutationResult = NonNullable<Awaited<ReturnType<typeof decideDatingGovernmentIdVerification>>>
+    export type DecideDatingGovernmentIdVerificationMutationBody = BodyType<DatingGovernmentIdVerificationDecisionInput>
+    export type DecideDatingGovernmentIdVerificationMutationError = ErrorType<void>
+    export type DecideDatingGovernmentIdVerificationMutationVariables = {requestId: number;data: BodyType<DatingGovernmentIdVerificationDecisionInput>}
+
+    /**
+ * @summary Approve or reject a Dating government-ID request
+ */
+export const useDecideDatingGovernmentIdVerification = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideDatingGovernmentIdVerification>>, TError,DecideDatingGovernmentIdVerificationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof decideDatingGovernmentIdVerification>>,
+        TError,
+        DecideDatingGovernmentIdVerificationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDecideDatingGovernmentIdVerificationMutationOptions(options), queryClient);
+    }
+
+export const getRetryDatingGovernmentIdEvidenceDeletionUrl = (requestId: number,) => {
+
+
+
+
+  return `/api/admin/venue-owner/dating-government-id-verifications/${requestId}/evidence`
+}
+
+/**
+ * @summary Retry deleting private evidence after a completed decision
+ */
+export const retryDatingGovernmentIdEvidenceDeletion = async (requestId: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getRetryDatingGovernmentIdEvidenceDeletionUrl(requestId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRetryDatingGovernmentIdEvidenceDeletionMutationKey = () => ['retryDatingGovernmentIdEvidenceDeletion'] as const;
+
+export const getRetryDatingGovernmentIdEvidenceDeletionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryDatingGovernmentIdEvidenceDeletion>>, TError,RetryDatingGovernmentIdEvidenceDeletionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof retryDatingGovernmentIdEvidenceDeletion>>, TError,RetryDatingGovernmentIdEvidenceDeletionMutationVariables, TContext> => {
+
+const mutationKey = getRetryDatingGovernmentIdEvidenceDeletionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof retryDatingGovernmentIdEvidenceDeletion>>, RetryDatingGovernmentIdEvidenceDeletionMutationVariables> = (props) => {
+          const {requestId} = props ?? {};
+
+          return  retryDatingGovernmentIdEvidenceDeletion(requestId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RetryDatingGovernmentIdEvidenceDeletionMutationResult = NonNullable<Awaited<ReturnType<typeof retryDatingGovernmentIdEvidenceDeletion>>>
+
+    export type RetryDatingGovernmentIdEvidenceDeletionMutationError = ErrorType<void>
+    export type RetryDatingGovernmentIdEvidenceDeletionMutationVariables = {requestId: number}
+
+    /**
+ * @summary Retry deleting private evidence after a completed decision
+ */
+export const useRetryDatingGovernmentIdEvidenceDeletion = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryDatingGovernmentIdEvidenceDeletion>>, TError,RetryDatingGovernmentIdEvidenceDeletionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof retryDatingGovernmentIdEvidenceDeletion>>,
+        TError,
+        RetryDatingGovernmentIdEvidenceDeletionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRetryDatingGovernmentIdEvidenceDeletionMutationOptions(options), queryClient);
     }
 
 export const getSendManualVenueEmailUrl = () => {

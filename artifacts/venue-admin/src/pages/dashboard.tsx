@@ -83,7 +83,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Label } from "@/components/ui/label";
 import AgentsPanel from "@/components/AgentsPanel";
 import ContentReportsPanel from "@/components/ContentReportsPanel";
-import DatingPhotoVerificationPanel from "@/components/DatingPhotoVerificationPanel";
+import DatingVerificationAdminPanel from "@/components/DatingVerificationAdminPanel";
 import AdminManagedVenuePanel from "@/components/AdminManagedVenuePanel";
 import { OpenStreetMapAttractionImportDialog } from "@/components/OpenStreetMapAttractionImportDialog";
 import VenueActivationPolicyPanel from "@/components/VenueActivationPolicyPanel";
@@ -2631,7 +2631,7 @@ export default function Dashboard() {
             </div>
           </div>
           <div className="flex-1 overflow-hidden">
-            <DatingPhotoVerificationPanel />
+            <DatingVerificationAdminPanel />
           </div>
         </div>
       )}

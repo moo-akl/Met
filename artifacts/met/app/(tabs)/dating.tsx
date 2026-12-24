@@ -137,7 +137,10 @@ function DatingScreen() {
     }
     handledNotificationRouteRef.current = routeKey;
     if (open === "likes") setActiveOverlay("likes");
-    if (openSettings === "photoVerification") {
+    if (
+      openSettings === "photoVerification" ||
+      openSettings === "governmentIdVerification"
+    ) {
       setProfileSettingsOpen(true);
       setOpenDatingSectionOnOpen(true);
     }
@@ -1223,6 +1226,19 @@ function CandidateCard({
               <Feather name="check" size={16} color="#FFFFFF" />
             </View>
           ) : null}
+          {candidate.isGovernmentIdReviewed ? (
+            <View
+              accessible
+              accessibilityLabel={t("dating.governmentIdVerificationBadge")}
+              testID="dating-candidate-government-id-reviewed"
+              style={styles.governmentIdBadge}
+            >
+              <Feather name="shield" size={13} color="#FFFFFF" />
+              <Text style={styles.governmentIdBadgeText}>
+                {t("dating.governmentIdVerificationBadge")}
+              </Text>
+            </View>
+          ) : null}
           <Pressable
             onPress={() =>
               Alert.alert(t("dating.matchOptions"), undefined, [
@@ -1894,6 +1910,8 @@ const styles = StyleSheet.create({
   candidateSpotlight: { position: "absolute", top: 20, right: 20, zIndex: 3, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6, flexDirection: "row", alignItems: "center", gap: 5 },
   candidateSpotlightText: { fontFamily: "Inter_600SemiBold", fontSize: 11, color: "#fff" },
   photoVerifiedBadge: { position: "absolute", top: 20, left: 20, zIndex: 4, width: 34, height: 34, borderRadius: 17, backgroundColor: "#14804A", borderWidth: 2, borderColor: "rgba(255,255,255,0.92)", alignItems: "center", justifyContent: "center" },
+  governmentIdBadge: { position: "absolute", left: 18, bottom: 18, zIndex: 4, maxWidth: "48%", borderRadius: 15, paddingHorizontal: 9, paddingVertical: 7, backgroundColor: "#14804A", borderWidth: 1.5, borderColor: "rgba(255,255,255,0.92)", flexDirection: "row", alignItems: "center", gap: 5 },
+  governmentIdBadgeText: { color: "#fff", fontFamily: "Inter_600SemiBold", fontSize: 10 },
   candidateBio: { fontFamily: "Inter_400Regular", fontSize: 14, lineHeight: 20 },
   candidatePrompt: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 9, gap: 3 },
   candidatePromptQuestion: { fontFamily: "Inter_600SemiBold", fontSize: 11 },

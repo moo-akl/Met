@@ -105,3 +105,4 @@
 - [CodeQL rate-limit findings](codeql-rate-limit-findings.md) — Current CodeQL analysis misses custom global limiters; verify API coverage before treating these alerts as gaps.
 - [Shared Dating profile fields](dating-shared-profile-fields.md) — Dating discovery uses the main Profile bio and interests; edit those shared fields in Profile, not separately in Dating.
 - [Dating manual photo review](dating-manual-photo-review.md) — Selfie-to-profile comparison is manual, private, deleted after the decision, and separate from Trust Score.
+- [Dating government-ID review](dating-government-id-review.md) — Manual ID checks stay private, are deleted after review, and show only a limited public badge.

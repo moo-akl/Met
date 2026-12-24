@@ -4,6 +4,7 @@ import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   BlockDatingUserBody,
+  GetDatingGovernmentIdVerificationResponse,
   GetDatingCandidatesResponse,
   GetDatingBlocksResponse,
   GetDatingMatchesResponse,
@@ -17,10 +18,13 @@ import {
   UndoLatestDatingPassBody,
   UndoLatestDatingPassResponse,
   UpdateDatingStatusBody,
+  SubmitDatingGovernmentIdVerificationBody,
+  SubmitDatingGovernmentIdVerificationResponse,
 } from "@workspace/api-zod";
 import {
   datingBlocksTable,
   datingEntitlementEventsTable,
+  datingGovernmentIdVerificationRequestsTable,
   datingMatchesTable,
   datingNearbyNoticesTable,
   datingPhotoVerificationRequestsTable,
@@ -73,6 +77,14 @@ import {
   getDatingVerificationPhotoSet,
   invalidateStaleDatingPhotoApprovals,
 } from "../lib/datingPhotoVerification";
+import {
+  cancelPendingDatingGovernmentIdVerification,
+  createDatingGovernmentIdProfileFingerprint,
+  deleteDatingGovernmentIdEvidence,
+  getDatingGovernmentIdProfileSnapshot,
+  getDatingGovernmentIdVerificationState,
+  invalidateStaleDatingGovernmentIdApprovals,
+} from "../lib/datingGovernmentIdVerification";
 import { recalcUserRating } from "../lib/reviewRecalc";
 
 const router: IRouter = Router();
@@ -123,6 +135,16 @@ const datingPhotoVerificationSubmitLimit = createUserRateLimiter({
 });
 const datingPhotoVerificationStatusLimit = createUserRateLimiter({
   name: "dating-photo-verification-status",
+  max: 120,
+  windowMs: 60 * 60_000,
+});
+const datingGovernmentIdVerificationSubmitLimit = createUserRateLimiter({
+  name: "dating-government-id-verification-submit",
+  max: 3,
+  windowMs: 24 * 60 * 60_000,
+});
+const datingGovernmentIdVerificationStatusLimit = createUserRateLimiter({
+  name: "dating-government-id-verification-status",
   max: 120,
   windowMs: 60 * 60_000,
 });
@@ -206,6 +228,7 @@ async function addDatingCandidateDetails<
       .select({
         uid: datingProfilesTable.uid,
         prompts: datingProfilesTable.prompts,
+        birthDate: datingProfilesTable.birthDate,
       })
       .from(datingProfilesTable)
       .where(inArray(datingProfilesTable.uid, uids)),
@@ -223,12 +246,26 @@ async function addDatingCandidateDetails<
         ),
       ),
   ]);
+  const governmentIdRows = await db
+    .select({
+      uid: datingGovernmentIdVerificationRequestsTable.uid,
+      profileFingerprint:
+        datingGovernmentIdVerificationRequestsTable.profileFingerprint,
+    })
+    .from(datingGovernmentIdVerificationRequestsTable)
+    .where(
+      and(
+        inArray(datingGovernmentIdVerificationRequestsTable.uid, uids),
+        eq(datingGovernmentIdVerificationRequestsTable.status, "approved"),
+      ),
+    );
   const photosByUid = new Map<string, string[]>();
   for (const photo of photos) {
     const current = photosByUid.get(photo.uid) ?? [];
     current.push(photo.photoUrl);
     photosByUid.set(photo.uid, current);
   }
+  const profilesByUid = new Map(profileRows.map((profile) => [profile.uid, profile]));
   const promptsByUid = new Map(
     profileRows.map((profile) => [profile.uid, profile.prompts ?? []]),
   );
@@ -238,6 +275,16 @@ async function addDatingCandidateDetails<
       approvedFingerprintsByUid.get(row.uid) ?? new Set<string>();
     fingerprints.add(row.photoFingerprint);
     approvedFingerprintsByUid.set(row.uid, fingerprints);
+  }
+  const approvedGovernmentIdFingerprintsByUid = new Map<
+    string,
+    Set<string>
+  >();
+  for (const row of governmentIdRows) {
+    const fingerprints =
+      approvedGovernmentIdFingerprintsByUid.get(row.uid) ?? new Set<string>();
+    fingerprints.add(row.profileFingerprint);
+    approvedGovernmentIdFingerprintsByUid.set(row.uid, fingerprints);
   }
   return candidates.map((candidate) => ({
     ...candidate,
@@ -253,6 +300,21 @@ async function addDatingCandidateDetails<
           (candidate.photoUrl ? [candidate.photoUrl] : []),
       ),
     ),
+    isGovernmentIdReviewed: (() => {
+      const currentPhotos =
+        photosByUid.get(candidate.uid) ??
+        (candidate.photoUrl ? [candidate.photoUrl] : []);
+      const profile = profilesByUid.get(candidate.uid);
+      return (
+        approvedGovernmentIdFingerprintsByUid.get(candidate.uid) ??
+        new Set<string>()
+      ).has(
+          createDatingGovernmentIdProfileFingerprint(
+            createDatingPhotoFingerprint(currentPhotos),
+            profile?.birthDate ?? null,
+          ),
+        );
+    })(),
   }));
 }
 
@@ -618,7 +680,6 @@ router.post(
         });
         return;
       }
-
       if (result.previousId && result.previousPath) {
         try {
           await deleteDatingPhotoVerificationEvidence(
@@ -669,6 +730,312 @@ router.delete(
   },
 );
 
+router.get(
+  "/dating/government-id-verification",
+  requireUid,
+  datingGovernmentIdVerificationStatusLimit,
+  async (req, res): Promise<void> => {
+    res.set("Cache-Control", "private, no-store, max-age=0");
+    res.json(
+      GetDatingGovernmentIdVerificationResponse.parse(
+        await getDatingGovernmentIdVerificationState(req.uid!),
+      ),
+    );
+  },
+);
+
+router.post(
+  "/dating/government-id-verification",
+  requireUid,
+  datingGovernmentIdVerificationSubmitLimit,
+  async (req, res): Promise<void> => {
+    const parsed = SubmitDatingGovernmentIdVerificationBody.safeParse(req.body);
+    if (
+      !parsed.success ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(parsed.data.base64)
+    ) {
+      res.status(400).json({
+        message: "A government-ID photo and verification consent are required.",
+      });
+      return;
+    }
+
+    const uid = req.uid!;
+    const [profile] = await db
+      .select({ uid: datingProfilesTable.uid })
+      .from(datingProfilesTable)
+      .where(eq(datingProfilesTable.uid, uid))
+      .limit(1);
+    if (!profile) {
+      res.status(403).json({ message: "Set up a Dating profile first." });
+      return;
+    }
+
+    const buffer = Buffer.from(parsed.data.base64, "base64");
+    const isJpeg =
+      buffer.length >= 3 &&
+      buffer[0] === 0xff &&
+      buffer[1] === 0xd8 &&
+      buffer[2] === 0xff;
+    if (!isJpeg || buffer.length > 4 * 1024 * 1024) {
+      res.status(415).json({
+        message: "Capture a clear photo of the front of your government ID.",
+      });
+      return;
+    }
+
+    const { urls, fingerprint } =
+      await getDatingGovernmentIdProfileSnapshot(uid);
+    if (urls.length === 0) {
+      res.status(422).json({
+        message: "Add a Dating profile photo before submitting an ID.",
+      });
+      return;
+    }
+    await invalidateStaleDatingGovernmentIdApprovals(uid);
+
+    const requestId = randomUUID();
+    const objectPath =
+      `dating-government-id-verification/${encodeURIComponent(uid)}/${requestId}.jpg`;
+    const file = adminStorage().bucket().file(objectPath);
+    let createdRequestId: number | null = null;
+    let evidenceUploaded = false;
+    try {
+      const result = await db.transaction(async (tx) => {
+        await tx.execute(sql`
+          SELECT pg_advisory_xact_lock(hashtextextended(${uid}, 0))
+        `);
+        const [approved] = await tx
+          .select({
+            id: datingGovernmentIdVerificationRequestsTable.id,
+          })
+          .from(datingGovernmentIdVerificationRequestsTable)
+          .where(
+            and(
+              eq(datingGovernmentIdVerificationRequestsTable.uid, uid),
+              eq(datingGovernmentIdVerificationRequestsTable.status, "approved"),
+              eq(
+                datingGovernmentIdVerificationRequestsTable.profileFingerprint,
+                fingerprint,
+              ),
+            ),
+          )
+          .limit(1);
+        if (approved) return { kind: "approved" as const };
+
+        const [pending] = await tx
+          .select({
+            id: datingGovernmentIdVerificationRequestsTable.id,
+            evidenceObjectPath:
+              datingGovernmentIdVerificationRequestsTable.evidenceObjectPath,
+            profileFingerprint:
+              datingGovernmentIdVerificationRequestsTable.profileFingerprint,
+          })
+          .from(datingGovernmentIdVerificationRequestsTable)
+          .where(
+            and(
+              eq(datingGovernmentIdVerificationRequestsTable.uid, uid),
+              eq(datingGovernmentIdVerificationRequestsTable.status, "pending"),
+            ),
+          )
+          .limit(1);
+        if (pending?.profileFingerprint === fingerprint) {
+          return { kind: "pending" as const };
+        }
+        if (pending) {
+          await tx
+            .update(datingGovernmentIdVerificationRequestsTable)
+            .set({
+              status: "stale",
+              decidedAt: new Date(),
+              decidedBy: "system",
+              decisionNote: "Dating profile age or photos changed before review.",
+            })
+            .where(
+              and(
+                eq(datingGovernmentIdVerificationRequestsTable.id, pending.id),
+                eq(datingGovernmentIdVerificationRequestsTable.status, "pending"),
+              ),
+            );
+        }
+        const [created] = await tx
+          .insert(datingGovernmentIdVerificationRequestsTable)
+          .values({
+            uid,
+            status: "pending",
+            evidenceObjectPath: objectPath,
+            profileFingerprint: fingerprint,
+          })
+          .returning({
+            id: datingGovernmentIdVerificationRequestsTable.id,
+          });
+        return {
+          kind: "created" as const,
+          previousId: pending?.id ?? null,
+          previousPath: pending?.evidenceObjectPath ?? null,
+          id: created.id,
+        };
+      });
+
+      if (result.kind !== "created") {
+        res.status(409).json({
+          message:
+            result.kind === "approved"
+              ? "This ID has already been reviewed for the current Dating photos."
+              : "A government-ID request is already waiting for review.",
+        });
+        return;
+      }
+      createdRequestId = result.id;
+
+      if (result.previousId && result.previousPath) {
+        await deleteDatingGovernmentIdEvidence(
+          result.previousId,
+          result.previousPath,
+        ).catch((error) => {
+          req.log?.warn?.(
+            { error, uid, requestId: result.previousId },
+            "Old private government-ID evidence needs cleanup",
+          );
+        });
+      }
+
+      try {
+        await file.save(buffer, {
+          resumable: false,
+          metadata: {
+            contentType: "image/jpeg",
+            cacheControl: "private, no-store, max-age=0",
+          },
+        });
+        evidenceUploaded = true;
+      } catch (error) {
+        await db
+          .update(datingGovernmentIdVerificationRequestsTable)
+          .set({
+            status: "cancelled",
+            decidedAt: new Date(),
+            decidedBy: "system",
+            decisionNote: "Private ID image upload failed.",
+          })
+          .where(
+            and(
+              eq(datingGovernmentIdVerificationRequestsTable.id, result.id),
+              eq(datingGovernmentIdVerificationRequestsTable.status, "pending"),
+            ),
+          );
+        await deleteDatingGovernmentIdEvidence(result.id, objectPath).catch(
+          (cleanupError) => {
+            req.log?.error?.(
+              { error: cleanupError, uid, requestId: result.id },
+              "Failed upload left private ID cleanup pending",
+            );
+          },
+        );
+        req.log?.error?.({ error, uid }, "Private government-ID upload failed");
+        res.status(500).json({ message: "ID photo upload failed. Please try again." });
+        return;
+      }
+
+      const [activeRequest] = await db
+        .select({
+          status: datingGovernmentIdVerificationRequestsTable.status,
+          evidenceObjectPath:
+            datingGovernmentIdVerificationRequestsTable.evidenceObjectPath,
+        })
+        .from(datingGovernmentIdVerificationRequestsTable)
+        .where(eq(datingGovernmentIdVerificationRequestsTable.id, result.id))
+        .limit(1);
+      if (
+        activeRequest?.status !== "pending" ||
+        activeRequest.evidenceObjectPath !== objectPath
+      ) {
+        try {
+          await deleteDatingGovernmentIdEvidence(result.id, objectPath);
+        } catch (cleanupError) {
+          await db
+            .update(datingGovernmentIdVerificationRequestsTable)
+            .set({ evidenceObjectPath: objectPath, evidenceDeletedAt: null })
+            .where(eq(datingGovernmentIdVerificationRequestsTable.id, result.id))
+            .catch(() => {});
+          req.log?.error?.(
+            { error: cleanupError, uid, requestId: result.id },
+            "Cancelled ID upload still needs private cleanup",
+          );
+        }
+        res.status(409).json({
+          message: "The request changed while the image was uploading. Please retry.",
+        });
+        return;
+      }
+
+      res
+        .status(201)
+        .set("Cache-Control", "private, no-store, max-age=0")
+        .json(
+          SubmitDatingGovernmentIdVerificationResponse.parse(
+            await getDatingGovernmentIdVerificationState(uid),
+          ),
+        );
+    } catch (error) {
+      if (createdRequestId && !evidenceUploaded) {
+        await db
+          .update(datingGovernmentIdVerificationRequestsTable)
+          .set({
+            status: "cancelled",
+            decidedAt: new Date(),
+            decidedBy: "system",
+            decisionNote: "Private ID image upload did not complete.",
+          })
+          .where(
+            and(
+              eq(datingGovernmentIdVerificationRequestsTable.id, createdRequestId),
+              eq(datingGovernmentIdVerificationRequestsTable.status, "pending"),
+            ),
+          )
+          .catch(() => {});
+        await deleteDatingGovernmentIdEvidence(
+          createdRequestId,
+          objectPath,
+        ).catch((cleanupError) => {
+          req.log?.error?.(
+            { error: cleanupError, uid, requestId: createdRequestId },
+            "Failed request still needs private ID cleanup",
+          );
+        });
+      }
+      req.log?.error?.({ error, uid }, "Government-ID request failed");
+      res.status(500).json({ message: "ID submission failed. Please retry." });
+    }
+  },
+);
+
+router.delete(
+  "/dating/government-id-verification",
+  requireUid,
+  datingGovernmentIdVerificationStatusLimit,
+  async (req, res): Promise<void> => {
+    try {
+      const cancelled = await cancelPendingDatingGovernmentIdVerification(
+        req.uid!,
+      );
+      if (!cancelled) {
+        res.status(404).json({ message: "No pending ID request to cancel." });
+        return;
+      }
+      res.status(204).send();
+    } catch (error) {
+      req.log?.error?.(
+        { error, uid: req.uid },
+        "Government-ID request cancellation cleanup failed",
+      );
+      res.status(503).json({
+        message: "The request was cancelled, but private cleanup needs a retry.",
+      });
+    }
+  },
+);
+
 router.put("/dating/profile", requireUid, async (req, res): Promise<void> => {
   const parsed = SaveDatingProfileBody.safeParse(req.body);
   if (!parsed.success) {
@@ -691,6 +1058,7 @@ router.put("/dating/profile", requireUid, async (req, res): Promise<void> => {
     .select({
       isActive: datingProfilesTable.isActive,
       bio: datingProfilesTable.bio,
+      birthDate: datingProfilesTable.birthDate,
     })
     .from(datingProfilesTable)
     .where(eq(datingProfilesTable.uid, req.uid!))
@@ -732,6 +1100,16 @@ router.put("/dating/profile", requireUid, async (req, res): Promise<void> => {
       },
     })
     .returning();
+  if (existingProfile && existingProfile.birthDate !== birthDate) {
+    try {
+      await invalidateStaleDatingGovernmentIdApprovals(req.uid!);
+    } catch (error) {
+      req.log?.error?.(
+        { error, uid: req.uid },
+        "Government-ID approval invalidation failed after Dating profile update",
+      );
+    }
+  }
   res.json(await toDatingState(profile, req.uid!, req.accountId));
 });
 
@@ -873,15 +1251,18 @@ router.post(
         });
         return;
       }
-      try {
-        await invalidateStaleDatingPhotoApprovals(uid);
-        await recalcUserRating(uid);
-      } catch (error) {
+      await invalidateStaleDatingPhotoApprovals(uid).catch((error) => {
+        req.log?.error?.({ error, uid }, "Dating photo approval invalidation failed");
+      });
+      await invalidateStaleDatingGovernmentIdApprovals(uid).catch((error) => {
         req.log?.error?.(
           { error, uid },
-          "Dating photo change trust-score refresh failed",
+          "Government-ID approval invalidation failed after Dating photo upload",
         );
-      }
+      });
+      await recalcUserRating(uid).catch((error) => {
+        req.log?.error?.({ error, uid }, "Dating photo trust-score refresh failed");
+      });
       res.status(201).json(saved);
     } catch (error) {
       await file.delete().catch(() => {});
@@ -943,15 +1324,21 @@ router.delete(
       .catch((error) => {
         req.log?.warn?.({ error, uid: req.uid }, "Dating photo storage cleanup failed");
       });
-    try {
-      await invalidateStaleDatingPhotoApprovals(req.uid!);
-      await recalcUserRating(req.uid!);
-    } catch (error) {
+    await invalidateStaleDatingPhotoApprovals(req.uid!).catch((error) => {
       req.log?.error?.(
         { error, uid: req.uid },
-        "Dating photo deletion trust-score refresh failed",
+        "Dating photo approval invalidation failed",
       );
-    }
+    });
+    await invalidateStaleDatingGovernmentIdApprovals(req.uid!).catch((error) => {
+      req.log?.error?.(
+        { error, uid: req.uid },
+        "Government-ID approval invalidation failed after Dating photo deletion",
+      );
+    });
+    await recalcUserRating(req.uid!).catch((error) => {
+      req.log?.error?.({ error, uid: req.uid }, "Dating photo trust-score refresh failed");
+    });
     res.status(204).send();
   },
 );
@@ -1008,13 +1395,14 @@ router.delete("/dating/profile", requireUid, async (req, res): Promise<void> => 
 
   try {
     await cancelPendingDatingPhotoVerification(uid, "dating-profile-deleted");
+    await cancelPendingDatingGovernmentIdVerification(uid);
   } catch (error) {
     req.log?.error?.(
       { error, uid },
-      "Dating profile deletion could not remove its pending selfie",
+      "Dating profile deletion could not remove private verification evidence",
     );
     res.status(503).json({
-      message: "The private verification selfie could not be removed. Please retry.",
+      message: "Private verification evidence could not be removed. Please retry.",
     });
     return;
   }
@@ -1050,6 +1438,20 @@ router.delete("/dating/profile", requireUid, async (req, res): Promise<void> => 
     await tx
       .delete(datingProfilePhotosTable)
       .where(eq(datingProfilePhotosTable.uid, uid));
+    await tx
+      .update(datingGovernmentIdVerificationRequestsTable)
+      .set({
+        status: "stale",
+        decidedAt: now,
+        decidedBy: "system",
+        decisionNote: "Dating profile was deleted.",
+      })
+      .where(
+        and(
+          eq(datingGovernmentIdVerificationRequestsTable.uid, uid),
+          eq(datingGovernmentIdVerificationRequestsTable.status, "approved"),
+        ),
+      );
     await tx
       .delete(datingNearbyNoticesTable)
       .where(

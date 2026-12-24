@@ -101,6 +101,19 @@ export function DatingFullProfileModal({
                     <Feather name="check" size={16} color="#FFFFFF" />
                   </View>
                 ) : null}
+                {candidate.isGovernmentIdReviewed ? (
+                  <View
+                    accessible
+                    accessibilityLabel={t("dating.governmentIdVerificationBadge")}
+                    testID="dating-full-profile-government-id-reviewed"
+                    style={styles.governmentIdBadge}
+                  >
+                    <Feather name="shield" size={13} color="#FFFFFF" />
+                    <Text style={styles.governmentIdBadgeText}>
+                      {t("dating.governmentIdVerificationBadge")}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
             ) : (
               <View style={[styles.photoPlaceholder, { backgroundColor: colors.muted, height: photoHeight }]}>
@@ -278,6 +291,25 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255,255,255,0.92)",
     alignItems: "center",
     justifyContent: "center",
+  },
+  governmentIdBadge: {
+    position: "absolute",
+    top: 14,
+    right: 14,
+    borderRadius: 15,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: "#14804A",
+    borderWidth: 1.5,
+    borderColor: "rgba(255,255,255,0.92)",
+  },
+  governmentIdBadgeText: {
+    color: "#FFFFFF",
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 11,
   },
   photoPlaceholder: {
     width: "100%",

@@ -40,6 +40,7 @@ import {
 } from "../lib/accountDeletion";
 import { SUPPORTED_LOCALE_CODES } from "../lib/supportedLocales";
 import { invalidateStaleDatingPhotoApprovals } from "../lib/datingPhotoVerification";
+import { invalidateStaleDatingGovernmentIdApprovals } from "../lib/datingGovernmentIdVerification";
 import { recalcUserRating } from "../lib/reviewRecalc";
 
 const router: IRouter = Router();
@@ -408,15 +409,21 @@ router.put("/profiles/me", requireUid, profileMutationLimit, async (req, res) =>
     return;
   }
   if (body.photoUrl !== undefined) {
-    try {
-      await invalidateStaleDatingPhotoApprovals(uid);
-      await recalcUserRating(uid);
-    } catch (error) {
+    await invalidateStaleDatingPhotoApprovals(uid).catch((error) => {
       req.log?.error?.(
         { error, uid },
-        "Profile photo change trust-score refresh failed",
+        "Dating photo approval invalidation failed after profile photo change",
       );
-    }
+    });
+    await invalidateStaleDatingGovernmentIdApprovals(uid).catch((error) => {
+      req.log?.error?.(
+        { error, uid },
+        "Government-ID approval invalidation failed after profile photo change",
+      );
+    });
+    await recalcUserRating(uid).catch((error) => {
+      req.log?.error?.({ error, uid }, "Profile photo trust-score refresh failed");
+    });
   }
   res.json(UpsertMyProfileResponse.parse(serialize(outcome.row)));
 });
