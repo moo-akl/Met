@@ -325,6 +325,7 @@ export const th = {
     "like": "ถูกใจ",
     "pass": "ข้าม",
     "passUndoMessage": "คุณข้าม {{name}} ไป",
+    "missedMatch": "คุณพลาดคู่ที่อาจใช่",
     "undoPass": "ย้อนกลับ",
     "undoPassUnavailable": "ย้อนกลับได้เฉพาะการข้ามล่าสุดภายใน 10 นาทีเท่านั้น",
     "likesRemaining": "เหลือการกดถูกใจ {{count}} ครั้งใน 24 ชั่วโมง",

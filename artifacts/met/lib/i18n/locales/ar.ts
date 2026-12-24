@@ -332,6 +332,7 @@ export const ar: LocaleTree = {
     like: "إعجاب",
     pass: "تخطي",
     passUndoMessage: "تخطيتَ {{name}}",
+    missedMatch: "فاتك توافق محتمل",
     undoPass: "تراجع",
     undoPassUnavailable: "يمكنك التراجع عن آخر تخطٍ خلال 10 دقائق فقط.",
     likesRemaining: "تبقّى {{count}} إعجابًا خلال 24 ساعة.",

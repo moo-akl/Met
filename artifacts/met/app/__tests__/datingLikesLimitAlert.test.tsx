@@ -175,6 +175,7 @@ const translations: Record<string, string> = {
     "Free includes 15 likes every 24 hours. Plus and Pro have unlimited likes.",
   "dating.likesResetAt": "Next free like available at your local time: {{time}}.",
   "dating.like": "Like",
+  "dating.pass": "Pass",
   "common.notNow": "Not now",
   "common.upgrade": "Upgrade",
 };
@@ -301,6 +302,21 @@ describe("Dating free-like reset alert", () => {
       "Free includes 15 likes every 24 hours. Plus and Pro have unlimited likes.",
       expect.any(Array),
     );
+  });
+
+  it("tells only the person who passed that they missed a potential match", async () => {
+    const view = await renderDatingScreen();
+
+    expect(view.queryByTestId("dating-missed-match-alert")).toBeNull();
+    fireEvent.press(view.getByLabelText("Pass"));
+
+    await waitFor(() =>
+      expect(view.getByTestId("dating-missed-match-alert")).toBeTruthy(),
+    );
+    expect(mockSwipeDatingCandidate).toHaveBeenCalledWith({
+      targetUid: "candidate-1",
+      direction: "pass",
+    });
   });
 
   it("does not show a limit alert or likes counter when a Free user still has a like", async () => {

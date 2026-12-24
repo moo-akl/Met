@@ -337,6 +337,7 @@ export const fr: LocaleTree = {
     like: "J’aime",
     pass: "Passer",
     passUndoMessage: "Vous avez passé {{name}}",
+    missedMatch: "Vous avez manqué un match potentiel",
     undoPass: "Annuler le pass",
     undoPassUnavailable: "Vous pouvez uniquement annuler votre dernier pass dans les 10 minutes.",
     likesRemaining: "Il vous reste {{count}} likes sur 24 heures.",

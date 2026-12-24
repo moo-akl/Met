@@ -336,6 +336,7 @@ export const es: LocaleTree = {
     like: "Me gusta",
     pass: "Pasar",
     passUndoMessage: "Pasaste a {{name}}",
+    missedMatch: "Te perdiste un posible match",
     undoPass: "Deshacer",
     undoPassUnavailable: "Solo puedes deshacer tu último pase durante los últimos 10 minutos.",
     likesRemaining: "Te quedan {{count}} likes en 24 horas.",

@@ -359,6 +359,7 @@ export const en = {
     like: "Like",
     pass: "Pass",
     passUndoMessage: "You passed on {{name}}",
+    missedMatch: "You missed a potential match",
     undoPass: "Undo pass",
     undoPassUnavailable: "Only your latest pass from the last 10 minutes can be undone.",
     likesRemaining: "{{count}} likes left in your 24-hour window.",

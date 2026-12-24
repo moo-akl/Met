@@ -49,6 +49,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Avatar } from "@/components/Avatar";
 import { AppHeader } from "@/components/AppHeader";
+import { DatingMissedMatchAlert } from "@/components/DatingMissedMatchAlert";
 import { DatingUndoBar } from "@/components/DatingUndoBar";
 import { DatingFullProfileModal } from "@/components/DatingFullProfileModal";
 import { DatingTrustScore } from "@/components/DatingTrustScore";
@@ -71,6 +72,7 @@ import {
 } from "@/lib/datingQueries";
 
 const DATING_PASS_UNDO_WINDOW_MS = 10 * 60_000;
+const MISSED_MATCH_ALERT_MS = 5_000;
 type DatingReportReason = Parameters<typeof reportDatingUser>[0]["reason"];
 const REPORT_REASONS: DatingReportReason[] = [
   "inappropriate",
@@ -111,6 +113,7 @@ function DatingScreen() {
   const [reportDetails, setReportDetails] = useState("");
   const [isSubmittingReport, setIsSubmittingReport] = useState(false);
   const [isSubmittingSwipe, setIsSubmittingSwipe] = useState(false);
+  const [showMissedMatch, setShowMissedMatch] = useState(false);
   const [lastPassedCandidate, setLastPassedCandidate] = useState<{
     candidate: DatingCandidate;
     expiresAt: number;
@@ -406,6 +409,7 @@ function DatingScreen() {
           targetUid: candidate.uid,
           direction,
         });
+        setShowMissedMatch(direction === "pass");
         setLastPassedCandidate(
           direction === "pass"
             ? {
@@ -459,6 +463,15 @@ function DatingScreen() {
       t,
     ],
   );
+
+  useEffect(() => {
+    if (!showMissedMatch) return;
+    const timer = setTimeout(
+      () => setShowMissedMatch(false),
+      MISSED_MATCH_ALERT_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [showMissedMatch]);
 
   const handleUndoPass = async () => {
     const pass = lastPassedCandidate;
@@ -938,6 +951,17 @@ function DatingScreen() {
             <Feather name="heart" size={30} color={colors.primary} />
           </Pressable>
         </View>
+      ) : null}
+
+      {showMissedMatch && lastPassedCandidate ? (
+        <DatingMissedMatchAlert
+          title={t("dating.missedMatch")}
+          undoLabel={t("dating.undoPass")}
+          top={insets.top + 64}
+          colors={colors}
+          disabled={isUndoingPass}
+          onUndo={() => void handleUndoPass()}
+        />
       ) : null}
 
       <Modal

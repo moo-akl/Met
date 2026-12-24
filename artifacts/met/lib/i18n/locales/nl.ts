@@ -337,6 +337,7 @@ export const nl: LocaleTree = {
     like: "Like",
     pass: "Overslaan",
     passUndoMessage: "Je sloeg {{name}} over",
+    missedMatch: "Je hebt een mogelijke match gemist",
     undoPass: "Pass ongedaan maken",
     undoPassUnavailable: "Alleen je meest recente pass van de afgelopen 10 minuten kan ongedaan worden gemaakt.",
     likesRemaining: "Je hebt nog {{count}} likes binnen 24 uur.",

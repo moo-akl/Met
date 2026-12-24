@@ -337,6 +337,7 @@ export const vi: LocaleTree = {
     like: "Thích",
     pass: "Bỏ qua",
     passUndoMessage: "Bạn đã bỏ qua {{name}}",
+    missedMatch: "Bạn đã bỏ lỡ một người có thể hợp",
     undoPass: "Hoàn tác",
     undoPassUnavailable: "Bạn chỉ có thể hoàn tác lượt bỏ qua gần nhất trong vòng 10 phút.",
     likesRemaining: "Bạn còn {{count}} lượt thích trong 24 giờ.",

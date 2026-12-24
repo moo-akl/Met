@@ -337,6 +337,7 @@ export const ru: LocaleTree = {
     like: "Нравится",
     pass: "Пропустить",
     passUndoMessage: "Вы пропустили: {{name}}",
+    missedMatch: "Вы упустили возможную пару",
     undoPass: "Отменить пропуск",
     undoPassUnavailable: "Можно отменить только последний пропуск в течение 10 минут.",
     likesRemaining: "Осталось {{count}} лайков на ближайшие 24 часа.",

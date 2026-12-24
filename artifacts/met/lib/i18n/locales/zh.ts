@@ -332,6 +332,7 @@ export const zh: LocaleTree = {
     like: "喜欢",
     pass: "跳过",
     passUndoMessage: "你跳过了 {{name}}",
+    missedMatch: "你错过了一个可能的匹配",
     undoPass: "撤销",
     undoPassUnavailable: "只能在 10 分钟内撤销最近一次跳过。",
     likesRemaining: "24 小时内还可喜欢 {{count}} 次。",
