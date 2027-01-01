@@ -21,7 +21,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ActionSheet } from "@/components/ActionSheet";
 import { Avatar } from "@/components/Avatar";
-import { ReviewModal } from "@/components/ReviewModal";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { getStarColor } from "@/lib/rating";
@@ -63,17 +62,12 @@ function EncounterDetail() {
   const params = useLocalSearchParams<{
     id: string | string[];
     fromNotification?: string | string[];
-    promptMeetingReview?: string | string[];
   }>();
   const id = Array.isArray(params.id) ? params.id[0] : params.id;
   const fromNotification =
     (Array.isArray(params.fromNotification)
       ? params.fromNotification[0]
       : params.fromNotification) === "1";
-  const promptMeetingReview =
-    (Array.isArray(params.promptMeetingReview)
-      ? params.promptMeetingReview[0]
-      : params.promptMeetingReview) === "1";
   const {
     allEncounters,
     ready,
@@ -115,8 +109,6 @@ function EncounterDetail() {
     | { status: "available"; encounter: import("@/lib/types").Encounter }
   >({ status: "idle" });
   const [notificationRetry, setNotificationRetry] = useState(0);
-  const [meetingReviewPromptOpen, setMeetingReviewPromptOpen] = useState(false);
-  const reviewPromptHandledRef = useRef(false);
   const localEncounter = useMemo(
     () => allEncounters.find((e) => e.id === id),
     [allEncounters, id],
@@ -187,27 +179,6 @@ function EncounterDetail() {
       : refreshed;
   }, [fromNotification, localEncounter, notificationEncounterState]);
 
-  useEffect(() => {
-    if (
-      reviewPromptHandledRef.current ||
-      !promptMeetingReview ||
-      !fromNotification ||
-      storeDemo ||
-      !encounter ||
-      !authedUid
-    ) {
-      return;
-    }
-    reviewPromptHandledRef.current = true;
-    setMeetingReviewPromptOpen(true);
-  }, [
-    promptMeetingReview,
-    fromNotification,
-    storeDemo,
-    encounter,
-    authedUid,
-  ]);
-
   // Record a profile view for the "vibe-checked" push notification and the
   // free-tier daily-view gate. Fire-and-forget — a 402 response means the
   // free limit is exhausted; show the upgrade modal instead.
@@ -273,12 +244,12 @@ function EncounterDetail() {
   useEffect(() => {
     if (encounter?.status === "connected") {
       router.replace(
-        fromNotification && promptMeetingReview
-          ? `/connection/${encounter.id}?fromNotification=1&promptMeetingReview=1`
+        fromNotification
+          ? `/connection/${encounter.id}?fromNotification=1`
           : `/connection/${encounter.id}`,
       );
     }
-  }, [encounter?.status, encounter?.id, fromNotification, promptMeetingReview, router]);
+  }, [encounter?.status, encounter?.id, fromNotification, router]);
 
   // IMPORTANT: this useState MUST stay above the early-return guards
   // below. Declaring it inline next to `handleCancel` (~line 252) means
@@ -1106,13 +1077,6 @@ function EncounterDetail() {
       <SubscriptionModal
         visible={viewLimitModal}
         onDismiss={() => setViewLimitModal(false)}
-      />
-      <ReviewModal
-        visible={meetingReviewPromptOpen}
-        receiverUid={encounter.id}
-        receiverName={encounter.realName}
-        context="meeting"
-        onDone={() => setMeetingReviewPromptOpen(false)}
       />
     </View>
   );

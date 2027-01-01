@@ -64,7 +64,24 @@ export const GetMyMeetingReviewResponse = zod.object({
   "editCount": zod.number().int().min(getMyMeetingReviewResponseReviewOneEditCountMin).max(getMyMeetingReviewResponseReviewOneEditCountMax)
 }),zod.null()]),
   "canSubmit": zod.boolean(),
-  "canEdit": zod.boolean()
+  "canEdit": zod.boolean(),
+  "ended": zod.boolean()
+})
+
+
+/**
+ * Records the caller's private review-prompt state. It does not change or notify the other participant.
+ * @summary Mark the authenticated user's meeting as ended
+ */
+
+
+
+export const EndMyMeetingReviewParams = zod.object({
+  "receiverUid": zod.coerce.string().min(1)
+})
+
+export const EndMyMeetingReviewResponse = zod.object({
+  "ended": zod.boolean()
 })
 
 

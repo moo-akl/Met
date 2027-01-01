@@ -1,4 +1,5 @@
 import { vi, describe, it, expect, beforeAll, beforeEach } from "vitest";
+import type { NextFunction, Request, Response } from "express";
 
 // ---------------------------------------------------------------------------
 // Hoisted Firestore adminDb mock — built before vi.mock() factories run so
@@ -7,13 +8,14 @@ import { vi, describe, it, expect, beforeAll, beforeEach } from "vitest";
 
 const adminDbMocks = vi.hoisted(() => {
   const getMock = vi.fn();
-  const innerDocMock = vi.fn().mockReturnValue({ get: getMock });
+  const setMock = vi.fn().mockResolvedValue(undefined);
+  const innerDocMock = vi.fn().mockReturnValue({ get: getMock, set: setMock });
   const innerColMock = vi.fn().mockReturnValue({ doc: innerDocMock });
   const outerDocMock = vi.fn().mockReturnValue({ collection: innerColMock });
   const outerColMock = vi.fn().mockReturnValue({ doc: outerDocMock });
   const firestoreInstance = { collection: outerColMock };
   const adminDbFn = vi.fn().mockReturnValue(firestoreInstance);
-  return { getMock, innerDocMock, innerColMock, outerDocMock, outerColMock, adminDbFn };
+  return { getMock, setMock, innerDocMock, innerColMock, outerDocMock, outerColMock, adminDbFn };
 });
 
 // ---------------------------------------------------------------------------
@@ -94,6 +96,16 @@ vi.mock("../lib/firestoreMirror", () => ({
   mirrorConnectionRemoval: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock("../middlewares/rateLimit", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../middlewares/rateLimit")>();
+  return {
+    ...actual,
+    createUserRateLimiter: () =>
+      (_req: Request, _res: Response, next: NextFunction) => next(),
+  };
+});
+
 vi.mock("../lib/push", () => ({
   sendPush: vi.fn().mockResolvedValue(undefined),
   checkNearbyPushAllowed: vi.fn().mockReturnValue(false),
@@ -162,7 +174,11 @@ beforeEach(() => {
 
   // Restore default adminDb chain after resetAllMocks wipes the implementations.
   const getMock = adminDbMocks.getMock;
-  adminDbMocks.innerDocMock.mockReturnValue({ get: getMock });
+  adminDbMocks.setMock.mockResolvedValue(undefined);
+  adminDbMocks.innerDocMock.mockReturnValue({
+    get: getMock,
+    set: adminDbMocks.setMock,
+  });
   adminDbMocks.innerColMock.mockReturnValue({ doc: adminDbMocks.innerDocMock });
   adminDbMocks.outerDocMock.mockReturnValue({ collection: adminDbMocks.innerColMock });
   adminDbMocks.outerColMock.mockReturnValue({ doc: adminDbMocks.outerDocMock });
@@ -359,7 +375,10 @@ describe("POST /api/reviews — Firestore encounter guard", () => {
   });
 
   it("passes the Firestore guard and proceeds to co-location check when encounter exists", async () => {
-    adminDbMocks.getMock.mockResolvedValueOnce({ exists: true });
+    adminDbMocks.getMock.mockResolvedValueOnce({
+      exists: true,
+      data: () => ({}),
+    });
 
     // Reviewer has no recent hub check-ins → co_location_required
     dbMocks.chain.where.mockResolvedValueOnce([]);
@@ -373,15 +392,12 @@ describe("POST /api/reviews — Firestore encounter guard", () => {
     expect(res.body.message).toBe("co_location_required");
   });
 
-  it("accepts a meeting review only after encounter and overlapping check-ins", async () => {
-    adminDbMocks.getMock.mockResolvedValueOnce({ exists: true });
+  it("accepts a meeting review after the caller ends their recorded encounter", async () => {
+    adminDbMocks.getMock.mockResolvedValueOnce({
+      exists: true,
+      data: () => ({ meetingEndedAt: new Date() }),
+    });
     dbMocks.chain.returning.mockResolvedValueOnce([{ id: 1 }]);
-    const reviewerTime = new Date(Date.now() - 60 * 60 * 1000);
-    const receiverTime = new Date(Date.now() - 55 * 60 * 1000);
-    dbMocks.chain.where
-      .mockImplementationOnce(() => dbMocks.chain)
-      .mockResolvedValueOnce([{ placeId: "venue-1", createdAt: reviewerTime }])
-      .mockResolvedValueOnce([{ placeId: "venue-1", createdAt: receiverTime }]);
 
     const res = await request(app)
       .post("/api/reviews")
@@ -404,8 +420,79 @@ describe("POST /api/reviews — Firestore encounter guard", () => {
     });
   });
 
+  it("does not allow a meeting review before the caller ends the encounter", async () => {
+    adminDbMocks.getMock.mockResolvedValueOnce({
+      exists: true,
+      data: () => ({}),
+    });
+
+    const res = await request(app)
+      .post("/api/reviews")
+      .set("Authorization", AUTH_HEADER)
+      .send(reviewBody({ context: "meeting" }));
+
+    expect(res.status).toBe(403);
+    expect(res.body.message).toBe("meeting_not_ended");
+    expect(dbMocks.chain.insert).not.toHaveBeenCalled();
+  });
+
+  it("records a private meeting-ended marker only on the caller's encounter", async () => {
+    adminDbMocks.getMock.mockResolvedValueOnce({
+      exists: true,
+      data: () => ({}),
+    });
+
+    const res = await request(app)
+      .post("/api/meeting-reviews/receiver-uid/end")
+      .set("Authorization", AUTH_HEADER)
+      .send({});
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ended: true });
+    expect(adminDbMocks.outerDocMock).toHaveBeenCalledWith("alice");
+    expect(adminDbMocks.innerDocMock).toHaveBeenCalledWith("receiver-uid");
+    expect(adminDbMocks.setMock).toHaveBeenCalledWith(
+      { meetingEndedAt: expect.any(Date) },
+      { merge: true },
+    );
+    expect(sendPush).not.toHaveBeenCalled();
+  });
+
+  it("does not record an end marker when the encounter does not exist", async () => {
+    adminDbMocks.getMock.mockResolvedValueOnce({ exists: false });
+
+    const res = await request(app)
+      .post("/api/meeting-reviews/receiver-uid/end")
+      .set("Authorization", AUTH_HEADER)
+      .send({});
+
+    expect(res.status).toBe(403);
+    expect(res.body.message).toBe("encounter_required");
+    expect(adminDbMocks.setMock).not.toHaveBeenCalled();
+  });
+
+  it("does not reset the caller's meeting-ended marker on a repeated tap", async () => {
+    const meetingEndedAt = new Date("2026-12-30T12:00:00.000Z");
+    adminDbMocks.getMock.mockResolvedValueOnce({
+      exists: true,
+      data: () => ({ meetingEndedAt }),
+    });
+
+    const res = await request(app)
+      .post("/api/meeting-reviews/receiver-uid/end")
+      .set("Authorization", AUTH_HEADER)
+      .send({});
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ended: true });
+    expect(adminDbMocks.setMock).not.toHaveBeenCalled();
+  });
+
   it("rejects a second meeting review instead of replacing the first", async () => {
-    adminDbMocks.getMock.mockResolvedValueOnce({ exists: true });
+    adminDbMocks.getMock.mockResolvedValueOnce({
+      exists: true,
+      data: () => ({ meetingEndedAt: new Date() }),
+    });
     dbMocks.chain.limit.mockResolvedValueOnce([{ editCount: 0 }]);
 
     const res = await request(app)
@@ -419,7 +506,10 @@ describe("POST /api/reviews — Firestore encounter guard", () => {
   });
 
   it("allows one later edit without a new venue visit", async () => {
-    adminDbMocks.getMock.mockResolvedValueOnce({ exists: true });
+    adminDbMocks.getMock.mockResolvedValueOnce({
+      exists: true,
+      data: () => ({}),
+    });
     dbMocks.chain.limit
       .mockResolvedValueOnce([{ editCount: 0 }])
       .mockResolvedValueOnce([{ trustScore: 125 }]);
@@ -453,7 +543,10 @@ describe("POST /api/reviews — Firestore encounter guard", () => {
   });
 
   it("blocks all edits after the single allowed meeting-review edit", async () => {
-    adminDbMocks.getMock.mockResolvedValueOnce({ exists: true });
+    adminDbMocks.getMock.mockResolvedValueOnce({
+      exists: true,
+      data: () => ({}),
+    });
     dbMocks.chain.limit.mockResolvedValueOnce([{ editCount: 1 }]);
 
     const res = await request(app)
@@ -469,7 +562,10 @@ describe("POST /api/reviews — Firestore encounter guard", () => {
 
 describe("GET /api/meeting-reviews/:receiverUid", () => {
   it("returns only the caller's saved review and edit availability", async () => {
-    adminDbMocks.getMock.mockResolvedValueOnce({ exists: true });
+    adminDbMocks.getMock.mockResolvedValueOnce({
+      exists: true,
+      data: () => ({}),
+    });
     dbMocks.chain.limit.mockResolvedValueOnce([
       { starRating: 4, vibeTags: ["kind"], editCount: 1 },
     ]);
@@ -483,6 +579,27 @@ describe("GET /api/meeting-reviews/:receiverUid", () => {
       review: { starRating: 4, vibeTags: ["kind"], editCount: 1 },
       canSubmit: false,
       canEdit: false,
+      ended: false,
+    });
+  });
+
+  it("enables only the caller's review after their meeting-ended marker exists", async () => {
+    adminDbMocks.getMock.mockResolvedValueOnce({
+      exists: true,
+      data: () => ({ meetingEndedAt: new Date() }),
+    });
+    dbMocks.chain.limit.mockResolvedValueOnce([]);
+
+    const res = await request(app)
+      .get("/api/meeting-reviews/receiver-uid")
+      .set("Authorization", AUTH_HEADER);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      review: null,
+      canSubmit: true,
+      canEdit: false,
+      ended: true,
     });
   });
 });

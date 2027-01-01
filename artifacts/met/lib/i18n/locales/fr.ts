@@ -229,7 +229,7 @@ export const fr: LocaleTree = {
     trustInfoImproveTitle: "Comment l’améliorer",
     trustInfoImprove:
       "Renforcez la confiance grâce à des échanges sincères et respectueux et à des avis réfléchis de personnes rencontrées. Gardez vos photos Rencontres à jour ; les modifier nécessite une nouvelle comparaison.",
-    trustInfoVerifiedReviews: "Vous pouvez laisser un avis seulement après que Met a enregistré votre rencontre et une visite récente du même lieu.",
+    trustInfoVerifiedReviews: "Vous pouvez laisser un avis après que Met a enregistré la rencontre et que vous l'avez terminée.",
     trustProfileLearn: "Comment fonctionne le score de confiance",
     trustProfileExplanation:
       "Il tient compte des avis après des rencontres réelles enregistrées par Met et d’une comparaison photo approuvée et à jour. La méthode exacte et l’identité des auteurs restent privées.",
@@ -1306,6 +1306,9 @@ export const fr: LocaleTree = {
     removeTagA11y: "Retirer l'étiquette {{tag}}",
     interestsLabel: "Centres d'intérêt",
     socialHint: "Contactez-les via leurs réseaux sociaux ci-dessus pour vous connecter directement.",
+    endMeeting: "Terminer la rencontre",
+    reviewInteraction: "Évaluer l’interaction",
+    privateMeetingPrompt: "Ce rappel n’est visible que par vous.",
     tapForProfile: "Appuyer pour voir le profil",
   },
 
@@ -1972,7 +1975,7 @@ export const fr: LocaleTree = {
     editReview: "Modifier l’avis",
     saveEdit: "Enregistrer",
     alreadySubmitted: "Vous avez déjà laissé un avis sur cette rencontre.",
-    notEligible: "Vous pouvez laisser un avis après que Met a enregistré votre rencontre et une visite récente au même lieu.",
+    notEligible: "Terminez la rencontre dans Met avant de laisser un avis.",
     loadError: "Impossible de charger votre avis. Réessayez.",
     communityStanding: "Score de confiance",
     notEnoughReviews: "Pas encore assez d'avis",
@@ -1984,6 +1987,7 @@ export const fr: LocaleTree = {
     starLabel: "Note globale",
     vibeTagsLabel: "Tags ambiance (optionnel)",
     coLocationError: "Vous ne pouvez noter que quelqu'un avec qui vous étiez récemment au même endroit.",
+    notEnoughInteraction: "Pas assez d’interaction",
     reviewSingular: "avis",
     reviewPlural: "avis",
     averageRating: "Note moyenne",

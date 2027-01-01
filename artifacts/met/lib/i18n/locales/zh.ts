@@ -224,7 +224,7 @@ export const zh: LocaleTree = {
     trustInfoImproveTitle: "如何提升分数",
     trustInfoImprove:
       "通过真诚、尊重地互动，并获得见过面的用户认真评价来建立信任。请保持约会照片为最新；更改照片后需要重新比对。",
-    trustInfoVerifiedReviews: "只有 Met 记录了你们的相遇，而且你们最近去过同一地点后，才能评价。",
+    trustInfoVerifiedReviews: "Met 记录见面后，你结束见面即可评价。",
     trustProfileLearn: "信任分数如何运作",
     trustProfileExplanation:
       "分数参考 Met 记录的真实见面评价和当前有效的已批准照片比对。具体计算方式和评价者身份会保密。",
@@ -1259,6 +1259,9 @@ export const zh: LocaleTree = {
     removeTagA11y: "移除标签 {{tag}}",
     interestsLabel: "兴趣爱好",
     socialHint: "通过上方的社交账号直接联系对方。",
+    endMeeting: "结束见面",
+    reviewInteraction: "评价这次互动",
+    privateMeetingPrompt: "只有你能看到这个提示。",
     tapForProfile: "点击查看资料",
   },
 
@@ -1902,7 +1905,7 @@ export const zh: LocaleTree = {
     editReview: "修改评价",
     saveEdit: "保存修改",
     alreadySubmitted: "你已经评价过这次见面。",
-    notEligible: "Met 记录了你们的相遇，而且你们最近去过同一地点后，才能评价。",
+    notEligible: "请先在 Met 结束见面，再提交评价。",
     loadError: "无法加载你的评价，请重试。",
     communityStanding: "信任分数",
     notEnoughReviews: "评论数量不足",
@@ -1914,6 +1917,7 @@ export const zh: LocaleTree = {
     starLabel: "综合评分",
     vibeTagsLabel: "氛围标签（可选）",
     coLocationError: "您只能评价近期与您在同一地点的人。",
+    notEnoughInteraction: "互动不够多",
     reviewSingular: "条评价",
     reviewPlural: "条评价",
     averageRating: "平均评分",

@@ -3,8 +3,10 @@ import { Feather } from "@expo/vector-icons";
 import { Image } from "@/components/MetImage";
 
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
+  ActivityIndicator,
+  Alert,
   Platform,
   Pressable,
   ScrollView,
@@ -24,6 +26,10 @@ import { PhotoLightbox } from "@/components/PhotoLightbox";
 import { SocialChip } from "@/components/SocialChip";
 import { TrustScoreBadge } from "@/components/TrustScoreBadge";
 import { NotificationEncounterGate } from "@/components/NotificationEncounterGate";
+import {
+  useEndMyMeetingReview,
+  useGetMyMeetingReview,
+} from "@workspace/api-client-react";
 import { useApp } from "@/contexts/AppContext";
 import { useColors } from "@/hooks/useColors";
 import { useT } from "@/lib/i18n";
@@ -41,17 +47,12 @@ function ConnectionScreen() {
   const params = useLocalSearchParams<{
     id: string | string[];
     fromNotification?: string | string[];
-    promptMeetingReview?: string | string[];
   }>();
   const id = Array.isArray(params.id) ? params.id[0] : params.id;
   const fromNotification =
     (Array.isArray(params.fromNotification)
       ? params.fromNotification[0]
       : params.fromNotification) === "1";
-  const promptMeetingReview =
-    (Array.isArray(params.promptMeetingReview)
-      ? params.promptMeetingReview[0]
-      : params.promptMeetingReview) === "1";
   const {
     allEncounters,
     ready,
@@ -93,12 +94,28 @@ function ConnectionScreen() {
   >({ status: "idle" });
   const [notificationRetry, setNotificationRetry] = useState(0);
   const [meetingReviewPromptOpen, setMeetingReviewPromptOpen] = useState(false);
-  const reviewPromptHandledRef = useRef(false);
 
   const localEncounter = useMemo(
     () => allEncounters.find((e) => e.id === id),
     [allEncounters, id],
   );
+  const meetingReviewQuery = useGetMyMeetingReview(id ?? "", {
+    query: {
+      enabled: Boolean(id && authedUid && !isStoreDemoEnabled()),
+      staleTime: 30_000,
+    },
+  });
+  const endMeetingReviewMutation = useEndMyMeetingReview({
+    mutation: {
+      onSuccess: async () => {
+        await meetingReviewQuery.refetch();
+        setMeetingReviewPromptOpen(true);
+      },
+      onError: () => {
+        Alert.alert(t("common.error"), t("common.tryAgain"));
+      },
+    },
+  });
   useEffect(() => {
     if (!fromNotification) {
       setNotificationEncounterState({ status: "idle" });
@@ -147,21 +164,6 @@ function ConnectionScreen() {
       : refreshed;
   }, [fromNotification, localEncounter, notificationEncounterState]);
 
-  useEffect(() => {
-    if (
-      reviewPromptHandledRef.current ||
-      !promptMeetingReview ||
-      !fromNotification ||
-      isStoreDemoEnabled() ||
-      !encounter ||
-      !authedUid
-    ) {
-      return;
-    }
-    reviewPromptHandledRef.current = true;
-    setMeetingReviewPromptOpen(true);
-  }, [promptMeetingReview, fromNotification, encounter, authedUid]);
-
   // If we land here with a non-connected encounter (race conditions, deep
   // links, etc.) bounce to the encounter screen so the right CTAs show.
   useEffect(() => {
@@ -169,13 +171,11 @@ function ConnectionScreen() {
     if (encounter.status !== "connected") {
       router.replace(
         fromNotification
-          ? `/encounter/${encodeURIComponent(encounter.id)}?fromNotification=1${
-              promptMeetingReview ? "&promptMeetingReview=1" : ""
-            }`
+          ? `/encounter/${encodeURIComponent(encounter.id)}?fromNotification=1`
           : `/encounter/${encodeURIComponent(encounter.id)}`,
       );
     }
-  }, [encounter, fromNotification, promptMeetingReview, router]);
+  }, [encounter, fromNotification, router]);
 
   // Fetch the peer's live profile so interests are always up-to-date,
   // even if the cached encounter pre-dates the peer adding interests.
@@ -285,6 +285,26 @@ function ConnectionScreen() {
       </>
     );
   }
+
+  const savedMeetingReview = meetingReviewQuery.data?.review;
+  const meetingReviewActionLabel = savedMeetingReview
+    ? meetingReviewQuery.data?.canEdit
+      ? t("review.editReview")
+      : t("review.submitted")
+    : meetingReviewQuery.data?.ended
+      ? t("connection.reviewInteraction")
+      : t("connection.endMeeting");
+  const meetingReviewActionDisabled =
+    meetingReviewQuery.isLoading ||
+    endMeetingReviewMutation.isPending ||
+    Boolean(savedMeetingReview && !meetingReviewQuery.data?.canEdit);
+  const handleMeetingReviewAction = () => {
+    if (meetingReviewQuery.data?.ended || meetingReviewQuery.data?.review) {
+      setMeetingReviewPromptOpen(true);
+      return;
+    }
+    endMeetingReviewMutation.mutate({ receiverUid: encounter.id });
+  };
 
   const handleRemove = async () => {
     await removeEncounter(encounter.id);
@@ -570,6 +590,68 @@ function ConnectionScreen() {
             tags={encounter.tags ?? []}
             onChange={(next) => setTags(encounter.id, next)}
           />
+
+          {!isStoreDemoEnabled() ? (
+            <View
+              style={[
+                styles.meetingReviewCard,
+                { backgroundColor: colors.muted, borderColor: colors.border },
+              ]}
+            >
+              <View style={styles.meetingReviewPrivacyRow}>
+                <Feather name="lock" size={15} color={colors.primary} />
+                <Text
+                  style={[
+                    styles.meetingReviewPrivacyText,
+                    { color: colors.mutedForeground },
+                  ]}
+                >
+                  {t("connection.privateMeetingPrompt")}
+                </Text>
+              </View>
+              <Pressable
+                onPress={handleMeetingReviewAction}
+                disabled={meetingReviewActionDisabled}
+                testID="connection-meeting-review-action"
+                accessibilityRole="button"
+                accessibilityState={{ disabled: meetingReviewActionDisabled }}
+                style={({ pressed }) => [
+                  styles.meetingReviewButton,
+                  {
+                    backgroundColor: meetingReviewActionDisabled
+                      ? colors.border
+                      : colors.primary,
+                    opacity: pressed && !meetingReviewActionDisabled ? 0.85 : 1,
+                  },
+                ]}
+              >
+                {endMeetingReviewMutation.isPending ? (
+                  <ActivityIndicator
+                    color={meetingReviewActionDisabled ? colors.mutedForeground : "#fff"}
+                    size="small"
+                  />
+                ) : (
+                  <Feather
+                    name={savedMeetingReview ? "edit-3" : "check-circle"}
+                    size={17}
+                    color={meetingReviewActionDisabled ? colors.mutedForeground : "#fff"}
+                  />
+                )}
+                <Text
+                  style={[
+                    styles.meetingReviewButtonText,
+                    {
+                      color: meetingReviewActionDisabled
+                        ? colors.mutedForeground
+                        : "#FFFFFF",
+                    },
+                  ]}
+                >
+                  {meetingReviewActionLabel}
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
         </View>
 
         <ReputationRadar summary={reviewSummary} />
@@ -663,7 +745,10 @@ function ConnectionScreen() {
         receiverUid={encounter.id}
         receiverName={encounter.realName}
         context="meeting"
-        onDone={() => setMeetingReviewPromptOpen(false)}
+        onDone={() => {
+          setMeetingReviewPromptOpen(false);
+          void meetingReviewQuery.refetch();
+        }}
       />
     </View>
   );
@@ -912,6 +997,38 @@ const styles = StyleSheet.create({
     paddingVertical: 18,
     gap: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  meetingReviewCard: {
+    gap: 10,
+    padding: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderTopLeftRadius: 20,
+    borderBottomRightRadius: 16,
+  },
+  meetingReviewPrivacyRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  meetingReviewPrivacyText: {
+    flex: 1,
+    fontFamily: "Inter_400Regular",
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  meetingReviewButton: {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+  },
+  meetingReviewButtonText: {
+    color: "#FFFFFF",
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 14,
   },
   detailsHeroRow: { flexDirection: "row", alignItems: "center", gap: 14 },
   detailsAvatar: { width: 64, height: 64, borderRadius: 32 },

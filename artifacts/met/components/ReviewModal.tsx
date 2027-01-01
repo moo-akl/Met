@@ -158,7 +158,7 @@ export function ReviewModal({ visible, receiverUid, receiverName, context = "cha
         if (error instanceof ApiError && error.status === 403) {
           setMeetingLookup({
             status: "ready",
-            data: { review: null, canSubmit: false, canEdit: false },
+            data: { review: null, canSubmit: false, canEdit: false, ended: false },
           });
           return;
         }
@@ -217,6 +217,11 @@ export function ReviewModal({ visible, receiverUid, receiverName, context = "cha
       setSubmitted(true);
       setTimeout(onDone, 900);
     } catch (error) {
+      const meetingNotEligible =
+        context === "meeting" &&
+        error instanceof ApiError &&
+        (error.message === "meeting_not_ended" ||
+          error.message === "encounter_required");
       const eligibilityDenied =
         error instanceof ApiError &&
         (error.message === "encounter_required" ||
@@ -231,9 +236,11 @@ export function ReviewModal({ visible, receiverUid, receiverName, context = "cha
         return;
       }
       setSubmitError(
-        eligibilityDenied
-          ? t("review.coLocationError")
-          : t("common.tryAgain"),
+        meetingNotEligible
+          ? t("review.notEligible")
+          : eligibilityDenied
+            ? t("review.coLocationError")
+            : t("common.tryAgain"),
       );
     } finally {
       setSubmitting(false);
@@ -500,6 +507,17 @@ export function ReviewModal({ visible, receiverUid, receiverName, context = "cha
                 >
                   <Text style={[styles.skipText, { color: colors.mutedForeground }]}>
                     {t("common.cancel")}
+                  </Text>
+                </Pressable>
+              ) : null}
+              {context === "meeting" && !editingMeetingReview ? (
+                <Pressable
+                  onPress={handleSkip}
+                  style={styles.skipBtn}
+                  testID="review-not-enough-interaction"
+                >
+                  <Text style={[styles.skipText, { color: colors.mutedForeground }]}>
+                    {t("review.notEnoughInteraction")}
                   </Text>
                 </Pressable>
               ) : null}

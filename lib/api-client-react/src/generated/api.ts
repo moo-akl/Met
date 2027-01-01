@@ -111,6 +111,7 @@ import type {
   EditAnnouncementBody,
   Encounter,
   EncounterWithProfile,
+  EndMeetingReviewResult,
   Error,
   EventAttendanceCorrectionResponse,
   EventAttendeesResponse,
@@ -533,6 +534,81 @@ export function useGetMyMeetingReview<TData = Awaited<ReturnType<typeof getMyMee
 
 
 
+
+export const getEndMyMeetingReviewUrl = (receiverUid: string,) => {
+
+
+
+
+  return `/api/meeting-reviews/${receiverUid}/end`
+}
+
+/**
+ * Records the caller's private review-prompt state. It does not change or notify the other participant.
+ * @summary Mark the authenticated user's meeting as ended
+ */
+export const endMyMeetingReview = async (receiverUid: string, options?: Parameters<typeof customFetch>[1]): Promise<EndMeetingReviewResult> => {
+
+  return customFetch<EndMeetingReviewResult>(getEndMyMeetingReviewUrl(receiverUid),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getEndMyMeetingReviewMutationKey = () => ['endMyMeetingReview'] as const;
+
+export const getEndMyMeetingReviewMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endMyMeetingReview>>, TError,EndMyMeetingReviewMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof endMyMeetingReview>>, TError,EndMyMeetingReviewMutationVariables, TContext> => {
+
+const mutationKey = getEndMyMeetingReviewMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof endMyMeetingReview>>, EndMyMeetingReviewMutationVariables> = (props) => {
+          const {receiverUid} = props ?? {};
+
+          return  endMyMeetingReview(receiverUid,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EndMyMeetingReviewMutationResult = NonNullable<Awaited<ReturnType<typeof endMyMeetingReview>>>
+
+    export type EndMyMeetingReviewMutationError = ErrorType<Error>
+    export type EndMyMeetingReviewMutationVariables = {receiverUid: string}
+
+    /**
+ * @summary Mark the authenticated user's meeting as ended
+ */
+export const useEndMyMeetingReview = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endMyMeetingReview>>, TError,EndMyMeetingReviewMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof endMyMeetingReview>>,
+        TError,
+        EndMyMeetingReviewMutationVariables,
+        TContext
+      > => {
+      return useMutation(getEndMyMeetingReviewMutationOptions(options), queryClient);
+    }
 
 export const getListSavedPlacesUrl = () => {
 

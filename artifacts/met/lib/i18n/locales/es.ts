@@ -228,7 +228,7 @@ export const es: LocaleTree = {
     trustInfoImproveTitle: "Cómo mejorarla",
     trustInfoImprove:
       "Construye confianza con interacciones auténticas y respetuosas y reseñas sinceras de personas que hayas conocido. Mantén actualizadas tus fotos de Citas; si las cambias, necesitarás otra comparación.",
-    trustInfoVerifiedReviews: "Solo puedes dejar una reseña después de que Met registre el encuentro y una visita reciente al mismo lugar.",
+    trustInfoVerifiedReviews: "Puedes dejar una reseña cuando Met registre el encuentro y termines la reunión.",
     trustProfileLearn: "Cómo funciona Trust Score",
     trustProfileExplanation:
       "Refleja reseñas tras encuentros reales registrados por Met y una comparación de fotos aprobada y actual. El método exacto y la identidad de quienes reseñan se mantienen privados.",
@@ -1294,6 +1294,9 @@ export const es: LocaleTree = {
     removeTagA11y: "Quitar etiqueta {{tag}}",
     interestsLabel: "Intereses",
     socialHint: "Contáctales a través de sus redes sociales para conectar directamente.",
+    endMeeting: "Terminar encuentro",
+    reviewInteraction: "Valorar la interacción",
+    privateMeetingPrompt: "Solo tú puedes ver este aviso.",
     tapForProfile: "Toca para ver el perfil",
   },
 
@@ -1955,7 +1958,7 @@ export const es: LocaleTree = {
     editReview: "Editar reseña",
     saveEdit: "Guardar cambios",
     alreadySubmitted: "Ya enviaste una reseña para este encuentro.",
-    notEligible: "Puedes reseñar después de que Met registre el encuentro y una visita reciente al mismo lugar.",
+    notEligible: "Termina el encuentro en Met antes de dejar una reseña.",
     loadError: "No se pudo cargar tu reseña. Inténtalo de nuevo.",
     communityStanding: "Puntuación de confianza",
     notEnoughReviews: "Aún no hay suficientes reseñas",
@@ -1967,6 +1970,7 @@ export const es: LocaleTree = {
     starLabel: "Valoración general",
     vibeTagsLabel: "Etiquetas de vibra (opcional)",
     coLocationError: "Solo puedes reseñar a alguien con quien hayas estado recientemente en el mismo lugar.",
+    notEnoughInteraction: "No interactuamos lo suficiente",
     reviewSingular: "reseña",
     reviewPlural: "reseñas",
     averageRating: "Valoración media",

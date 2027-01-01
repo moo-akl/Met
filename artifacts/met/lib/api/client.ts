@@ -1116,6 +1116,7 @@ export const api = {
       } | null;
       canSubmit: boolean;
       canEdit: boolean;
+      ended: boolean;
     }>(
       "GET",
       `/api/meeting-reviews/${encodeURIComponent(receiverUid)}`,

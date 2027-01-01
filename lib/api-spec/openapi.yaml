@@ -50,7 +50,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "403":
-          description: A recorded encounter or recent shared visit is required
+          description: A recorded encounter and ended meeting are required for meeting reviews; chat reviews also require a recent shared visit
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -79,6 +79,35 @@ paths:
                 $ref: "#/components/schemas/MyMeetingReviewResponse"
         "400":
           description: Invalid review lookup
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          description: No recorded encounter with this person
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /meeting-reviews/{receiverUid}/end:
+    post:
+      operationId: endMyMeetingReview
+      summary: Mark the authenticated user's meeting as ended
+      description: Records the caller's private review-prompt state. It does not change or notify the other participant.
+      security:
+        - MetUid: []
+      parameters:
+        - name: receiverUid
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: The caller's meeting end was recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EndMeetingReviewResult"
+        "400":
+          description: Invalid review request
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -7185,7 +7214,7 @@ components:
         editCount: { type: integer, minimum: 0, maximum: 1 }
     MyMeetingReviewResponse:
       type: object
-      required: [review, canSubmit, canEdit]
+      required: [review, canSubmit, canEdit, ended]
       properties:
         review:
           oneOf:
@@ -7193,6 +7222,12 @@ components:
             - type: "null"
         canSubmit: { type: boolean }
         canEdit: { type: boolean }
+        ended: { type: boolean }
+    EndMeetingReviewResult:
+      type: object
+      required: [ended]
+      properties:
+        ended: { type: boolean }
     ConnectionInviteProfile:
       type: object
       required: [uid, displayName, photoUrl]

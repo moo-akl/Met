@@ -66,6 +66,7 @@
 - [Venue guestbook policy](venue-guestbook-policy.md) — Lasting handwritten notes and visit photos; no expiry, but deletion/moderation still apply and photo checks fail closed.
 - [Verified Explorer eligibility](verified-explorer-policy.md) — Cumulative venue check-ins and positive meeting feedback; QR counts but is not required, and there is no weekly gate.
 - [Trust Score review credibility](trust-score-review-credibility.md) — Encounter reviews use a saved reviewer-credibility snapshot consistently for both Trust Score and community ratings; settings explain the idea, not exact point mechanics.
+- [Private Dating review prompts](private-dating-review-prompts.md) — Offer each participant a separate, private review prompt after they end their own meeting; never expose the other person's prompt or submission status.
 - [Event invitation privacy](event-invitation-privacy.md) — Keep invite-only venue links shareable without exposing event details in public previews.
 - [Local reminder inbox timing](local-reminder-inbox.md) — Persist scheduled event reminders ahead of time, but hide them from the inbox until their fire time.
 - [Member activity creation quotas](member-activity-creation-quotas.md) — Free gets 5, Plus 20, and Pro unlimited combined member Plans, Hangouts, and Events monthly; joining stays unlimited.

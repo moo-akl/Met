@@ -66,6 +66,11 @@ export interface MyMeetingReviewResponse {
   review: MyMeetingReview | null;
   canSubmit: boolean;
   canEdit: boolean;
+  ended: boolean;
+}
+
+export interface EndMeetingReviewResult {
+  ended: boolean;
 }
 
 export interface ConnectionInviteProfile {

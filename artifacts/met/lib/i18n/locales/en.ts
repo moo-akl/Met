@@ -246,7 +246,7 @@ export const en = {
     trustInfoImproveTitle: "How to improve it",
     trustInfoImprove:
       "Build trust through genuine, respectful interactions and thoughtful reviews from people you have met. Keep your Dating photos current; changing them requires another comparison.",
-    trustInfoVerifiedReviews: "Reviews are available only after Met records your encounter and a recent visit to the same place.",
+    trustInfoVerifiedReviews: "Reviews are available after Met records your encounter and you end the meeting.",
     trustProfileLearn: "How Trust Score works",
     trustProfileExplanation:
       "It reflects reviews after real-life encounters recorded by Met and a current approved photo comparison. The exact scoring method and reviewer identities stay private.",
@@ -1326,6 +1326,9 @@ export const en = {
     removeTagA11y: "Remove tag {{tag}}",
     interestsLabel: "Interests",
     socialHint: "Reach out via their socials above to connect directly.",
+    endMeeting: "End meeting",
+    reviewInteraction: "Review interaction",
+    privateMeetingPrompt: "Only you can see this prompt.",
     tapForProfile: "Tap to view profile",
   },
 
@@ -2019,7 +2022,7 @@ export const en = {
     editReview: "Edit review",
     saveEdit: "Save changes",
     alreadySubmitted: "You already submitted a review for this encounter.",
-    notEligible: "Reviews are available after Met records your encounter and a recent visit to the same place.",
+    notEligible: "End the meeting in Met before leaving a review.",
     loadError: "We couldn't load your review. Try again.",
     communityStanding: "Trust Score",
     notEnoughReviews: "Not enough reviews yet",
@@ -2031,6 +2034,7 @@ export const en = {
     starLabel: "Overall rating",
     vibeTagsLabel: "Vibe tags (optional)",
     coLocationError: "You can only review someone you've recently been at the same place as.",
+    notEnoughInteraction: "Not enough interaction",
     reviewSingular: "review",
     reviewPlural: "reviews",
     averageRating: "Average rating",

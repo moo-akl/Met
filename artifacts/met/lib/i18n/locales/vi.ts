@@ -229,7 +229,7 @@ export const vi: LocaleTree = {
     trustInfoImproveTitle: "Cách cải thiện",
     trustInfoImprove:
       "Xây dựng niềm tin bằng cách tương tác chân thành, tôn trọng và nhận đánh giá có cân nhắc từ những người bạn đã gặp. Hãy giữ ảnh Hẹn hò luôn cập nhật; đổi ảnh sẽ cần so sánh lại.",
-    trustInfoVerifiedReviews: "Bạn chỉ có thể đánh giá sau khi Met ghi nhận cuộc gặp và cả hai vừa ghé cùng một địa điểm.",
+    trustInfoVerifiedReviews: "Bạn có thể đánh giá sau khi Met ghi nhận cuộc gặp và bạn kết thúc cuộc gặp.",
     trustProfileLearn: "Cách hoạt động của Điểm Tin cậy",
     trustProfileExplanation:
       "Điểm này dựa trên đánh giá sau những cuộc gặp thực tế được Met ghi nhận và so sánh ảnh đã duyệt, còn hiệu lực. Cách tính cụ thể và danh tính người đánh giá được giữ riêng tư.",
@@ -1300,6 +1300,9 @@ export const vi: LocaleTree = {
     removeTagA11y: "Xoá thẻ {{tag}}",
     interestsLabel: "Sở thích",
     socialHint: "Liên hệ qua mạng xã hội của họ ở trên để kết nối trực tiếp.",
+    endMeeting: "Kết thúc cuộc gặp",
+    reviewInteraction: "Đánh giá cuộc gặp",
+    privateMeetingPrompt: "Chỉ bạn mới thấy lời nhắc này.",
     tapForProfile: "Nhấn để xem hồ sơ",
   },
 
@@ -1963,7 +1966,7 @@ export const vi: LocaleTree = {
     editReview: "Sửa đánh giá",
     saveEdit: "Lưu thay đổi",
     alreadySubmitted: "Bạn đã gửi đánh giá cho lần gặp này.",
-    notEligible: "Bạn có thể đánh giá sau khi Met ghi nhận cuộc gặp và cả hai vừa ghé cùng một địa điểm.",
+    notEligible: "Hãy kết thúc cuộc gặp trong Met trước khi đánh giá.",
     loadError: "Không thể tải đánh giá. Hãy thử lại.",
     communityStanding: "Điểm tin cậy",
     notEnoughReviews: "Chưa đủ đánh giá",
@@ -1975,6 +1978,7 @@ export const vi: LocaleTree = {
     starLabel: "Đánh giá tổng thể",
     vibeTagsLabel: "Nhãn vibe (tùy chọn)",
     coLocationError: "Bạn chỉ có thể đánh giá ai đó mà bạn gần đây ở cùng một nơi.",
+    notEnoughInteraction: "Chưa tương tác đủ",
     reviewSingular: "đánh giá",
     reviewPlural: "đánh giá",
     averageRating: "Đánh giá trung bình",

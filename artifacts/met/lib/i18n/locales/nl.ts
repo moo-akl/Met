@@ -229,7 +229,7 @@ export const nl: LocaleTree = {
     trustInfoImproveTitle: "Zo verbeter je de score",
     trustInfoImprove:
       "Bouw vertrouwen op met oprechte, respectvolle interacties en zorgvuldige beoordelingen van mensen die je hebt ontmoet. Houd je Datingfoto's actueel; wijzigingen vereisen een nieuwe vergelijking.",
-    trustInfoVerifiedReviews: "Je kunt pas beoordelen nadat Met jullie ontmoeting heeft vastgelegd en jullie onlangs dezelfde plek hebben bezocht.",
+    trustInfoVerifiedReviews: "Je kunt beoordelen nadat Met jullie ontmoeting heeft vastgelegd en jij die hebt beëindigd.",
     trustProfileLearn: "Zo werkt Trust Score",
     trustProfileExplanation:
       "De score gebruikt beoordelingen na echte ontmoetingen die door Met zijn vastgelegd en een actuele, goedgekeurde fotocontrole. De precieze berekening en de identiteit van beoordelaars blijven privé.",
@@ -1301,6 +1301,9 @@ export const nl: LocaleTree = {
     removeTagA11y: "Tag {{tag}} verwijderen",
     interestsLabel: "Interesses",
     socialHint: "Neem contact op via hun socials hierboven om direct te verbinden.",
+    endMeeting: "Ontmoeting beëindigen",
+    reviewInteraction: "Beoordeel de ontmoeting",
+    privateMeetingPrompt: "Alleen jij ziet deze melding.",
     tapForProfile: "Tik om profiel te bekijken",
   },
 
@@ -1964,7 +1967,7 @@ export const nl: LocaleTree = {
     editReview: "Beoordeling aanpassen",
     saveEdit: "Wijzigingen opslaan",
     alreadySubmitted: "Je hebt deze ontmoeting al beoordeeld.",
-    notEligible: "Je kunt beoordelen nadat Met jullie ontmoeting heeft vastgelegd en jullie onlangs dezelfde plek hebben bezocht.",
+    notEligible: "Beëindig de ontmoeting in Met voordat je een beoordeling geeft.",
     loadError: "Je beoordeling kon niet worden geladen. Probeer het opnieuw.",
     communityStanding: "Vertrouwensscore",
     notEnoughReviews: "Nog niet genoeg beoordelingen",
@@ -1976,6 +1979,7 @@ export const nl: LocaleTree = {
     starLabel: "Algemene beoordeling",
     vibeTagsLabel: "Vibe-tags (optioneel)",
     coLocationError: "Je kunt alleen iemand beoordelen met wie je recentelijk op dezelfde plek was.",
+    notEnoughInteraction: "Niet genoeg interactie",
     reviewSingular: "beoordeling",
     reviewPlural: "beoordelingen",
     averageRating: "Gemiddelde beoordeling",

@@ -229,7 +229,7 @@ export const pt: LocaleTree = {
     trustInfoImproveTitle: "Como melhorar",
     trustInfoImprove:
       "Construa confiança com interações genuínas e respeitosas e avaliações cuidadosas de pessoas que conheceu. Mantenha suas fotos do Dating atualizadas; mudanças exigem uma nova comparação.",
-    trustInfoVerifiedReviews: "Você só pode avaliar depois que a Met registrar o encontro e uma visita recente ao mesmo local.",
+    trustInfoVerifiedReviews: "Você pode avaliar depois que a Met registrar o encontro e você encerrá-lo.",
     trustProfileLearn: "Como funciona a Pontuação de Confiança",
     trustProfileExplanation:
       "Ela considera avaliações após encontros reais registrados pela Met e uma comparação de fotos atual e aprovada. O método exato e a identidade de quem avalia permanecem privados.",
@@ -1299,6 +1299,9 @@ export const pt: LocaleTree = {
     removeTagA11y: "Remover tag {{tag}}",
     interestsLabel: "Interesses",
     socialHint: "Entre em contato pelas redes sociais acima para se conectar diretamente.",
+    endMeeting: "Encerrar encontro",
+    reviewInteraction: "Avaliar interação",
+    privateMeetingPrompt: "Só você pode ver este aviso.",
     tapForProfile: "Toque para ver o perfil",
   },
 
@@ -1962,7 +1965,7 @@ export const pt: LocaleTree = {
     editReview: "Editar avaliação",
     saveEdit: "Salvar alterações",
     alreadySubmitted: "Você já avaliou este encontro.",
-    notEligible: "Você pode avaliar depois que a Met registrar o encontro e uma visita recente ao mesmo local.",
+    notEligible: "Encerre o encontro no Met antes de avaliar.",
     loadError: "Não foi possível carregar sua avaliação. Tente novamente.",
     communityStanding: "Pontuação de confiança",
     notEnoughReviews: "Avaliações insuficientes",
@@ -1974,6 +1977,7 @@ export const pt: LocaleTree = {
     starLabel: "Avaliação geral",
     vibeTagsLabel: "Tags de vibe (opcional)",
     coLocationError: "Você só pode avaliar alguém com quem esteve recentemente no mesmo lugar.",
+    notEnoughInteraction: "Não houve interação suficiente",
     reviewSingular: "avaliação",
     reviewPlural: "avaliações",
     averageRating: "Avaliação média",

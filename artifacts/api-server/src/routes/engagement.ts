@@ -1687,8 +1687,8 @@ router.post(
 
 // ---------------------------------------------------------------------------
 // POST /api/reviews
-// Saves a peer review after the encounter and co-location checks. Trust Score
-// is recomputed from all saved reviews by recalcUserRating.
+// Saves a peer review after its encounter-specific eligibility checks. Trust
+// Score is recomputed from all saved reviews by recalcUserRating.
 // ---------------------------------------------------------------------------
 
 const ALLOWED_VIBE_TAGS = new Set([
@@ -1707,8 +1707,8 @@ const ReviewBody = z.object({
   edit: z.boolean().optional().default(false),
 });
 
-// Co-location window — both users must have checked in to the same place
-// within the last CO_LOCATION_WINDOW_MS milliseconds.
+// Chat-review co-location window — both users must have checked in to the
+// same place within the last CO_LOCATION_WINDOW_MS milliseconds.
 const CO_LOCATION_WINDOW_MS = 24 * 60 * 60 * 1000;
 // Each hub check-in is modelled as a session lasting CO_SESSION_DURATION_MS
 // from the check-in timestamp (hub_checkins has no explicit checkout column).
@@ -1787,6 +1787,7 @@ router.get(
       return;
     }
 
+    let meetingEnded = false;
     try {
       const encounterSnap = await adminDb()
         .collection("users")
@@ -1798,6 +1799,7 @@ router.get(
         res.status(403).json({ message: "encounter_required" });
         return;
       }
+      meetingEnded = Boolean(encounterSnap.data()?.["meetingEndedAt"]);
     } catch (err) {
       req.log.warn(
         { err: (err as Error)?.message, reviewerUid, receiverUid },
@@ -1832,12 +1834,59 @@ router.get(
         },
         canSubmit: false,
         canEdit: savedReview.editCount < 1,
+        ended: meetingEnded,
       });
       return;
     }
 
-    const canSubmit = await hasRecentCoLocation(reviewerUid, receiverUid);
-    res.json({ review: null, canSubmit, canEdit: false });
+    res.json({
+      review: null,
+      canSubmit: meetingEnded,
+      canEdit: false,
+      ended: meetingEnded,
+    });
+  },
+);
+
+router.post(
+  "/meeting-reviews/:receiverUid/end",
+  requireUid,
+  reviewWriteLimit,
+  async (req, res): Promise<void> => {
+    const reviewerUid = req.uid!;
+    const { receiverUid } = req.params as { receiverUid: string };
+    if (reviewerUid === receiverUid) {
+      res.status(400).json({ message: "invalid_review_request" });
+      return;
+    }
+
+    try {
+      const encounterRef = adminDb()
+        .collection("users")
+        .doc(reviewerUid)
+        .collection("met_people")
+        .doc(receiverUid);
+      const encounterSnap = await encounterRef.get();
+      if (!encounterSnap.exists) {
+        res.status(403).json({ message: "encounter_required" });
+        return;
+      }
+
+      // The caller's own encounter document is the private source of truth.
+      // Repeated taps are harmless and never write the other user's document.
+      if (!encounterSnap.data()?.["meetingEndedAt"]) {
+        await encounterRef.set({ meetingEndedAt: new Date() }, { merge: true });
+      }
+    } catch (err) {
+      req.log.warn(
+        { err: (err as Error)?.message, reviewerUid, receiverUid },
+        "Firestore meeting-end update failed — denying review prompt",
+      );
+      res.status(403).json({ message: "encounter_required" });
+      return;
+    }
+
+    res.json({ ended: true });
   },
 );
 
@@ -1868,6 +1917,7 @@ router.post(
     // enough; the two devices must have physically met via BLE/GPS.
     // Fail-closed: any Firestore error is treated as "no encounter".
     // ---------------------------------------------------------------------------
+    let meetingEnded = false;
     try {
       const encounterSnap = await adminDb()
         .collection("users")
@@ -1882,6 +1932,7 @@ router.post(
         });
         return;
       }
+      meetingEnded = Boolean(encounterSnap.data()?.["meetingEndedAt"]);
     } catch (err) {
       req.log.warn(
         { err: (err as Error)?.message, reviewerUid, receiverUid },
@@ -1926,22 +1977,23 @@ router.post(
     const sanitisedVibeTags = vibeTags.filter((t) => ALLOWED_VIBE_TAGS.has(t));
 
     // ---------------------------------------------------------------------------
-    // First meeting reviews and chat reviews require current co-location.
-    // A one-time meeting-review edit relies on the already-saved eligible
-    // review and recorded encounter, so users can make that edit later.
-    //
-    // Requires that the reviewer and receiver have a cumulative session overlap
-    // of at least CO_MIN_OVERLAP_MS (30 min) at the same place_id within the
-    // last CO_LOCATION_WINDOW_MS (24 h).
-    //
-    // hub_checkins has no explicit checkout column, so each check-in is modelled
-    // as a session of length CO_SESSION_DURATION_MS starting at createdAt.
-    // Interval intersections are computed in memory from the fetched rows.
-    // ---------------------------------------------------------------------------
-    if (!(context === "meeting" && edit) && !(await hasRecentCoLocation(reviewerUid, receiverUid))) {
+    // A new meeting review requires the caller to end their own recorded
+    // encounter. Meeting edits remain available from the saved review.
+    // Chat reviews retain their separate recent co-location requirement.
+    if (context === "meeting" && !edit && !meetingEnded) {
+      res.status(403).json({
+        message: "meeting_not_ended",
+        detail: "End your meeting in Met before leaving a review.",
+      });
+      return;
+    }
+    if (
+      context === "chat" &&
+      !(await hasRecentCoLocation(reviewerUid, receiverUid))
+    ) {
       res.status(403).json({
         message: "co_location_required",
-        detail: "You can only review someone you were at the same place as recently.",
+        detail: "Chat reviews require a recent visit to the same place.",
       });
       return;
     }
