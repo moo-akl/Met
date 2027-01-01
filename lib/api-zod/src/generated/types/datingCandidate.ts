@@ -28,6 +28,8 @@ export interface DatingCandidate {
      * @minimum 1
      */
   approximateDistanceKm: number;
+  /** True only when the distance exceeds 100 km; the exact distance is not returned. */
+  distanceOver100Km?: boolean;
   isSpotlight: boolean;
   isPhotoVerified: boolean;
   isGovernmentIdReviewed: boolean;

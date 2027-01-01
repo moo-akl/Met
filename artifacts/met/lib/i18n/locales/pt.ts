@@ -230,6 +230,13 @@ export const pt: LocaleTree = {
     trustInfoImprove:
       "Construa confiança com interações genuínas e respeitosas e avaliações cuidadosas de pessoas que conheceu. Mantenha suas fotos do Dating atualizadas; mudanças exigem uma nova comparação.",
     trustInfoVerifiedReviews: "Você só pode avaliar depois que a Met registrar o encontro e uma visita recente ao mesmo local.",
+    trustProfileLearn: "Como funciona a Pontuação de Confiança",
+    trustProfileExplanation:
+      "Ela considera avaliações após encontros reais registrados pela Met e uma comparação de fotos atual e aprovada. O método exato e a identidade de quem avalia permanecem privados.",
+    trustProfileVerification:
+      "Os selos de foto e identidade mostram quais verificações foram concluídas. Eles não exibem documentos privados.",
+    trustProfileNoReviews:
+      "Ainda não há avaliações de encontros registradas para este perfil.",
     locationDenied: "O acesso à localização está desativado. Ative-o para encontrar pessoas por perto.",
     setupTitle: "Configure seu perfil de encontros",
     setupBody: "Encontros são opcionais e apenas para adultos com 18 anos ou mais. Sua data de nascimento é privada.",
@@ -334,6 +341,11 @@ export const pt: LocaleTree = {
     matchUnavailable: "Este match não está mais disponível.",
     notificationUnavailable: "Esta notificação de encontros não está mais disponível.",
     aboutDistance: "A cerca de {{count}} km",
+    distanceOver100: "A mais de 100 km",
+    maxDistanceLabel: "Distância máxima",
+    maxDistanceHint: "Mostrar apenas perfis dentro desta distância.",
+    maxDistanceValue: "{{count}} km",
+    maxDistanceOption: "Até {{count}} km",
     like: "Curtir",
     pass: "Pular",
     passUndoMessage: "Você passou {{name}}",

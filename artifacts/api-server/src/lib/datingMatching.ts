@@ -96,3 +96,7 @@ export function approximateDistanceKm(distanceInMeters: number): number {
   return Math.min(100, Math.ceil(distanceInMeters / 5_000) * 5);
 }
 
+export function isDistanceOver100Km(distanceInMeters: number): boolean {
+  return distanceInMeters > 100_000;
+}
+

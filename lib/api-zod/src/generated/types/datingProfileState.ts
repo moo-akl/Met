@@ -37,7 +37,7 @@ export interface DatingProfileState {
      */
   maxAge: number;
   /**
-     * Legacy setting retained for compatibility; no longer filters Dating results.
+     * Maximum distance in kilometers for Dating discovery.
      * @minimum 1
      * @maximum 100
      */

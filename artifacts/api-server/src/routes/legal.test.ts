@@ -308,7 +308,7 @@ describe("public terms", () => {
     const res = await request(app).get("/terms");
 
     expect(res.status).toBe(200);
-    expect(res.text).toContain("Last updated December 23, 2026");
+    expect(res.text).toContain("Last updated December 25, 2026");
     expect(res.text).toContain("at least 18 years old");
     expect(res.text).toContain("Some features use foreground location access");
     expect(res.text).toContain("coordinates supplied when the check-in is recorded");

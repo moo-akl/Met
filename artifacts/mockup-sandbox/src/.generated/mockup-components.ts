@@ -81,6 +81,7 @@ export const modules: ModuleMap = {
   "./components/mockups/met-short-video-sandbox/InvitePlan.tsx": () => import("../components/mockups/met-short-video-sandbox/InvitePlan.tsx"),
   "./components/mockups/met-short-video-sandbox/QuickDraft.tsx": () => import("../components/mockups/met-short-video-sandbox/QuickDraft.tsx"),
   "./components/mockups/met-store-screenshot-studio/ScreenshotStudio.tsx": () => import("../components/mockups/met-store-screenshot-studio/ScreenshotStudio.tsx"),
+  "./components/mockups/met-trust-first/TrustedDatingPlans.tsx": () => import("../components/mockups/met-trust-first/TrustedDatingPlans.tsx"),
   "./components/mockups/met-ui-concepts/CyberSocial.tsx": () => import("../components/mockups/met-ui-concepts/CyberSocial.tsx"),
   "./components/mockups/met-ui-concepts/GamifiedModern.tsx": () => import("../components/mockups/met-ui-concepts/GamifiedModern.tsx"),
   "./components/mockups/met-ui-concepts/PremiumLifestyle.tsx": () => import("../components/mockups/met-ui-concepts/PremiumLifestyle.tsx"),

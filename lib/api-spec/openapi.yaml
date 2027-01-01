@@ -941,11 +941,12 @@ paths:
     get:
       operationId: getDatingCandidates
       tags: [dating]
-      summary: Find nearby, mutually compatible Dating profiles
+      summary: Find nearby Dating profiles within the saved maximum distance
       description: |
-        Requires an active Dating profile and foreground location. The server
-        stores only a rounded, short-lived location and returns a coarse
-        distance bucket, never coordinates or exact distances.
+        Requires an active Dating profile and foreground location. Results
+        respect the authenticated user's saved maximum-distance preference.
+        The server stores only a rounded, short-lived location and returns a
+        coarse distance bucket, never coordinates or exact distances.
       security:
         - MetUid: []
       parameters:
@@ -7339,7 +7340,7 @@ components:
           type: integer
           minimum: 1
           maximum: 100
-          description: Legacy setting retained for compatibility; no longer filters Dating results.
+          description: Maximum distance in kilometers for Dating discovery.
         bio:
           type: ["string", "null"]
           maxLength: 500
@@ -7405,7 +7406,7 @@ components:
           type: integer
           minimum: 1
           maximum: 100
-          description: Legacy setting retained for compatibility; no longer filters Dating results.
+          description: Maximum distance in kilometers for Dating discovery.
         bio:
           type: ["string", "null"]
           maxLength: 500
@@ -7465,6 +7466,9 @@ components:
           type: integer
           minimum: 1
           description: Coarse display bucket, not exact distance.
+        distanceOver100Km:
+          type: boolean
+          description: True only when the distance exceeds 100 km; the exact distance is not returned.
         isSpotlight: { type: boolean }
         isPhotoVerified: { type: boolean }
         isGovernmentIdReviewed: { type: boolean }

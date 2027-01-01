@@ -627,7 +627,7 @@ export const GetDatingProfileResponse = zod.object({
   "interestedIn": zod.array(zod.enum(['woman', 'man', 'nonbinary', 'another'])),
   "minAge": zod.number().int().min(getDatingProfileResponseMinAgeMin).max(getDatingProfileResponseMinAgeMax),
   "maxAge": zod.number().int().min(getDatingProfileResponseMaxAgeMin).max(getDatingProfileResponseMaxAgeMax),
-  "maxDistanceKm": zod.number().int().min(1).max(getDatingProfileResponseMaxDistanceKmMax).describe('Legacy setting retained for compatibility; no longer filters Dating results.'),
+  "maxDistanceKm": zod.number().int().min(1).max(getDatingProfileResponseMaxDistanceKmMax).describe('Maximum distance in kilometers for Dating discovery.'),
   "bio": zod.string().max(getDatingProfileResponseBioMax).nullable(),
   "prompts": zod.array(zod.object({
   "questionId": zod.enum(['lookingFor', 'aboutMe', 'perfectDay', 'smallJoy', 'greenFlag', 'askMeAbout']),
@@ -676,7 +676,7 @@ export const SaveDatingProfileBody = zod.object({
   "interestedIn": zod.array(zod.enum(['woman', 'man', 'nonbinary', 'another'])).min(1),
   "minAge": zod.number().int().min(saveDatingProfileBodyMinAgeMin).max(saveDatingProfileBodyMinAgeMax),
   "maxAge": zod.number().int().min(saveDatingProfileBodyMaxAgeMin).max(saveDatingProfileBodyMaxAgeMax),
-  "maxDistanceKm": zod.number().int().min(1).max(saveDatingProfileBodyMaxDistanceKmMax).describe('Legacy setting retained for compatibility; no longer filters Dating results.'),
+  "maxDistanceKm": zod.number().int().min(1).max(saveDatingProfileBodyMaxDistanceKmMax).describe('Maximum distance in kilometers for Dating discovery.'),
   "bio": zod.string().max(saveDatingProfileBodyBioMax).nullish().describe('Optional Dating-only bio, separate from the user\'s general profile bio.'),
   "confirmAdult": zod.boolean().describe('User confirms they are at least 18 years old.'),
   "prompts": zod.array(zod.object({
@@ -725,7 +725,7 @@ export const SaveDatingProfileResponse = zod.object({
   "interestedIn": zod.array(zod.enum(['woman', 'man', 'nonbinary', 'another'])),
   "minAge": zod.number().int().min(saveDatingProfileResponseMinAgeMin).max(saveDatingProfileResponseMinAgeMax),
   "maxAge": zod.number().int().min(saveDatingProfileResponseMaxAgeMin).max(saveDatingProfileResponseMaxAgeMax),
-  "maxDistanceKm": zod.number().int().min(1).max(saveDatingProfileResponseMaxDistanceKmMax).describe('Legacy setting retained for compatibility; no longer filters Dating results.'),
+  "maxDistanceKm": zod.number().int().min(1).max(saveDatingProfileResponseMaxDistanceKmMax).describe('Maximum distance in kilometers for Dating discovery.'),
   "bio": zod.string().max(saveDatingProfileResponseBioMax).nullable(),
   "prompts": zod.array(zod.object({
   "questionId": zod.enum(['lookingFor', 'aboutMe', 'perfectDay', 'smallJoy', 'greenFlag', 'askMeAbout']),
@@ -795,7 +795,7 @@ export const UpdateDatingStatusResponse = zod.object({
   "interestedIn": zod.array(zod.enum(['woman', 'man', 'nonbinary', 'another'])),
   "minAge": zod.number().int().min(updateDatingStatusResponseMinAgeMin).max(updateDatingStatusResponseMinAgeMax),
   "maxAge": zod.number().int().min(updateDatingStatusResponseMaxAgeMin).max(updateDatingStatusResponseMaxAgeMax),
-  "maxDistanceKm": zod.number().int().min(1).max(updateDatingStatusResponseMaxDistanceKmMax).describe('Legacy setting retained for compatibility; no longer filters Dating results.'),
+  "maxDistanceKm": zod.number().int().min(1).max(updateDatingStatusResponseMaxDistanceKmMax).describe('Maximum distance in kilometers for Dating discovery.'),
   "bio": zod.string().max(updateDatingStatusResponseBioMax).nullable(),
   "prompts": zod.array(zod.object({
   "questionId": zod.enum(['lookingFor', 'aboutMe', 'perfectDay', 'smallJoy', 'greenFlag', 'askMeAbout']),
@@ -976,10 +976,11 @@ export const DeleteDatingProfilePhotoResponse = zod.void()
 
 
 /**
- * Requires an active Dating profile and foreground location. The server
- * stores only a rounded, short-lived location and returns a coarse
- * distance bucket, never coordinates or exact distances.
- * @summary Find nearby, mutually compatible Dating profiles
+ * Requires an active Dating profile and foreground location. Results
+ * respect the authenticated user's saved maximum-distance preference.
+ * The server stores only a rounded, short-lived location and returns a
+ * coarse distance bucket, never coordinates or exact distances.
+ * @summary Find nearby Dating profiles within the saved maximum distance
  */
 export const getDatingCandidatesQueryLatMin = -90;
 export const getDatingCandidatesQueryLatMax = 90;
@@ -1017,6 +1018,7 @@ export const GetDatingCandidatesResponseItem = zod.object({
   "age": zod.number().int().min(getDatingCandidatesResponseAgeMin).max(getDatingCandidatesResponseAgeMax),
   "interests": zod.array(zod.string()),
   "approximateDistanceKm": zod.number().int().min(1).describe('Coarse display bucket, not exact distance.'),
+  "distanceOver100Km": zod.boolean().optional().describe('True only when the distance exceeds 100 km; the exact distance is not returned.'),
   "isSpotlight": zod.boolean(),
   "isPhotoVerified": zod.boolean(),
   "isGovernmentIdReviewed": zod.boolean()
@@ -1053,6 +1055,7 @@ export const GetDatingLikesResponseItem = zod.object({
   "age": zod.number().int().min(getDatingLikesResponseAgeMin).max(getDatingLikesResponseAgeMax),
   "interests": zod.array(zod.string()),
   "approximateDistanceKm": zod.number().int().min(1).describe('Coarse display bucket, not exact distance.'),
+  "distanceOver100Km": zod.boolean().optional().describe('True only when the distance exceeds 100 km; the exact distance is not returned.'),
   "isSpotlight": zod.boolean(),
   "isPhotoVerified": zod.boolean(),
   "isGovernmentIdReviewed": zod.boolean()
@@ -1086,6 +1089,7 @@ export const GetDatingRecentPassesResponseItem = zod.object({
   "age": zod.number().int().min(getDatingRecentPassesResponseAgeMin).max(getDatingRecentPassesResponseAgeMax),
   "interests": zod.array(zod.string()),
   "approximateDistanceKm": zod.number().int().min(1).describe('Coarse display bucket, not exact distance.'),
+  "distanceOver100Km": zod.boolean().optional().describe('True only when the distance exceeds 100 km; the exact distance is not returned.'),
   "isSpotlight": zod.boolean(),
   "isPhotoVerified": zod.boolean(),
   "isGovernmentIdReviewed": zod.boolean()

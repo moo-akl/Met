@@ -6,6 +6,7 @@ import {
   areDatingPreferencesCompatible,
   distanceMeters,
   isAdultBirthDate,
+  isDistanceOver100Km,
   isPlausibleDatingLocationChange,
   roundDatingCoordinate,
   type DatingPreferences,
@@ -65,6 +66,13 @@ describe("Dating eligibility and distance helpers", () => {
     expect(approximateDistanceKm(1_500)).toBe(2);
     expect(approximateDistanceKm(3_000)).toBe(5);
     expect(approximateDistanceKm(12_000)).toBe(15);
+  });
+
+  it("marks distances over 100 km without exposing the precise distance", () => {
+    expect(isDistanceOver100Km(99_999)).toBe(false);
+    expect(isDistanceOver100Km(100_000)).toBe(false);
+    expect(isDistanceOver100Km(100_001)).toBe(true);
+    expect(approximateDistanceKm(150_000)).toBe(100);
   });
 
   it("allows a nearby updated cell but rejects implausible rapid relocations", () => {

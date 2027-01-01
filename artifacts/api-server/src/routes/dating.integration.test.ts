@@ -253,6 +253,10 @@ const spotlightViewerUid = `${prefix}-spotlight-viewer`;
 const spotlightCandidateUid = `${prefix}-spotlight-candidate`;
 const regularCandidateUid = `${prefix}-regular-candidate`;
 const verificationUid = `${prefix}-verification-user`;
+const distanceViewerUid = `${prefix}-distance-viewer`;
+const distanceNearUid = `${prefix}-distance-near`;
+const distanceFarUid = `${prefix}-distance-far`;
+const distanceUids = [distanceViewerUid, distanceNearUid, distanceFarUid];
 const entitlementUids = [
   likesSelfUid,
   likesPlusSelfUid,
@@ -271,7 +275,7 @@ const entitlementUids = [
   regularCandidateUid,
   verificationUid,
 ];
-const allUids = [...uids, ...blockUids, ...entitlementUids];
+const allUids = [...uids, ...blockUids, ...entitlementUids, ...distanceUids];
 
 async function cleanup() {
   await db
@@ -704,6 +708,85 @@ describe.skipIf(!hasDatabase)("Dating API flows (real database)", async () => {
   });
 
   afterAll(cleanup);
+
+  it("uses the saved radius without silently widening the Dating feed", async () => {
+    await db.insert(profilesTable).values([
+      {
+        uid: distanceViewerUid,
+        displayName: "Distance viewer",
+        photoUrl: "https://example.com/distance-viewer.jpg",
+      },
+      {
+        uid: distanceNearUid,
+        displayName: "Near candidate",
+        photoUrl: "https://example.com/distance-near.jpg",
+      },
+      {
+        uid: distanceFarUid,
+        displayName: "Far candidate",
+        photoUrl: "https://example.com/distance-far.jpg",
+      },
+    ]);
+    await db.insert(datingProfilesTable).values([
+      {
+        uid: distanceViewerUid,
+        birthDate: "1995-01-01",
+        gender: "woman",
+        interestedIn: ["man"],
+        minAge: 18,
+        maxAge: 99,
+        maxDistanceKm: 20,
+        isActive: true,
+      },
+      ...[distanceNearUid, distanceFarUid].map((uid) => ({
+        uid,
+        birthDate: "1995-01-01",
+        gender: "man",
+        interestedIn: ["woman"],
+        minAge: 18,
+        maxAge: 99,
+        maxDistanceKm: 50,
+        isActive: true,
+      })),
+    ]);
+    const expiresAt = new Date(Date.now() + 20 * 60_000);
+    await db.insert(datingPresenceTable).values([
+      { uid: distanceViewerUid, lat: 13.75, lng: 100.5, expiresAt },
+      { uid: distanceNearUid, lat: 13.8, lng: 100.5, expiresAt },
+      { uid: distanceFarUid, lat: 14.05, lng: 100.5, expiresAt },
+    ]);
+
+    const discover = () =>
+      api()
+        .get("/api/dating/candidates")
+        .set("x-test-uid", distanceViewerUid)
+        .query({ lat: 13.75, lng: 100.5 });
+
+    const withinSavedRadius = await discover();
+    expect(withinSavedRadius.status).toBe(200);
+    const withinUids = withinSavedRadius.body.map(
+      (candidate: { uid: string }) => candidate.uid,
+    );
+    expect(withinUids).toContain(distanceNearUid);
+    expect(withinUids).not.toContain(distanceFarUid);
+
+    await db
+      .update(datingProfilesTable)
+      .set({ maxDistanceKm: 40 })
+      .where(eq(datingProfilesTable.uid, distanceViewerUid));
+    const afterExplicitPreferenceChange = await discover();
+    expect(afterExplicitPreferenceChange.status).toBe(200);
+    const expandedUids = afterExplicitPreferenceChange.body.map(
+      (candidate: { uid: string }) => candidate.uid,
+    );
+    expect(expandedUids).toContain(distanceNearUid);
+    expect(expandedUids).toContain(distanceFarUid);
+    expect(expandedUids.indexOf(distanceNearUid)).toBeLessThan(
+      expandedUids.indexOf(distanceFarUid),
+    );
+    expect(afterExplicitPreferenceChange.body[0]).not.toHaveProperty("lat");
+    expect(afterExplicitPreferenceChange.body[0]).not.toHaveProperty("lng");
+  });
 
   it("shows Pro incoming likes only when compatible, unblocked, unreported, and unmatched", async () => {
     const response = await api()

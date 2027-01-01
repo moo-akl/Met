@@ -230,6 +230,13 @@ export const nl: LocaleTree = {
     trustInfoImprove:
       "Bouw vertrouwen op met oprechte, respectvolle interacties en zorgvuldige beoordelingen van mensen die je hebt ontmoet. Houd je Datingfoto's actueel; wijzigingen vereisen een nieuwe vergelijking.",
     trustInfoVerifiedReviews: "Je kunt pas beoordelen nadat Met jullie ontmoeting heeft vastgelegd en jullie onlangs dezelfde plek hebben bezocht.",
+    trustProfileLearn: "Zo werkt Trust Score",
+    trustProfileExplanation:
+      "De score gebruikt beoordelingen na echte ontmoetingen die door Met zijn vastgelegd en een actuele, goedgekeurde fotocontrole. De precieze berekening en de identiteit van beoordelaars blijven privé.",
+    trustProfileVerification:
+      "Foto- en ID-badges tonen welke controles zijn afgerond. Privédocumenten worden niet getoond.",
+    trustProfileNoReviews:
+      "Voor dit profiel zijn nog geen beoordelingen na ontmoetingen vastgelegd.",
     locationDenied: "Locatietoegang staat uit. Zet deze aan om mensen in de buurt te vinden.",
     setupTitle: "Stel je datingprofiel in",
     setupBody: "Dating is optioneel en alleen voor volwassenen vanaf 18 jaar. Je geboortedatum blijft privé.",
@@ -334,6 +341,11 @@ export const nl: LocaleTree = {
     matchUnavailable: "Deze match is niet meer beschikbaar.",
     notificationUnavailable: "Deze datingmelding is niet meer beschikbaar.",
     aboutDistance: "Ongeveer {{count}} km weg",
+    distanceOver100: "Meer dan 100 km weg",
+    maxDistanceLabel: "Maximale afstand",
+    maxDistanceHint: "Toon alleen profielen binnen deze afstand.",
+    maxDistanceValue: "{{count}} km",
+    maxDistanceOption: "Tot {{count}} km",
     like: "Vind ik leuk",
     pass: "Overslaan",
     passUndoMessage: "Je sloeg {{name}} over",

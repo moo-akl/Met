@@ -3,6 +3,7 @@ const venueApplicationSources = [
   "hero",
   "venue_section",
   "faq",
+  "footer",
 ] as const;
 
 export type VenueApplicationSource = (typeof venueApplicationSources)[number];

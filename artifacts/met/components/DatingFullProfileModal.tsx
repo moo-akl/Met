@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import { DatingCandidate } from "@workspace/api-client-react";
 import { Image } from "expo-image";
-import React from "react";
+import React, { useState } from "react";
 import {
   Modal,
   Pressable,
@@ -49,6 +49,7 @@ export function DatingFullProfileModal({
 }: Props) {
   const colors = useColors();
   const { height: windowHeight } = useWindowDimensions();
+  const [showTrustInfo, setShowTrustInfo] = useState(false);
   const photoHeight = Math.min(Math.max(windowHeight * 0.5, 320), 480);
   const photoUrls =
     candidate.photoUrls?.length > 0
@@ -134,11 +135,55 @@ export function DatingFullProfileModal({
               </Text>
             ) : null}
             {trustScore !== undefined && reviewCount !== undefined ? (
-              <DatingTrustScore
-                score={trustScore}
-                reviewCount={reviewCount}
-                t={t}
-              />
+              <View style={styles.trustSection}>
+                <DatingTrustScore
+                  score={trustScore}
+                  reviewCount={reviewCount}
+                  t={t}
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t("dating.trustProfileLearn")}
+                  accessibilityState={{ expanded: showTrustInfo }}
+                  onPress={() => setShowTrustInfo((expanded) => !expanded)}
+                  style={styles.trustInfoToggle}
+                  testID="dating-trust-info-toggle"
+                >
+                  <Feather name="info" size={15} color={colors.primary} />
+                  <Text style={[styles.trustInfoLink, { color: colors.primary }]}>
+                    {t("dating.trustProfileLearn")}
+                  </Text>
+                  <Feather
+                    name={showTrustInfo ? "chevron-up" : "chevron-down"}
+                    size={15}
+                    color={colors.primary}
+                  />
+                </Pressable>
+                {showTrustInfo ? (
+                  <View
+                    style={[
+                      styles.trustInfoPanel,
+                      {
+                        backgroundColor: colors.card,
+                        borderColor: colors.border,
+                      },
+                    ]}
+                    testID="dating-trust-info-panel"
+                  >
+                    <Text style={[styles.trustInfoText, { color: colors.foreground }]}>
+                      {t("dating.trustProfileExplanation")}
+                    </Text>
+                    <Text style={[styles.trustInfoText, { color: colors.mutedForeground }]}>
+                      {t("dating.trustProfileVerification")}
+                    </Text>
+                    {reviewCount === 0 ? (
+                      <Text style={[styles.trustInfoText, { color: colors.mutedForeground }]}>
+                        {t("dating.trustProfileNoReviews")}
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : null}
+              </View>
             ) : null}
           </View>
 
@@ -164,9 +209,11 @@ export function DatingFullProfileModal({
               </Text>
               {!previewMode && candidate.approximateDistanceKm != null ? (
                 <Text style={[styles.distance, { color: colors.mutedForeground }]}>
-                  {t("dating.aboutDistance", {
-                    count: candidate.approximateDistanceKm,
-                  })}
+                  {candidate.distanceOver100Km
+                    ? t("dating.distanceOver100")
+                    : t("dating.aboutDistance", {
+                        count: candidate.approximateDistanceKm,
+                      })}
                 </Text>
               ) : null}
             </View>
@@ -322,6 +369,30 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
+  },
+  trustSection: { gap: 4 },
+  trustInfoToggle: {
+    minHeight: 40,
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 4,
+  },
+  trustInfoLink: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 12,
+  },
+  trustInfoPanel: {
+    gap: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 14,
+    padding: 12,
+  },
+  trustInfoText: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 13,
+    lineHeight: 19,
   },
   details: { gap: 14, paddingHorizontal: 4 },
   titleRow: { gap: 4 },

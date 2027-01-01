@@ -98,6 +98,7 @@ const COMPANY_NAME = "Met";
 const APP_NAME = "Met: Plans, Hangouts & Events";
 const PLAY_LISTING_NAME = APP_NAME;
 const LAST_UPDATED = "December 23, 2026";
+const POLICY_UPDATED = "December 25, 2026";
 
 const baseStyles = `
   :root {
@@ -267,7 +268,7 @@ const termsHtml = layout(
   `Terms & Conditions for ${APP_NAME}`,
   `
   <h1>Terms &amp; Conditions for ${APP_NAME}</h1>
-  <p class="muted">Last updated ${LAST_UPDATED}</p>
+  <p class="muted">Last updated ${POLICY_UPDATED}</p>
 
   <h2>1. Introduction &amp; Acceptance</h2>
   <p>These Terms govern your access to and use of the ${APP_NAME} mobile application (“the App”). By using the App, you agree to these Terms. If you do not agree, do not use the App.</p>
@@ -280,47 +281,56 @@ const termsHtml = layout(
   <p>Met helps people discover nearby users and venues, record encounters and check-ins, and create or join Networks, Plans, Hangouts, and Events. Some features use foreground location access. Bluetooth discovery may continue in the background on supported devices when you have enabled visibility and granted the required permissions. Met does not provide a continuous GPS route history.</p>
   <p>Your profile visibility, mutual-reveal choices, event audience settings, and venue features control which profile details or content other users can see. Met’s normal screens do not display your raw current GPS coordinates to other users. Location-based venue check-ins create separate visit records that may include the coordinates supplied when the check-in is recorded.</p>
 
-  <h2>4. User Content</h2>
+  <h2>4. Dating, Trust Score &amp; Profile Checks</h2>
+  <p><strong>Dating</strong> is an optional section for adults aged 18 and older. You must give your true date of birth and use your own recent photos. Other Dating users can see your profile, age and approximate distance. A match happens when two people like each other. Members with Met Plus or Met Pro may see that you liked them before you match. You can report, block, unmatch or leave Dating.</p>
+  <p><strong>Trust Score</strong> is a community signal based on reviews after real encounters and a current approved photo comparison. Reviews from more credible members count more, and editing a review replaces the earlier one. Reviews must be honest and based on your own experience. Do not trade, buy or manipulate reviews.</p>
+  <p><strong>Optional profile checks:</strong> a Met administrator may compare a selfie or a government ID image with your profile by hand. Submit only your own face and your own genuine document. Met may refuse or withdraw an approval, for example if your Dating photos or date of birth change.</p>
+  <p>A Trust Score, photo check or “ID reviewed” indicator does not guarantee a person’s identity, honesty, intentions or safety.</p>
+
+  <h2>5. User Content</h2>
   <p>You retain ownership of content you submit, including profile details, social links, event descriptions and photos, messages, reviews, and venue Guestbook notes and photos. You give Met permission to store, process, and display that content as needed to operate the features you choose and to the audiences those features allow. Do not post content you do not have the right to share.</p>
 
-  <h2>5. Subscriptions</h2>
-  <p>Met Plus and Met Pro subscriptions may be offered on monthly or yearly billing periods. Prices and terms are shown in the App before purchase. Subscriptions purchased through the Apple App Store or Google Play are billed by that store and renew automatically unless canceled through your store account under the store’s cancellation rules. Manage cancellations and request refunds through the store that processed the purchase. Deleting your Met account does not cancel a store subscription.</p>
+  <h2>6. Subscriptions</h2>
+  <p>Met Plus and Met Pro subscriptions may be offered on monthly or yearly billing periods. They may add Dating benefits, such as unlimited likes, seeing who liked you, more photos, undoing passes and a weekly profile boost. Prices, current benefits and terms are shown in the App before purchase. Subscriptions purchased through the Apple App Store or Google Play are billed by that store and renew automatically unless canceled through your store account under the store’s cancellation rules. Manage cancellations and request refunds through the store that processed the purchase. Deleting your Met account does not cancel a store subscription.</p>
 
-  <h2>6. User Conduct &amp; Safety</h2>
+  <h2>7. User Conduct &amp; Safety</h2>
   <p>You agree not to use Met for:</p>
   <ul>
     <li>Stalking, harassing, or intimidating any individual.</li>
     <li>Impersonating others or creating bot accounts.</li>
+    <li>Giving a false age, using another person’s photos or documents, or manipulating reviews or Trust Scores.</li>
+    <li>Scams, asking for money, advertising or sexual solicitation.</li>
     <li>Scraping data or reverse-engineering the App’s radar technology.</li>
     <li>Child sexual abuse and exploitation (CSAE), including grooming, sexual extortion, trafficking, solicitation, or creating, requesting, possessing, or sharing child sexual abuse material (CSAM).</li>
   </ul>
   <p><strong>Real-world safety:</strong> You are solely responsible for your interactions with other users. Met facilitates digital discovery but does not vet the physical safety of every user. Always meet in public, well-lit places.</p>
 
-  <h2>7. Objectionable Content &amp; Reporting</h2>
+  <h2>8. Objectionable Content &amp; Reporting</h2>
   <p>Met has a zero-tolerance policy for objectionable content or abusive users.</p>
-  <p><strong>Reporting:</strong> Users can report profiles for inappropriate behavior. Child-safety reports can be sent in-app from Settings → About Met → Send feedback → “Child safety / CSAM.” Do not attach or forward sexual images or videos of minors. Met reviews and takes action on reports within 24 hours, and may remove content or suspend accounts for safety violations.</p>
+  <p><strong>Reporting:</strong> Users can report profiles, including Dating profiles and matches, for inappropriate behavior. Child-safety reports can be sent in-app from Settings → About Met → Send feedback → “Child safety / CSAM.” Do not attach or forward sexual images or videos of minors. Met reviews and takes action on reports within 24 hours, and may remove content or suspend accounts for safety violations.</p>
 
-  <h2>8. Account Deletion</h2>
+  <h2>9. Account Deletion</h2>
   <p>You can request deletion in the App. Your account is hidden while deletion is pending and can be restored by signing in with the same account within 30 days. After that recovery period, Met deletes account-linked data and user content. A Network record you created is not automatically deleted with your account; its name, description, location, and internal creator reference may remain after your membership is removed. If you manage a venue, the deletion flow lets you choose whether its venue profile is kept or deleted. Deleting your Met account does not cancel a subscription purchased through Apple or Google.</p>
 
-  <h2>9. Limitation of Liability</h2>
+  <h2>10. Limitation of Liability</h2>
   <p>TO THE MAXIMUM EXTENT PERMITTED BY LAW, MET SHALL NOT BE LIABLE FOR ANY DAMAGES RESULTING FROM:</p>
   <ul>
     <li>Physical or emotional harm arising from real-world meetings between users.</li>
+    <li>Reliance on a Trust Score, review, photo check or ID review.</li>
     <li>Unauthorized access to your location data resulting from device theft.</li>
     <li>Any technical failure of the “Social Radar” to accurately detect proximity.</li>
   </ul>
 
-  <h2>10. Account Termination</h2>
+  <h2>11. Account Termination</h2>
   <p>We reserve the right to suspend or delete your account at our sole discretion, without notice, if we believe you have violated these Terms or pose a safety risk to the community.</p>
 
-  <h2>11. Changes to These Terms</h2>
+  <h2>12. Changes to These Terms</h2>
   <p>We may update these Terms as the App changes or as required. We will post the revised Terms with an updated date and provide in-app notice of material changes where appropriate. Continued use after the effective date means you accept the revised Terms, to the extent permitted by law.</p>
 
-  <h2>12. Contact Us</h2>
+  <h2>13. Contact Us</h2>
   <p>For support or to report a violation, contact <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>.</p>
 
-  <p class="muted" style="margin-top:32px">${APP_NAME} · Last updated ${LAST_UPDATED}</p>
+  <p class="muted" style="margin-top:32px">${APP_NAME} · Last updated ${POLICY_UPDATED}</p>
   `,
 );
 
@@ -328,7 +338,7 @@ const privacyHtml = layout(
   `Privacy Policy for ${APP_NAME}`,
   `
   <h1>Privacy Policy for ${APP_NAME}</h1>
-  <p class="muted">Last updated ${LAST_UPDATED}</p>
+  <p class="muted">Last updated ${POLICY_UPDATED}</p>
 
   <p>Nearby visibility is off until you choose to opt in. This page explains what data we collect, why, and what you can do about it.</p>
 
@@ -339,6 +349,10 @@ const privacyHtml = layout(
   <ul>
     <li><strong>Account data</strong>: your email address (when you sign up with email), or a unique identifier from your Apple/Google account if you use those sign-in options.</li>
     <li><strong>Profile data</strong>: your name, bio, photo, social links, interests, and other profile details you choose to provide.</li>
+    <li><strong>Dating profile</strong>: if you join Dating, we collect your date of birth, gender, who you are interested in, age preferences, bio, interests, prompt answers and Dating photos. Your gender and who you are interested in may reveal your sexual orientation; we use them to show you compatible people. Your date of birth is not shown to others, but your age is. Dating photos are automatically screened by Google Cloud Vision for safety and face requirements.</li>
+    <li><strong>Dating activity</strong>: likes, passes, matches, unmatches, blocks, boosts, undo use and Dating chat messages.</li>
+    <li><strong>Dating location</strong>: while you browse Dating, we receive your location and store a rounded position that expires after 20 minutes. Other users see an approximate distance, not your coordinates. This is separate from the nearby visibility setting.</li>
+    <li><strong>Trust Score and reviews</strong>: reviews you give and receive after encounters, a saved measure of the reviewer’s credibility and your current photo check result are used to calculate the score shown on profiles.</li>
     <li><strong>Dating photo verification</strong>: if you opt in, a selfie captured in the app is stored privately for an authorized Met administrator to compare manually with your current Dating photos. This manual photo comparison does not verify a government ID, prove liveness, or use automated identity matching. The selfie is deleted after a decision; we retain the outcome and review date. If deletion fails, it is blocked from review and flagged for retry.</li>
     <li><strong>Dating government-ID review</strong>: if you opt in, one image of the front or photo page of your government-issued ID is stored privately so an authorized Met administrator can compare it manually with your current Dating profile photo and date of birth. Met does not use an automated third-party identity service and does not extract or separately store your ID number, name, or date of birth from the document. If approved, your Dating profile shows an “ID reviewed” indicator; the document image and details are never shown to other users. The image is deleted after a decision; we retain the review outcome, date, and a non-reversible profile-consistency fingerprint so an approval can be withdrawn if your Dating photos or date of birth change. Manual review does not prove that the document is authentic or that the image was captured live. If image deletion fails, it is blocked from review and flagged for retry.</li>
     <li><strong>Location and proximity data</strong>: when you grant foreground location permission and enable nearby visibility, the app sends your current location to Met’s API for GPS-based matching. The API updates one latest presence point rather than building a route history; nearby matching ignores it after 15 minutes without an update, and turning visibility off clears it. GPS-based matching runs while the app is active; Bluetooth discovery may continue in the background on supported devices. Met does not build a continuous GPS route history.</li>
@@ -356,6 +370,8 @@ const privacyHtml = layout(
   <p>Nearby visibility is optional. When enabled, nearby users may detect your device through Bluetooth and may encounter your profile according to the App’s visibility and mutual-reveal controls. Met’s normal screens do not display your raw current GPS coordinates to other users. GPS access is foreground-only; Bluetooth may operate in the background on supported devices.</p>
   <p>Turn visibility off in the App to stop participating in new nearby discovery. The App asks Met’s services to update your visibility and clear your current presence. If it cannot confirm the change, it will warn you. Turning visibility off does not erase past encounters, check-ins, content already shared, or existing connections.</p>
 
+  <p><strong>Dating visibility:</strong> Dating is separate from nearby visibility. While your Dating profile is active, eligible Dating users can see it. Members with Met Plus or Met Pro may see that you liked them before you match. You can pause or leave Dating at any time.</p>
+
   <h2>4. What we don't do</h2>
   <ul>
     <li>We do not sell your data.</li>
@@ -366,7 +382,7 @@ const privacyHtml = layout(
   <h2>5. Who we share data with</h2>
   <ul>
     <li><strong>Replit</strong>: hosts Met’s API and related service infrastructure.</li>
-    <li><strong>Firebase and Google</strong>: provide authentication, database, media storage, and push-notification services. Google Cloud Vision checks profile photos for safety and face requirements. Google Places may receive coordinates for some venue lookups and check-in flows. Google privacy information: <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">policies.google.com/privacy</a>.</li>
+    <li><strong>Firebase and Google</strong>: provide authentication, database, media storage, and push-notification services. Google Cloud Vision checks profile and Dating photos for safety and face requirements. Google Places may receive coordinates for some venue lookups and check-in flows. Google privacy information: <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">policies.google.com/privacy</a>.</li>
     <li><strong>Apple or Android geocoder</strong>: on iOS and Android, the search text you enter for an event location is sent first to the phone’s built-in geocoding service to find address suggestions. This search does not send your device coordinates.</li>
     <li><strong>Photon by Komoot</strong>: if the phone geocoder has no usable matches, Photon receives the same event-location search text as a fallback and returns place suggestions. Web event-location searches use Photon directly. These event-search requests do not send your device coordinates. See <a href="https://www.komoot.com/privacy" target="_blank" rel="noopener">Komoot’s privacy information</a>.</li>
     <li><strong>OpenStreetMap Nominatim</strong>: may receive coordinates when you resolve or create a neighborhood network, to return the corresponding neighborhood name. See <a href="https://osmfoundation.org/wiki/Privacy_Policy" target="_blank" rel="noopener">OpenStreetMap Foundation’s privacy policy</a>.</li>
@@ -380,6 +396,7 @@ const privacyHtml = layout(
 
   <h2>6. How long we keep your data</h2>
   <p>We keep account and activity data while your account is active. Dating verification selfies and government-ID images are private and deleted after a decision; for the government-ID review, we retain the outcome, review date, and profile-consistency fingerprint. If image deletion fails, it is blocked from review and administrators can retry cleanup. A current presence point is updated rather than stored as a continuous route; the nearby service ignores it after 15 minutes without an update, and turning visibility off clears it. Discrete venue check-ins and content you post are retained while your account is active unless removed earlier. Event photos are scheduled for removal 12 hours after an event ends; Plan chat photos and voice messages are scheduled for removal after 12 hours. Guestbook entries do not automatically expire, but can be removed through account deletion or moderation.</p>
+  <p>Leaving Dating removes your Dating profile, Dating photos, likes, passes and Dating location, and ends your matches and access to Dating chats. Match history, blocks, safety reports, review outcomes and messages already sent may be kept until no longer needed or until account deletion.</p>
   <p>When you request account deletion in Settings, we hide the account and retain account data, activity, event-creation history, and subscription association for 30 days so you can restore it by signing in with the same account. After 30 days, we delete account-linked data and user content. A Network record you created is not automatically deleted with your account; its name, description, location, and internal creator reference may remain after your membership is removed. If you manage a venue, the deletion flow lets you choose whether its venue profile is kept or deleted; a venue profile you choose to keep remains separate from the personal account. Deleting a Met account does not cancel an Apple App Store or Google Play subscription; cancel it through the store if you do not want future renewals.</p>
 
   <h2>7. Your rights</h2>

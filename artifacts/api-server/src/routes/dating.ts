@@ -46,6 +46,7 @@ import { sendPushWithStatus } from "../lib/push";
 import {
   ageOnDate,
   approximateDistanceKm,
+  isDistanceOver100Km,
   isPlausibleDatingLocationChange,
   isAdultBirthDate,
   roundDatingCoordinate,
@@ -1603,6 +1604,7 @@ router.get(
         profile.interested_in,
         profile.min_age,
         profile.max_age,
+        profile.max_distance_km,
         EXTRACT(YEAR FROM AGE(CURRENT_DATE, profile.birth_date))::int AS age
       FROM dating_profiles profile
       WHERE profile.uid = ${uid} AND profile.is_active = true
@@ -1636,6 +1638,7 @@ router.get(
         AND EXTRACT(YEAR FROM AGE(CURRENT_DATE, candidate.birth_date))::int
           BETWEEN me.min_age AND me.max_age
         AND me.age BETWEEN candidate.min_age AND candidate.max_age
+        AND ${distance} <= me.max_distance_km * 1000
         AND NOT EXISTS (
           SELECT 1 FROM dating_swipes swipe
           WHERE swipe.actor_uid = me.uid
@@ -1668,6 +1671,7 @@ router.get(
     interests: row.interests ?? [],
     age: Number(row.age),
     approximateDistanceKm: approximateDistanceKm(Number(row.distance_m)),
+    distanceOver100Km: isDistanceOver100Km(Number(row.distance_m)),
     isSpotlight: row.is_spotlight,
   })));
   void notifyDatingNearby(
@@ -1807,6 +1811,7 @@ router.get("/dating/likes", requireUid, datingDiscoveryLimit, async (req, res): 
           interests: row.interests ?? [],
           age: Number(row.age),
           approximateDistanceKm: approximateDistanceKm(Number(row.distance_m)),
+          distanceOver100Km: isDistanceOver100Km(Number(row.distance_m)),
           isSpotlight: row.is_spotlight,
         })),
       ),
@@ -1947,6 +1952,7 @@ router.get("/dating/recent-passes", requireUid, datingDiscoveryLimit, async (req
           interests: row.interests ?? [],
           age: Number(row.age),
           approximateDistanceKm: approximateDistanceKm(Number(row.distance_m)),
+          distanceOver100Km: isDistanceOver100Km(Number(row.distance_m)),
           isSpotlight: row.is_spotlight,
         })),
       ),

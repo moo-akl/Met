@@ -230,6 +230,13 @@ export const vi: LocaleTree = {
     trustInfoImprove:
       "Xây dựng niềm tin bằng cách tương tác chân thành, tôn trọng và nhận đánh giá có cân nhắc từ những người bạn đã gặp. Hãy giữ ảnh Hẹn hò luôn cập nhật; đổi ảnh sẽ cần so sánh lại.",
     trustInfoVerifiedReviews: "Bạn chỉ có thể đánh giá sau khi Met ghi nhận cuộc gặp và cả hai vừa ghé cùng một địa điểm.",
+    trustProfileLearn: "Cách hoạt động của Điểm Tin cậy",
+    trustProfileExplanation:
+      "Điểm này dựa trên đánh giá sau những cuộc gặp thực tế được Met ghi nhận và so sánh ảnh đã duyệt, còn hiệu lực. Cách tính cụ thể và danh tính người đánh giá được giữ riêng tư.",
+    trustProfileVerification:
+      "Nhãn ảnh và giấy tờ cho biết đã hoàn tất bước kiểm tra nào. Tài liệu cá nhân không được hiển thị.",
+    trustProfileNoReviews:
+      "Chưa có đánh giá sau cuộc gặp nào được ghi nhận cho hồ sơ này.",
     locationDenied: "Quyền truy cập vị trí đang tắt. Hãy bật để tìm người ở gần.",
     setupTitle: "Thiết lập hồ sơ hẹn hò",
     setupBody: "Hẹn hò là tùy chọn và chỉ dành cho người từ 18 tuổi. Ngày sinh của bạn luôn riêng tư.",
@@ -334,6 +341,11 @@ export const vi: LocaleTree = {
     matchUnavailable: "Kết đôi này không còn khả dụng.",
     notificationUnavailable: "Thông báo hẹn hò này không còn khả dụng.",
     aboutDistance: "Cách khoảng {{count}} km",
+    distanceOver100: "Cách hơn 100 km",
+    maxDistanceLabel: "Khoảng cách tối đa",
+    maxDistanceHint: "Chỉ hiển thị hồ sơ trong khoảng cách này.",
+    maxDistanceValue: "{{count}} km",
+    maxDistanceOption: "Tối đa {{count}} km",
     like: "Thích",
     pass: "Bỏ qua",
     passUndoMessage: "Bạn đã bỏ qua {{name}}",

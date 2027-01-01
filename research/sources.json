@@ -327,6 +327,286 @@
       "publishedDate": null,
       "tier": 3,
       "evidencePath": "research/sources/gapfill-photon-status-snippets.md"
+    },
+    {
+      "key": "tinder-discovery",
+      "title": "Discovery Settings — Tinder Help",
+      "url": "https://www.help.tinder.com/hc/en-us/articles/115003340963-Discovery-Settings",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/discovery-01-tinder-discovery-settings.md"
+    },
+    {
+      "key": "bumble-filters",
+      "title": "Using filters to set your preferences — Bumble Support",
+      "url": "https://support.bumble.com/hc/en-us/articles/28423691289629-Using-filters-to-set-your-preferences",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/discovery-02-bumble-filters.md"
+    },
+    {
+      "key": "hinge-location",
+      "title": "Location Settings — Hinge Help",
+      "url": "https://help.hinge.co/hc/en-us/articles/49661615922195-Location-Settings",
+      "publishedDate": "2026-12-14",
+      "tier": 3,
+      "evidencePath": "research/sources/gapfill-01-location-settings.md"
+    },
+    {
+      "key": "hinge-benefits",
+      "title": "Subscription and Purchase Benefits — Hinge Help",
+      "url": "https://help.hinge.co/hc/en-us/articles/38014282744595-Subscription-and-Purchase-Benefits",
+      "publishedDate": "2026-12-15",
+      "tier": 3,
+      "evidencePath": "research/sources/gapfill-02-subscription-benefits.md"
+    },
+    {
+      "key": "hinge-prompts",
+      "title": "How do I edit my Prompts? — Hinge Help",
+      "url": "https://help.hinge.co/hc/en-us/articles/36311352171539-How-do-I-edit-my-Prompts",
+      "publishedDate": "2026-12-14",
+      "tier": 3,
+      "evidencePath": "research/sources/hinge-01-edit-prompts.md"
+    },
+    {
+      "key": "hinge-safety",
+      "title": "Trust & Safety — Hinge",
+      "url": "https://hinge.co/trustandsafety",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/hinge-03-trust-safety.md"
+    },
+    {
+      "key": "hinge-convo-starters",
+      "title": "What are Convo Starters? — Hinge Help",
+      "url": "https://help.hinge.co/hc/en-us/articles/46735258688659-What-are-Convo-Starters",
+      "publishedDate": "2026-12-10",
+      "tier": 3,
+      "evidencePath": "research/sources/lifecycle-03-hinge-convo-starters.md"
+    },
+    {
+      "key": "tinder-modes",
+      "title": "Tinder Introduces Modes: Double Date and College Mode",
+      "url": "https://www.tinderpressroom.com/2025-09-10-Tinder-Introduces-Modes-Starting-with-Double-Date-Mode-and-College-Mode",
+      "publishedDate": "2025-09-10",
+      "tier": 3,
+      "evidencePath": "research/sources/discovery-03-tinder-modes-2025.md"
+    },
+    {
+      "key": "tinder-likes",
+      "title": "Likes — Tinder Help",
+      "url": "https://www.help.tinder.com/hc/en-us/articles/115005246123-Likes",
+      "publishedDate": "2026-10-22",
+      "tier": 3,
+      "evidencePath": "research/sources/discovery-snippets.md"
+    },
+    {
+      "key": "bumble-distance",
+      "title": "How does the distance filter work? — Bumble Help",
+      "url": "https://bumble.com/help/how-does-the-distance-filter-work",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/discovery-snippets.md"
+    },
+    {
+      "key": "bumble-prompts",
+      "title": "Adding profile prompts — Bumble Support",
+      "url": "https://support.bumble.com/hc/en-us/articles/31602664871453-Adding-profile-prompts",
+      "publishedDate": "2026-12-02",
+      "tier": 3,
+      "evidencePath": "research/sources/discovery-snippets.md"
+    },
+    {
+      "key": "hinge-likes",
+      "title": "Likes — Hinge Help",
+      "url": "https://help.hinge.co/hc/en-us/articles/36311632894995-Likes",
+      "publishedDate": "2026-12-15",
+      "tier": 3,
+      "evidencePath": "research/sources/hinge-snippets.md"
+    },
+    {
+      "key": "hinge-match-chat",
+      "title": "How Do I Match with Someone and Start Chatting? — Hinge Help",
+      "url": "https://help.hinge.co/hc/en-us/articles/360011090134-How-Do-I-Match-with-Someone-and-Start-Chatting",
+      "publishedDate": "2026-12-14",
+      "tier": 3,
+      "evidencePath": "research/sources/hinge-snippets.md"
+    },
+    {
+      "key": "bumble-expired-matches",
+      "title": "Expired matches — Bumble Support",
+      "url": "https://support.bumble.com/hc/en-us/articles/28424238819357-Expired-matches",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/lifecycle-01-bumble-expired-matches.md"
+    },
+    {
+      "key": "bumble-conversation-start",
+      "title": "How conversations start on Bumble — Bumble Support",
+      "url": "https://support.bumble.com/hc/en-us/articles/36679912947229-How-conversations-start-on-Bumble",
+      "publishedDate": "2026-08-10",
+      "tier": 3,
+      "evidencePath": "research/sources/lifecycle-snippets.md"
+    },
+    {
+      "key": "tinder-hide-profile",
+      "title": "Hide your Tinder profile — Tinder Help",
+      "url": "https://www.help.tinder.com/hc/en-us/articles/29635636556045-Hide-your-Tinder-profile",
+      "publishedDate": "2024-08-29",
+      "tier": 3,
+      "evidencePath": "research/sources/lifecycle-02-tinder-hide-profile.md"
+    },
+    {
+      "key": "bumble-incognito",
+      "title": "Using incognito mode — Bumble Support",
+      "url": "https://support.bumble.com/hc/en-us/articles/30009906379165-Using-incognito-mode",
+      "publishedDate": "2026-10-08",
+      "tier": 3,
+      "evidencePath": "research/sources/lifecycle-snippets.md"
+    },
+    {
+      "key": "hinge-pausing",
+      "title": "Pausing — Hinge Help",
+      "url": "https://help.hinge.co/hc/en-us/articles/360012595653-Pausing",
+      "publishedDate": "2026-12-14",
+      "tier": 3,
+      "evidencePath": "research/sources/lifecycle-snippets.md"
+    },
+    {
+      "key": "tinder-unmatching",
+      "title": "Unmatching and reporting — Tinder Help",
+      "url": "https://www.help.tinder.com/hc/en-us/articles/115003360106-Unmatching-and-reporting",
+      "publishedDate": "2024-10-02",
+      "tier": 3,
+      "evidencePath": "research/sources/lifecycle-snippets.md"
+    },
+    {
+      "key": "bumble-reporting",
+      "title": "Reporting someone — Bumble Support",
+      "url": "https://support.bumble.com/hc/en-us/articles/28783343585565-Reporting-someone",
+      "publishedDate": "2026-08-03",
+      "tier": 3,
+      "evidencePath": "research/sources/lifecycle-snippets.md"
+    },
+    {
+      "key": "bumble-blocking",
+      "title": "Blocking someone — Bumble Support",
+      "url": "https://support.bumble.com/hc/en-us/articles/28783382700701-Blocking-someone",
+      "publishedDate": "2026-08-03",
+      "tier": 3,
+      "evidencePath": "research/sources/lifecycle-snippets.md"
+    },
+    {
+      "key": "hinge-unmatching",
+      "title": "Unmatching — Hinge Help",
+      "url": "https://help.hinge.co/hc/en-us/articles/36311673303571-Unmatching",
+      "publishedDate": "2026-12-14",
+      "tier": 3,
+      "evidencePath": "research/sources/lifecycle-snippets.md"
+    },
+    {
+      "key": "tinder-photo-verification",
+      "title": "Photo Verification — Tinder Help",
+      "url": "https://www.help.tinder.com/hc/en-us/articles/360034941812-Photo-Verification",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/safety-01-tinder-photo-verification.md"
+    },
+    {
+      "key": "bumble-id-verification",
+      "title": "Verifying with your ID — Bumble Support",
+      "url": "https://support.bumble.com/hc/en-us/articles/28785291893917-Verifying-your-ID",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/safety-02-bumble-id-verification.md"
+    },
+    {
+      "key": "esafety-online-dating",
+      "title": "Online dating: How to stay safe — eSafety Commissioner",
+      "url": "https://www.esafety.gov.au/key-topics/staying-safe/online-dating",
+      "publishedDate": null,
+      "tier": 1,
+      "evidencePath": "research/sources/safety-03-esafety-online-dating.md"
+    },
+    {
+      "key": "thai-msm-dating-study",
+      "title": "Dating Application Use and Mental Health Outcomes Among MSM in Urban Thailand",
+      "url": "https://www.mdpi.com/1660-4601/22/7/1094",
+      "publishedDate": "2025-07-09",
+      "tier": 1,
+      "evidencePath": "research/sources/sea-02-thai-msm-study.md"
+    },
+    {
+      "key": "thai-romance-scam-study",
+      "title": "แนวทางป้องกันการตกเป็นเหยื่อหลอกรักออนไลน์ (Romance Scam)",
+      "url": "https://so04.tci-thaijo.org/index.php/JTJS/article/view/271144",
+      "publishedDate": "2024",
+      "tier": 1,
+      "evidencePath": "research/sources/gapfill-01-thai-romance-scam-academic-guidance.md"
+    },
+    {
+      "key": "tinder-thai-face-check",
+      "title": "Tinder Face Check launch in Thailand — Tinder Thailand Newsroom",
+      "url": "https://th.tinderpressroom.com/face-check",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/gapfill-02-tinder-thailand-face-check.md"
+    },
+    {
+      "key": "tinder-thai-safety",
+      "title": "เคล็ดลับด้านความปลอดภัย — Tinder Thailand",
+      "url": "https://tinder.com/th/safety-tips",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/sea-03-tinder-th-safety.md"
+    },
+    {
+      "key": "thaifriendly-play",
+      "title": "ThaiFriendly Dating — Google Play",
+      "url": "https://play.google.com/store/apps/details/ThaiFriendly_Dating?id=com.thaifriendly.app",
+      "publishedDate": null,
+      "tier": 3,
+      "evidencePath": "research/sources/sea-01-thaifriendly-play-store.md"
+    },
+    {
+      "key": "thai-pbs-dating-scam",
+      "title": "Thai PBS dating-app scam-prevention coverage",
+      "url": "https://www.thaipbs.or.th/sciandtech/tech/dating-app-scam-warning-tips",
+      "publishedDate": "2025-04-10",
+      "tier": 2,
+      "evidencePath": "research/sources/sea-snippets.md"
+    },
+    {
+      "key": "ftc-romance-scam",
+      "title": "Looking for love? Watch out for scammers — FTC",
+      "url": "https://consumer.ftc.gov/consumer-alerts/2025/02/looking-love-watch-out-scammers",
+      "publishedDate": "2025-02-14",
+      "tier": 1,
+      "evidencePath": "research/sources/safety-snippets.md"
+    },
+    {
+      "key": "thai-prd-romance-scam",
+      "title": "Romance Scam — Thailand Government Public Relations Department",
+      "url": "https://www.prd.go.th/th/content/category/detail/id/31/iid/266289",
+      "publishedDate": null,
+      "tier": 1,
+      "evidencePath": "research/sources/safety-snippets.md"
+    },
+    {
+      "key": "tinder-block-contacts",
+      "title": "Block Contacts — Tinder Help",
+      "url": "https://www.help.tinder.com/hc/en-us/articles/360039684672",
+      "publishedDate": "2026-10-22",
+      "tier": 3,
+      "evidencePath": "research/sources/lifecycle-snippets.md"
+    },
+    {
+      "key": "hinge-block-known",
+      "title": "How can I Block People I Know? — Hinge Help",
+      "url": "https://help.hinge.co/hc/en-us/articles/19659017273235-How-can-I-Block-People-I-Know",
+      "publishedDate": "2026-12-14",
+      "tier": 3,
+      "evidencePath": "research/sources/lifecycle-snippets.md"
     }
   ]
 }

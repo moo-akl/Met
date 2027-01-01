@@ -63,6 +63,7 @@ const PROMPT_IDS: PromptId[] = [
 ];
 const MIN_AGE = 18;
 const MAX_AGE = 100;
+const MAX_DISTANCE_OPTIONS_KM = [10, 25, 50, 100] as const;
 
 function fromBirthDate(value: string | null | undefined): Date | null {
   if (!value) return null;
@@ -106,7 +107,7 @@ export default function DatingProfileSetup({
   const [interestedIn, setInterestedIn] = useState<DatingGender[]>([]);
   const [minAge, setMinAge] = useState(18);
   const [maxAge, setMaxAge] = useState(35);
-  const [maxDistanceKm, setMaxDistanceKm] = useState(25);
+  const [maxDistanceKm, setMaxDistanceKm] = useState(50);
   const [confirmAdult, setConfirmAdult] = useState(false);
   const [prompts, setPrompts] = useState<Partial<Record<PromptId, string>>>({});
   const [expandedPrompts, setExpandedPrompts] = useState<PromptId[]>([]);
@@ -139,7 +140,7 @@ export default function DatingProfileSetup({
     );
     setMinAge(initialProfile?.minAge ?? 18);
     setMaxAge(initialProfile?.maxAge ?? 35);
-    setMaxDistanceKm(initialProfile?.maxDistanceKm ?? 25);
+    setMaxDistanceKm(initialProfile?.maxDistanceKm ?? 50);
     setConfirmAdult(!!initialProfile?.hasProfile);
     const initialPrompts: Partial<Record<PromptId, string>> = {};
     initialProfile?.prompts?.forEach(({ questionId, answer }) => {
@@ -282,6 +283,11 @@ export default function DatingProfileSetup({
       greenFlag: "A green flag I look for",
       askMeAbout: "Ask me about",
     }[id]);
+  const distanceOptions = MAX_DISTANCE_OPTIONS_KM.includes(
+    maxDistanceKm as (typeof MAX_DISTANCE_OPTIONS_KM)[number],
+  )
+    ? MAX_DISTANCE_OPTIONS_KM
+    : [maxDistanceKm, ...MAX_DISTANCE_OPTIONS_KM];
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -631,6 +637,37 @@ export default function DatingProfileSetup({
                     onChange={setMaxAge}
                     testID="dating-age-max-wheel"
                   />
+                </View>
+
+                <View style={[styles.rangeHeader, styles.spacedLabel]}>
+                  <Text style={fieldLabelStyle}>
+                    {label("dating.maxDistanceLabel", "Maximum distance")}
+                  </Text>
+                  <Text style={[styles.rangeValue, { color: colors.primary }]}>
+                    {tr("dating.maxDistanceValue", "{{count}} km", {
+                      count: maxDistanceKm,
+                    })}
+                  </Text>
+                </View>
+                <Text style={[styles.helper, { color: colors.mutedForeground }]}>
+                  {label(
+                    "dating.maxDistanceHint",
+                    "Only show profiles within this distance.",
+                  )}
+                </Text>
+                <View style={styles.chips}>
+                  {distanceOptions.map((distance) => (
+                    <ChoiceChip
+                      key={distance}
+                      colors={colors}
+                      selected={maxDistanceKm === distance}
+                      label={tr("dating.maxDistanceOption", "Up to {{count}} km", {
+                        count: distance,
+                      })}
+                      onPress={() => setMaxDistanceKm(distance)}
+                      testID={`dating-distance-option-${distance}`}
+                    />
+                  ))}
                 </View>
 
               </View>

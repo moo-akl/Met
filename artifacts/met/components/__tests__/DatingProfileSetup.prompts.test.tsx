@@ -185,4 +185,34 @@ describe("DatingProfileSetup", () => {
     await waitFor(() => expect(view.getByText("20–35")).toBeTruthy());
     expect(view.queryByTestId("dating-age-increase-from")).toBeNull();
   });
+
+  it("keeps the saved distance selected and submits a newly chosen radius", async () => {
+    const onSubmit = jest.fn(async () => undefined);
+    const view = await render(
+      <DatingProfileSetup
+        initialProfile={profile}
+        photos={[]}
+        photoLimit={3}
+        isSubmitting={false}
+        isPhotoBusy={false}
+        onSubmit={onSubmit}
+        onAddPhoto={jest.fn(async () => undefined)}
+        onRemovePhoto={jest.fn(async () => undefined)}
+        preferencesOnly
+      />,
+    );
+
+    expect(
+      view.getByTestId("dating-distance-option-25").props.accessibilityState
+        .selected,
+    ).toBe(true);
+    await fireEvent.press(view.getByTestId("dating-distance-option-100"));
+    await fireEvent.press(view.getByTestId("dating-wizard-next"));
+
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ maxDistanceKm: 100 }),
+      );
+    });
+  });
 });

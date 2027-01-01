@@ -1329,9 +1329,11 @@ function CandidateCard({
               {candidate.displayName}, {candidate.age}
             </Text>
             <Text style={styles.distanceOnPhoto}>
-              {t("dating.aboutDistance", {
-                count: candidate.approximateDistanceKm,
-              })}
+              {candidate.distanceOver100Km
+                ? t("dating.distanceOver100")
+                : t("dating.aboutDistance", {
+                    count: candidate.approximateDistanceKm,
+                  })}
             </Text>
           </View>
           {trustScore !== undefined && reviewCount !== undefined ? (
@@ -1548,7 +1550,11 @@ function LikesYouCard({
         {candidate.displayName}, {candidate.age}
       </Text>
       <Text style={[styles.likesDistance, { color: colors.mutedForeground }]}>
-        {t("dating.aboutDistance", { count: candidate.approximateDistanceKm })}
+        {candidate.distanceOver100Km
+          ? t("dating.distanceOver100")
+          : t("dating.aboutDistance", {
+              count: candidate.approximateDistanceKm,
+            })}
       </Text>
       <View style={styles.likesActions}>
         <Pressable
@@ -1645,7 +1651,11 @@ function RecentPassesSection({
                 {candidate.displayName}, {candidate.age}
               </Text>
               <Text style={[styles.likesDistance, { color: colors.mutedForeground }]}>
-                {t("dating.aboutDistance", { count: candidate.approximateDistanceKm })}
+                {candidate.distanceOver100Km
+                  ? t("dating.distanceOver100")
+                  : t("dating.aboutDistance", {
+                      count: candidate.approximateDistanceKm,
+                    })}
               </Text>
             </View>
             <Pressable

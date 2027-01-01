@@ -245,7 +245,7 @@ export interface DatingProfileInput {
      */
   maxAge: number;
   /**
-     * Legacy setting retained for compatibility; no longer filters Dating results.
+     * Maximum distance in kilometers for Dating discovery.
      * @minimum 1
      * @maximum 100
      */
@@ -317,7 +317,7 @@ export interface DatingProfileState {
      */
   maxAge: number;
   /**
-     * Legacy setting retained for compatibility; no longer filters Dating results.
+     * Maximum distance in kilometers for Dating discovery.
      * @minimum 1
      * @maximum 100
      */
@@ -382,6 +382,8 @@ export interface DatingCandidate {
      * @minimum 1
      */
   approximateDistanceKm: number;
+  /** True only when the distance exceeds 100 km; the exact distance is not returned. */
+  distanceOver100Km?: boolean;
   isSpotlight: boolean;
   isPhotoVerified: boolean;
   isGovernmentIdReviewed: boolean;

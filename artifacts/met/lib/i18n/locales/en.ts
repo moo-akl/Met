@@ -247,6 +247,13 @@ export const en = {
     trustInfoImprove:
       "Build trust through genuine, respectful interactions and thoughtful reviews from people you have met. Keep your Dating photos current; changing them requires another comparison.",
     trustInfoVerifiedReviews: "Reviews are available only after Met records your encounter and a recent visit to the same place.",
+    trustProfileLearn: "How Trust Score works",
+    trustProfileExplanation:
+      "It reflects reviews after real-life encounters recorded by Met and a current approved photo comparison. The exact scoring method and reviewer identities stay private.",
+    trustProfileVerification:
+      "Photo and ID badges show which checks were completed. They never show private documents.",
+    trustProfileNoReviews:
+      "No encounter reviews have been recorded for this profile yet.",
     locationDenied: "Location access is off. Allow it to find nearby people.",
     setupTitle: "Set up your Dating profile",
     setupBody: "Dating is optional and only for adults 18+. Your birthday stays private.",
@@ -356,6 +363,11 @@ export const en = {
     matchUnavailable: "This match is no longer available.",
     notificationUnavailable: "This Dating notification is no longer available.",
     aboutDistance: "About {{count}} km away",
+    distanceOver100: "More than 100 km away",
+    maxDistanceLabel: "Maximum distance",
+    maxDistanceHint: "Only show profiles within this distance.",
+    maxDistanceValue: "{{count}} km",
+    maxDistanceOption: "Up to {{count}} km",
     like: "Like",
     pass: "Pass",
     passUndoMessage: "You passed on {{name}}",

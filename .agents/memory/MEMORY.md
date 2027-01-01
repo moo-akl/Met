@@ -18,6 +18,7 @@
 - [No Expo OTA — EAS builds only](no-expo-ota.md) — user deploys exclusively via GitHub → EAS build. There is no OTA update mechanism. Every change (JS or native) requires a new EAS build. Never suggest "reopen the app" to pick up changes.
 - [Firebase CLI v1+v2 mixed functions crash](firebase-cli-mixed-functions-patch.md) — firebase-tools 14.3.0 crashes deploying to projects with extension (v1) + v2 functions. Fix: monkey-patch via node --require before running firebase.js.
 - [DB schema change → must rebuild libs](db-schema-lib-rebuild.md) — after adding columns to lib/db/src/schema, run `pnpm run typecheck:libs` before server typecheck; otherwise server sees stale Drizzle types and reports column-not-found TS errors.
+- [Drizzle migration without a snapshot](drizzle-missing-snapshot.md) — generated SQL may replay older manual migration DDL when the previous migration has no snapshot; inspect for duplicates before applying.
 - [api/client.ts PATCH method](api-client-patch.md) — the `request()` helper in lib/api/client.ts listed "GET"|"PUT"|"POST"|"DELETE"; adding PATCH endpoints requires adding "PATCH" to that union type.
 - [expo-image-picker copyToCacheDirectory removed](expo-imagepicker-opts.md) — `copyToCacheDirectory` is not a valid ImagePickerOptions key in newer expo-image-picker; remove it to fix TS2353.
 - [iOS paywall root cause](ios-paywall-root-cause.md) — "Plans aren't available" is a StoreKit blocker (Paid Apps Agreement not active being most common), not RevenueCat. Also documents diagRevenueCat.ts raw-fetch 401 bug.

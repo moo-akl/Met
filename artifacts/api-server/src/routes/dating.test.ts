@@ -401,6 +401,7 @@ describe("Dating API safety checks", () => {
       birthDate: null,
       age: null,
       interestedIn: [],
+      maxDistanceKm: 50,
     });
   });
 
@@ -567,7 +568,7 @@ describe("Dating API safety checks", () => {
     }
   });
 
-  it("stores only coarse coordinates and returns approximate distances", async () => {
+  it("stores only coarse coordinates and marks distances over 100 km", async () => {
     configureDatingDiscoveryDb({
       candidateRows: [
         {
@@ -604,6 +605,7 @@ describe("Dating API safety checks", () => {
       expect.objectContaining({
         uid: "dating-candidate",
         approximateDistanceKm: 100,
+        distanceOver100Km: true,
       }),
     ]);
     expect(response.body[0]).not.toHaveProperty("lat");
@@ -621,8 +623,8 @@ describe("Dating API safety checks", () => {
       .map(([statement]) => getSqlText(statement))
       .find((statement) => statement.includes("WITH me AS"));
     expect(discoveryQuery).toBeDefined();
-    expect(discoveryQuery).not.toContain("max_distance_km");
-    expect(discoveryQuery).not.toMatch(/WHERE distance_m\s*<=/);
+    expect(discoveryQuery).toContain("max_distance_km");
+    expect(discoveryQuery).toMatch(/<=\s*me\.max_distance_km\s*\*\s*1000/);
     expect(discoveryQuery).toMatch(
       /ORDER BY is_spotlight DESC, distance_m ASC/,
     );

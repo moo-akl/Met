@@ -3701,10 +3701,11 @@ export const getGetDatingCandidatesUrl = (params: GetDatingCandidatesParams,) =>
 }
 
 /**
- * Requires an active Dating profile and foreground location. The server
- * stores only a rounded, short-lived location and returns a coarse
- * distance bucket, never coordinates or exact distances.
- * @summary Find nearby, mutually compatible Dating profiles
+ * Requires an active Dating profile and foreground location. Results
+ * respect the authenticated user's saved maximum-distance preference.
+ * The server stores only a rounded, short-lived location and returns a
+ * coarse distance bucket, never coordinates or exact distances.
+ * @summary Find nearby Dating profiles within the saved maximum distance
  */
 export const getDatingCandidates = async (params: GetDatingCandidatesParams, options?: Parameters<typeof customFetch>[1]): Promise<DatingCandidatesResponse> => {
 
@@ -3775,7 +3776,7 @@ export function useGetDatingCandidates<TData = Awaited<ReturnType<typeof getDati
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary Find nearby, mutually compatible Dating profiles
+ * @summary Find nearby Dating profiles within the saved maximum distance
  */
 
 export function useGetDatingCandidates<TData = Awaited<ReturnType<typeof getDatingCandidates>>, TError = ErrorType<Error>>(

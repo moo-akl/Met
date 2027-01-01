@@ -476,14 +476,14 @@ content_type = "image/jpeg"
 id = "393k8feZVTtpvVOhGjkX4"
 uri = "file://research/notes.md"
 type = "text"
-title = "Research Notes: Photon Search Reliability"
-description = "Study plan, scope, confirmed initial observations, and open questions for the Photon location-search failure."
+title = "Research Notes: Met Dating Review"
+description = "Scope, coverage questions, and working findings for the Dating flow review."
 logical_id = "220e2bc5-9441-4019-a086-c55ba17f2ffe"
-content_hash = "sha256:7bf4aca6859e333fee63b51db6013d1400b58da79392a25f1db7670172a902c6"
-size = 4578
-mtime_ms = 1796745153939
-storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:6af4c78c-ed33-4099-89ad-3023553b0294/220e2bc5-9441-4019-a086-c55ba17f2ffe/28b86d3c-3c2d-4e3b-808d-3cb8c45a1c55"
-storage_version_token = "1796745168602504"
+content_hash = "sha256:4d5238e0d5cbc7b92aaf644204b6f7df5a6dd02be499ab7370071bf564ff7f2a"
+size = 3725
+mtime_ms = 1798800703824
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:6af4c78c-ed33-4099-89ad-3023553b0294/220e2bc5-9441-4019-a086-c55ba17f2ffe/872fc48d-5fdc-4c67-ab4f-4390319ec81e"
+storage_version_token = "1798800705527995"
 content_type = "text/markdown"
 
 [[outputs]]
@@ -597,3 +597,59 @@ mtime_ms = 1797597406166
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:6af4c78c-ed33-4099-89ad-3023553b0294/853dac9e-9cbb-42d6-a96d-cece6a465b8b/9fd1e8f4-0bb5-4af7-bf01-23f71b618014"
 storage_version_token = "1797597565738691"
 content_type = "text/html"
+
+[[outputs]]
+id = "hGmZmVvJSIGEU0WwJp1TY"
+uri = "file://docs/store-update-dating.md"
+type = "text"
+title = "Met store update text"
+description = "New features list, release notes, Apple review notes and store descriptions"
+logical_id = "a480108d-c72e-42b2-8091-755c0754b117"
+content_hash = "sha256:173db0104439bf677e71040eeab98144566112c504d82cddb917475c6554ab6a"
+size = 6367
+mtime_ms = 1798169807917
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:6af4c78c-ed33-4099-89ad-3023553b0294/a480108d-c72e-42b2-8091-755c0754b117/441b6b9c-1a1b-4173-9855-5ad4bfd7a20b"
+storage_version_token = "1798169812126588"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "43VWINoN2b2YHlgjgplKu"
+uri = "file://docs/met-privacy-policy.docx"
+type = "word_document"
+title = "Met Privacy Policy"
+description = "Updated 25 December 2026"
+logical_id = "6f2fbbef-0feb-45cf-a061-f7dae8b2ee09"
+content_hash = "sha256:65ac37412489026995045f178274afb6088a2e21d368d90bcd8962f7eb217204"
+size = 6274
+mtime_ms = 1798171504258
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:6af4c78c-ed33-4099-89ad-3023553b0294/6f2fbbef-0feb-45cf-a061-f7dae8b2ee09/772e5c01-641b-4b8f-b8f6-8335aa21874d"
+storage_version_token = "1798171511022093"
+content_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+[[outputs]]
+id = "XIV3kN3PdyOybntjq71-0"
+uri = "file://docs/met-terms.docx"
+type = "word_document"
+title = "Met Terms & Conditions"
+description = "Updated 25 December 2026"
+logical_id = "7054a864-6c06-4115-85e4-378b79e3d5c5"
+content_hash = "sha256:607d3c2f835ba99d6b45525f91f87a9e060f49717c135c8f61dc79e915e19d15"
+size = 4223
+mtime_ms = 1798171504262
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:6af4c78c-ed33-4099-89ad-3023553b0294/7054a864-6c06-4115-85e4-378b79e3d5c5/ea01dbb6-7963-439b-a85e-524457755a9d"
+storage_version_token = "1798171512408909"
+content_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+[[outputs]]
+id = "iTYdr3oJVjVo-zuHBTCaP"
+uri = "file://research/met-dating-flow-review.md"
+type = "text"
+title = "Met Dating Flow Review"
+description = "Written analysis of the Dating journey, strengths, weaknesses, competitor patterns, and prioritized recommendations."
+logical_id = "bd8e02b0-7c55-4eb6-a5cc-8c305daf278c"
+content_hash = "sha256:5dae151b6aad69bedaaa36c04e4fff0804cac04b02827129de220f0316d7ed99"
+size = 27442
+mtime_ms = 1798801610127
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:6af4c78c-ed33-4099-89ad-3023553b0294/bd8e02b0-7c55-4eb6-a5cc-8c305daf278c/d84c2d26-371a-4ed4-88c2-160666dd7422"
+storage_version_token = "1798801616789695"
+content_type = "text/markdown"

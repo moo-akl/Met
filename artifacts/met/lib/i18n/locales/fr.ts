@@ -230,6 +230,13 @@ export const fr: LocaleTree = {
     trustInfoImprove:
       "Renforcez la confiance grâce à des échanges sincères et respectueux et à des avis réfléchis de personnes rencontrées. Gardez vos photos Rencontres à jour ; les modifier nécessite une nouvelle comparaison.",
     trustInfoVerifiedReviews: "Vous pouvez laisser un avis seulement après que Met a enregistré votre rencontre et une visite récente du même lieu.",
+    trustProfileLearn: "Comment fonctionne le score de confiance",
+    trustProfileExplanation:
+      "Il tient compte des avis après des rencontres réelles enregistrées par Met et d’une comparaison photo approuvée et à jour. La méthode exacte et l’identité des auteurs restent privées.",
+    trustProfileVerification:
+      "Les badges photo et identité indiquent les vérifications effectuées. Ils ne montrent aucun document privé.",
+    trustProfileNoReviews:
+      "Aucun avis de rencontre n’a encore été enregistré pour ce profil.",
     locationDenied: "L’accès à la position est désactivé. Autorisez-le pour trouver des personnes à proximité.",
     setupTitle: "Créez votre profil Rencontres",
     setupBody: "Les rencontres sont facultatives et réservées aux adultes de 18 ans et plus. Votre date de naissance reste privée.",
@@ -334,6 +341,11 @@ export const fr: LocaleTree = {
     matchUnavailable: "Ce match n’est plus disponible.",
     notificationUnavailable: "Cette notification Rencontres n’est plus disponible.",
     aboutDistance: "À environ {{count}} km",
+    distanceOver100: "À plus de 100 km",
+    maxDistanceLabel: "Distance maximale",
+    maxDistanceHint: "Afficher seulement les profils dans cette distance.",
+    maxDistanceValue: "{{count}} km",
+    maxDistanceOption: "Jusqu’à {{count}} km",
     like: "J’aime",
     pass: "Passer",
     passUndoMessage: "Vous avez passé {{name}}",

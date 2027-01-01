@@ -225,6 +225,13 @@ export const zh: LocaleTree = {
     trustInfoImprove:
       "通过真诚、尊重地互动，并获得见过面的用户认真评价来建立信任。请保持约会照片为最新；更改照片后需要重新比对。",
     trustInfoVerifiedReviews: "只有 Met 记录了你们的相遇，而且你们最近去过同一地点后，才能评价。",
+    trustProfileLearn: "信任分数如何运作",
+    trustProfileExplanation:
+      "分数参考 Met 记录的真实见面评价和当前有效的已批准照片比对。具体计算方式和评价者身份会保密。",
+    trustProfileVerification:
+      "照片和身份标记说明已完成哪些核验，不会展示私人文件。",
+    trustProfileNoReviews:
+      "此资料目前还没有已记录的见面评价。",
     locationDenied: "位置权限已关闭。开启后即可查找附近的人。",
     setupTitle: "设置约会资料",
     setupBody: "约会功能为可选项，仅向年满 18 岁的成年人开放。你的生日会保持私密。",
@@ -329,6 +336,11 @@ export const zh: LocaleTree = {
     matchUnavailable: "此匹配已不可用。",
     notificationUnavailable: "此交友通知已不可用。",
     aboutDistance: "约 {{count}} 公里外",
+    distanceOver100: "100 公里以外",
+    maxDistanceLabel: "最远距离",
+    maxDistanceHint: "只显示此距离范围内的资料。",
+    maxDistanceValue: "{{count}} 公里",
+    maxDistanceOption: "最多 {{count}} 公里",
     like: "喜欢",
     pass: "跳过",
     passUndoMessage: "你跳过了 {{name}}",

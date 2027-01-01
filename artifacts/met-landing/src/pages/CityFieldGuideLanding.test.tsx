@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import MetLandingHome from "./MetLandingHome";
+import { getVenueApplicationSource } from "../lib/analytics";
+import MetLandingHome from "./MetTrustFirstHome";
 
 afterEach(() => {
   cleanup();
@@ -10,26 +11,27 @@ afterEach(() => {
 });
 
 describe("Met homepage calls to action", () => {
-  it("keeps venue application and venue details links on their intended routes", () => {
+  it("keeps the trust-first message, legal pages, and venue links accessible", () => {
     render(<MetLandingHome />);
 
-    const applicationLinks = [
-      ["link-nav-apply", "header"],
-      ["link-hero-venue-apply", "hero"],
-      ["link-venue-apply", "venue_section"],
-    ] as const;
-    for (const [testId, source] of applicationLinks) {
-      const href = new URL(
-        screen.getByTestId(testId).getAttribute("href")!,
-        window.location.origin,
-      );
-      expect(href.pathname).toBe("/apply");
-      expect(href.searchParams.get("source")).toBe(source);
-    }
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Dating with trust." }),
+    ).toBeTruthy();
+    expect(screen.getByText(/reviews from real encounters/i)).toBeTruthy();
+    expect(
+      screen.getByText(/do not prove identity or guarantee safety/i),
+    ).toBeTruthy();
 
-    expect(screen.getByTestId("link-venue-details").getAttribute("href")).toBe(
-      "/venues",
+    const applicationHref = new URL(
+      screen.getByTestId("link-footer-venue-apply").getAttribute("href")!,
+      window.location.origin,
     );
+    expect(applicationHref.pathname).toBe("/apply");
+    expect(applicationHref.searchParams.get("source")).toBe("footer");
+    expect(getVenueApplicationSource(applicationHref.search)).toBe("footer");
+    expect(
+      screen.getByTestId("link-footer-venue-details").getAttribute("href"),
+    ).toBe("/venues");
     expect(screen.getByRole("link", { name: "Privacy" }).getAttribute("href")).toBe(
       "/privacy",
     );
@@ -37,17 +39,10 @@ describe("Met homepage calls to action", () => {
       "/terms",
     );
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "How do I register my venue?" }),
-    );
-    const faqHref = new URL(
-      screen
-        .getByRole("link", { name: "venue application form" })
-        .getAttribute("href")!,
-      window.location.origin,
-    );
-    expect(faqHref.pathname).toBe("/apply");
-    expect(faqHref.searchParams.get("source")).toBe("faq");
+    const menuButton = screen.getByTestId("button-mobile-menu");
+    fireEvent.click(menuButton);
+    expect(menuButton.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("button", { name: "Close menu" })).toBeTruthy();
   });
 
   it("keeps store destinations and TikTok download event metadata", () => {

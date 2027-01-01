@@ -69,7 +69,7 @@ describe("DatingFullProfileModal", () => {
       isGovernmentIdReviewed: true,
     };
 
-    const { getAllByTestId, getByTestId, getByText } = await render(
+    const { getAllByTestId, getByTestId, getByText, queryByText } = await render(
       <DatingFullProfileModal
         candidate={candidate}
         trustScore={168}
@@ -108,6 +108,14 @@ describe("DatingFullProfileModal", () => {
       "Trust 168",
     );
     expect(getByText("4 reviews")).toBeTruthy();
+    await fireEvent.press(getByTestId("dating-trust-info-toggle"));
+    expect(getByTestId("dating-trust-info-toggle").props.accessibilityState).toEqual({
+      expanded: true,
+    });
+    expect(getByTestId("dating-trust-info-panel")).toBeTruthy();
+    expect(getByText("dating.trustProfileExplanation")).toBeTruthy();
+    expect(getByText("dating.trustProfileVerification")).toBeTruthy();
+    expect(queryByText("dating.trustProfileNoReviews")).toBeNull();
 
     await fireEvent.press(getByTestId("dating-full-profile-like"));
     await fireEvent.press(getByTestId("dating-full-profile-pass"));
@@ -148,5 +156,68 @@ describe("DatingFullProfileModal", () => {
     expect(queryByTestId("dating-full-profile-like")).toBeNull();
     expect(queryByTestId("dating-full-profile-pass")).toBeNull();
     expect(queryByText("dating.aboutDistance")).toBeNull();
+  });
+
+  it("labels distances beyond 100 km without showing a capped exact value", async () => {
+    const candidate = {
+      uid: "far-person",
+      displayName: "Sam",
+      age: 31,
+      photoUrl: "https://example.com/one.jpg",
+      photoUrls: ["https://example.com/one.jpg"],
+      bio: null,
+      prompts: [],
+      interests: [],
+      approximateDistanceKm: 100,
+      distanceOver100Km: true,
+      isSpotlight: false,
+      isPhotoVerified: false,
+      isGovernmentIdReviewed: false,
+    };
+    const { getByText } = await render(
+      <DatingFullProfileModal
+        candidate={candidate}
+        t={(key) => (key === "dating.distanceOver100" ? "100+ km away" : key)}
+        topInset={20}
+        bottomInset={24}
+        disabled={false}
+        onClose={jest.fn()}
+      />,
+    );
+
+    expect(getByText("100+ km away")).toBeTruthy();
+  });
+
+  it("explains when a profile has no encounter reviews yet", async () => {
+    const candidate = {
+      uid: "new-person",
+      displayName: "Taylor",
+      age: 25,
+      photoUrl: "https://example.com/new.jpg",
+      photoUrls: ["https://example.com/new.jpg"],
+      bio: null,
+      prompts: [],
+      interests: [],
+      approximateDistanceKm: 4,
+      isSpotlight: false,
+      isPhotoVerified: false,
+      isGovernmentIdReviewed: false,
+    };
+    const { getByTestId, getByText } = await render(
+      <DatingFullProfileModal
+        candidate={candidate}
+        trustScore={100}
+        reviewCount={0}
+        t={(key) => key}
+        topInset={20}
+        bottomInset={24}
+        disabled={false}
+        onClose={jest.fn()}
+      />,
+    );
+
+    await fireEvent.press(getByTestId("dating-trust-info-toggle"));
+
+    expect(getByText("dating.trustProfileNoReviews")).toBeTruthy();
   });
 });
