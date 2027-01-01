@@ -1622,7 +1622,7 @@ export const vi: LocaleTree = {
     deleteAccountConfirmSub:
       "Tài khoản sẽ bị ẩn ngay và xoá vĩnh viễn sau 30 ngày. Đăng nhập trong vòng 30 ngày để khôi phục hồ sơ, kết nối, sự kiện và liên kết gói đăng ký. Việc này không huỷ gói đăng ký Apple hoặc Google Play.",
     confirmDelete: "Xoá tài khoản",
-    deleteAccountDeleting: "Deleting…",
+    deleteAccountDeleting: "Đang xoá…",
     privacyPolicy: "Chính sách quyền riêng tư",
     termsOfService: "Điều khoản dịch vụ",
     contactSupport: "Liên hệ hỗ trợ",

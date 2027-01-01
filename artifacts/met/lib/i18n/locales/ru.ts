@@ -1626,7 +1626,7 @@ export const ru: LocaleTree = {
     deleteAccountConfirmSub:
       "Аккаунт будет скрыт сразу и окончательно удалён через 30 дней. Войдите в течение 30 дней, чтобы восстановить профиль, связи, события и привязку подписки. Это не отменяет подписку Apple или Google Play.",
     confirmDelete: "Удалить аккаунт",
-    deleteAccountDeleting: "Deleting…",
+    deleteAccountDeleting: "Удаление…",
     privacyPolicy: "Политика конфиденциальности",
     termsOfService: "Условия использования",
     contactSupport: "Связаться с поддержкой",

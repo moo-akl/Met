@@ -1567,7 +1567,7 @@ export const zh: LocaleTree = {
     deleteAccountConfirmSub:
       "你的账户会立即隐藏，并在 30 天后永久删除。请在 30 天内登录，以恢复个人资料、联系人、活动记录和订阅关联。此操作不会取消 Apple 或 Google Play 订阅。",
     confirmDelete: "删除账户",
-    deleteAccountDeleting: "Deleting…",
+    deleteAccountDeleting: "正在删除…",
     privacyPolicy: "隐私政策",
     termsOfService: "服务条款",
     contactSupport: "联系支持",

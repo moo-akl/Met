@@ -1617,7 +1617,7 @@ export const ar: LocaleTree = {
     deleteAccountConfirmSub:
       "سيُخفى حسابك الآن ويُحذف نهائيًا بعد 30 يومًا. سجّل الدخول خلال 30 يومًا لاستعادة ملفك ومعارفك وسجل الفعاليات وارتباط اشتراكك. هذا لا يلغي اشتراك Apple أو Google Play.",
     confirmDelete: "حذف الحساب",
-    deleteAccountDeleting: "Deleting…",
+    deleteAccountDeleting: "جارٍ الحذف…",
     privacyPolicy: "سياسة الخصوصية",
     termsOfService: "شروط الخدمة",
     contactSupport: "تواصل مع الدعم",
