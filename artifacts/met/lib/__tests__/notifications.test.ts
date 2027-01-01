@@ -370,7 +370,7 @@ describe("routeNotifTap", () => {
     const result = routeNotifTap(data, { push });
     expect(result).toBe(true);
     expect(push).toHaveBeenCalledWith(
-      "/encounter/enc-123?fromNotification=1",
+      "/encounter/enc-123?fromNotification=1&promptMeetingReview=1",
     );
   });
 
@@ -394,7 +394,14 @@ describe("routeNotifTap", () => {
     const data: NotifData = { type: "encounter", encounterId: "enc-id", fromUid: "from-id" };
     routeNotifTap(data, { push });
     expect(push).toHaveBeenCalledWith(
-      "/encounter/enc-id?fromNotification=1",
+      "/encounter/enc-id?fromNotification=1&promptMeetingReview=1",
+    );
+  });
+
+  it("does not prompt for a profile-view notification that only has fromUid", () => {
+    routeNotifTap({ type: "encounter", fromUid: "profile-viewer" }, { push });
+    expect(push).toHaveBeenCalledWith(
+      "/encounter/profile-viewer?fromNotification=1",
     );
   });
 
@@ -404,7 +411,7 @@ describe("routeNotifTap", () => {
       encounterId: "peer-id",
     }, { push })).toBe(true);
     expect(push).toHaveBeenCalledWith(
-      "/connection/peer-id?fromNotification=1",
+      "/connection/peer-id?fromNotification=1&promptMeetingReview=1",
     );
   });
 

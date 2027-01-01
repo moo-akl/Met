@@ -242,11 +242,11 @@ export const en = {
       "Your score will take shape as reviews from real encounters are recorded.",
     trustInfoCalculationTitle: "How is it calculated?",
     trustInfoCalculation:
-      "It reflects reviews from real encounters and a current approved photo comparison. Reviews from people with stronger community credibility carry more influence, and editing a review replaces its earlier version.",
+      "It reflects reviews from real-life encounters and a current approved photo comparison. Reviews from people with stronger community credibility count more. You can edit each review once; the new version replaces the old one.",
     trustInfoImproveTitle: "How to improve it",
     trustInfoImprove:
       "Build trust through genuine, respectful interactions and thoughtful reviews from people you have met. Keep your Dating photos current; changing them requires another comparison.",
-    trustInfoVerifiedReviews: "Reviews are accepted only after a recorded encounter and a recent visit to the same venue.",
+    trustInfoVerifiedReviews: "Reviews are available only after Met records your encounter and a recent visit to the same place.",
     locationDenied: "Location access is off. Allow it to find nearby people.",
     setupTitle: "Set up your Dating profile",
     setupBody: "Dating is optional and only for adults 18+. Your birthday stays private.",
@@ -1064,7 +1064,7 @@ export const en = {
     getStarted: "Get started",
     slide1Title: "Discover who's nearby",
     slide1Body:
-      "Met scans your surroundings and surfaces real people you've crossed paths with. No swiping — just proximity.",
+      "Discover people nearby and connect with those you choose.",
     slide2Title: "Anonymous until you click",
     slide2Body:
       "Your identity stays hidden until you both agree to connect. Total privacy, by design.",
@@ -1077,6 +1077,15 @@ export const en = {
     slide5Title: "Show up with confidence",
     slide5Body:
       "Explore venues, check in for rewards, and see host ratings and guest reviews before you join a Hangout.",
+    slide6Title: "Dating with trust",
+    slide6Body:
+      "Meet people nearby, match when you both like each other, and build trust after real-life encounters.",
+    slide1Badge: "DISCOVERY",
+    slide2Badge: "PRIVACY",
+    slide3Badge: "SOCIAL",
+    slide4Badge: "PLANS",
+    slide5Badge: "TRUST",
+    slide6Badge: "DATING",
     tapToChoose: "Tap to choose",
     infoTitle: "A name and a sentence.",
     infoSub: "Keep your bio short. The shorter, the more honest it feels.",
@@ -1992,6 +2001,14 @@ export const en = {
     blurb: "Your honest rating shapes others' reputation and rewards quality interactions.",
     submit: "Submit Review",
     submitted: "Review submitted!",
+    editTitle: "Edit your review",
+    editAvailable: "You can edit this review once. The new version replaces the old one.",
+    editUsed: "You have already used your one edit.",
+    editReview: "Edit review",
+    saveEdit: "Save changes",
+    alreadySubmitted: "You already submitted a review for this encounter.",
+    notEligible: "Reviews are available after Met records your encounter and a recent visit to the same place.",
+    loadError: "We couldn't load your review. Try again.",
     communityStanding: "Trust Score",
     notEnoughReviews: "Not enough reviews yet",
     tag_friendly: "Friendly",
@@ -2103,7 +2120,7 @@ export const en = {
   valueTour: {
     slide1Title: "See who's around you",
     slide1Sub:
-      "Met quietly listens in the background. Anyone nearby who's also on Met appears on your radar — no swiping required.",
+      "Find people you've crossed paths with, or swipe through nearby Dating profiles.",
     slide2Title: "Compete to own your scene",
     slide2Sub:
       "Check in at cafés, gyms, and venues to climb the local leaderboard. Show up more — rank higher and earn the crown.",

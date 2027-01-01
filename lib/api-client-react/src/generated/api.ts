@@ -164,6 +164,7 @@ import type {
   MarkNotificationReadResult,
   MeetingHostRating,
   MyCommunityEventPlanChatsResponse,
+  MyMeetingReviewResponse,
   MyPendingCommunityEventWelcomeNotesResponse,
   NativeBranchApplicationInput,
   NativeBranchApplicationSubmitted,
@@ -177,6 +178,8 @@ import type {
   NotificationPrefsInput,
   PastHangoutsResponse,
   PastMeetingsResponse,
+  PeerReviewInput,
+  PeerReviewSubmitResult,
   PresenceRecord,
   PreviewNewVenueOutreach200,
   Profile,
@@ -341,6 +344,195 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getSubmitPeerReviewUrl = () => {
+
+
+
+
+  return `/api/reviews`
+}
+
+/**
+ * @summary Submit or edit a review after a verified real-life encounter
+ */
+export const submitPeerReview = async (peerReviewInput: PeerReviewInput, options?: Parameters<typeof customFetch>[1]): Promise<PeerReviewSubmitResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<PeerReviewSubmitResult>(getSubmitPeerReviewUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(peerReviewInput)
+  }
+);}
+
+
+
+
+
+export const getSubmitPeerReviewMutationKey = () => ['submitPeerReview'] as const;
+
+export const getSubmitPeerReviewMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitPeerReview>>, TError,SubmitPeerReviewMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof submitPeerReview>>, TError,SubmitPeerReviewMutationVariables, TContext> => {
+
+const mutationKey = getSubmitPeerReviewMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitPeerReview>>, SubmitPeerReviewMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  submitPeerReview(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SubmitPeerReviewMutationResult = NonNullable<Awaited<ReturnType<typeof submitPeerReview>>>
+    export type SubmitPeerReviewMutationBody = BodyType<PeerReviewInput>
+    export type SubmitPeerReviewMutationError = ErrorType<Error>
+    export type SubmitPeerReviewMutationVariables = {data: BodyType<PeerReviewInput>}
+
+    /**
+ * @summary Submit or edit a review after a verified real-life encounter
+ */
+export const useSubmitPeerReview = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitPeerReview>>, TError,SubmitPeerReviewMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof submitPeerReview>>,
+        TError,
+        SubmitPeerReviewMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSubmitPeerReviewMutationOptions(options), queryClient);
+    }
+
+export const getGetMyMeetingReviewUrl = (receiverUid: string,) => {
+
+
+
+
+  return `/api/meeting-reviews/${receiverUid}`
+}
+
+/**
+ * @summary Get the authenticated user's meeting review and eligibility
+ */
+export const getMyMeetingReview = async (receiverUid: string, options?: Parameters<typeof customFetch>[1]): Promise<MyMeetingReviewResponse> => {
+
+  return customFetch<MyMeetingReviewResponse>(getGetMyMeetingReviewUrl(receiverUid),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMyMeetingReviewQueryKey = (receiverUid: string,) => {
+    return [
+    `/api/meeting-reviews/${receiverUid}`
+    ] as const;
+    }
+
+
+export const getGetMyMeetingReviewQueryOptions = <TData = Awaited<ReturnType<typeof getMyMeetingReview>>, TError = ErrorType<Error>>(receiverUid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyMeetingReview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyMeetingReviewQueryKey(receiverUid);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyMeetingReview>>> = ({ signal }) => getMyMeetingReview(receiverUid, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: receiverUid !== null && receiverUid !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyMeetingReview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMyMeetingReviewQueryResult = NonNullable<Awaited<ReturnType<typeof getMyMeetingReview>>>
+export type GetMyMeetingReviewQueryError = ErrorType<Error>
+
+
+export function useGetMyMeetingReview<TData = Awaited<ReturnType<typeof getMyMeetingReview>>, TError = ErrorType<Error>>(
+ receiverUid: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyMeetingReview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyMeetingReview>>,
+          TError,
+          Awaited<ReturnType<typeof getMyMeetingReview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyMeetingReview<TData = Awaited<ReturnType<typeof getMyMeetingReview>>, TError = ErrorType<Error>>(
+ receiverUid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyMeetingReview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyMeetingReview>>,
+          TError,
+          Awaited<ReturnType<typeof getMyMeetingReview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyMeetingReview<TData = Awaited<ReturnType<typeof getMyMeetingReview>>, TError = ErrorType<Error>>(
+ receiverUid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyMeetingReview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get the authenticated user's meeting review and eligibility
+ */
+
+export function useGetMyMeetingReview<TData = Awaited<ReturnType<typeof getMyMeetingReview>>, TError = ErrorType<Error>>(
+ receiverUid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyMeetingReview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMyMeetingReviewQueryOptions(receiverUid,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListSavedPlacesUrl = () => {
 

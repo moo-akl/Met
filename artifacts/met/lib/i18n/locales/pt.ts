@@ -225,11 +225,11 @@ export const pt: LocaleTree = {
       "Sua pontuação se formará à medida que avaliações de encontros reais forem registradas.",
     trustInfoCalculationTitle: "Como é calculada?",
     trustInfoCalculation:
-      "Ela reflete avaliações de encontros reais e uma comparação de fotos aprovada e atual. Avaliações de pessoas com maior credibilidade na comunidade têm mais influência; editar uma avaliação substitui a versão anterior.",
+      "Ela se baseia em avaliações de encontros reais e em uma comparação de fotos aprovada e atual. Avaliações de pessoas mais confiáveis na comunidade contam mais. Você pode editar cada avaliação uma vez; a nova versão substitui a anterior.",
     trustInfoImproveTitle: "Como melhorar",
     trustInfoImprove:
       "Construa confiança com interações genuínas e respeitosas e avaliações cuidadosas de pessoas que conheceu. Mantenha suas fotos do Dating atualizadas; mudanças exigem uma nova comparação.",
-    trustInfoVerifiedReviews: "As avaliações só são aceitas após um encontro registrado e uma visita recente ao mesmo local.",
+    trustInfoVerifiedReviews: "Você só pode avaliar depois que a Met registrar o encontro e uma visita recente ao mesmo local.",
     locationDenied: "O acesso à localização está desativado. Ative-o para encontrar pessoas por perto.",
     setupTitle: "Configure seu perfil de encontros",
     setupBody: "Encontros são opcionais e apenas para adultos com 18 anos ou mais. Sua data de nascimento é privada.",
@@ -1035,7 +1035,7 @@ export const pt: LocaleTree = {
     getStarted: "Começar",
     slide1Title: "Descubra pessoas próximas",
     slide1Body:
-      "Met usa sua localização para encontrar outros por perto. Chega de desencontros.",
+      "Descubra pessoas por perto e escolha com quem deseja se conectar.",
     slide2Title: "Privado e seguro",
     slide2Body:
       "Nunca compartilhamos sua localização exata. Só seu ID de encontro é trocado localmente.",
@@ -1048,6 +1048,15 @@ export const pt: LocaleTree = {
     slide5Title: "Vá com confiança",
     slide5Body:
       "Explore lugares, ganhe recompensas ao fazer check-in e veja avaliações dos anfitriões antes de participar.",
+    slide6Title: "Encontros com confiança",
+    slide6Body:
+      "Conheça pessoas por perto, deem match quando o interesse for mútuo e construam confiança depois de se conhecerem pessoalmente.",
+    slide1Badge: "DESCOBERTA",
+    slide2Badge: "PRIVACIDADE",
+    slide3Badge: "SOCIAL",
+    slide4Badge: "PLANOS",
+    slide5Badge: "CONFIANÇA",
+    slide6Badge: "ENCONTROS",
     tapToChoose: "Toque para escolher",
     infoTitle: "Um nome e uma frase.",
     infoSub: "Mantenha a bio curta. Quanto mais curta, mais sincera parece.",
@@ -1935,6 +1944,14 @@ export const pt: LocaleTree = {
     blurb: "Sua avaliação honesta molda a reputação dos outros e recompensa interações de qualidade.",
     submit: "Enviar avaliação",
     submitted: "Avaliação enviada!",
+    editTitle: "Editar avaliação",
+    editAvailable: "Você pode editar esta avaliação uma vez. A nova versão substitui a anterior.",
+    editUsed: "Você já usou sua única edição.",
+    editReview: "Editar avaliação",
+    saveEdit: "Salvar alterações",
+    alreadySubmitted: "Você já avaliou este encontro.",
+    notEligible: "Você pode avaliar depois que a Met registrar o encontro e uma visita recente ao mesmo local.",
+    loadError: "Não foi possível carregar sua avaliação. Tente novamente.",
     communityStanding: "Pontuação de confiança",
     notEnoughReviews: "Avaliações insuficientes",
     tag_friendly: "Amigável",
@@ -2045,7 +2062,7 @@ export const pt: LocaleTree = {
   valueTour: {
     slide1Title: "Encontra quem cruzou o teu caminho",
     slide1Sub:
-      "O Met ouve discretamente em segundo plano. Qualquer pessoa próxima na app aparece — sem deslizar.",
+      "Encontre pessoas que cruzaram seu caminho ou deslize por perfis de namoro próximos.",
     slide2Title: "Anónimo até estarem prontos",
     slide2Sub:
       "O teu nome real e redes sociais ficam escondidos até ambos carregarem em Revelar. Tu controlas cada passo.",

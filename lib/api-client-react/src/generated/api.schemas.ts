@@ -5,6 +5,69 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type PeerReviewInputVibeTagsItem = typeof PeerReviewInputVibeTagsItem[keyof typeof PeerReviewInputVibeTagsItem];
+
+
+export const PeerReviewInputVibeTagsItem = {
+  kind: 'kind',
+  reliable: 'reliable',
+  open: 'open',
+  funny: 'funny',
+  professional: 'professional',
+} as const;
+
+export type PeerReviewInputContext = typeof PeerReviewInputContext[keyof typeof PeerReviewInputContext];
+
+
+export const PeerReviewInputContext = {
+  chat: 'chat',
+  meeting: 'meeting',
+} as const;
+
+export interface PeerReviewInput {
+  /** @minLength 1 */
+  receiverUid: string;
+  /**
+     * @minimum 1
+     * @maximum 5
+     */
+  starRating: number;
+  /** @maxItems 5 */
+  vibeTags?: PeerReviewInputVibeTagsItem[];
+  context?: PeerReviewInputContext;
+  edit?: boolean;
+}
+
+export interface PeerReviewSubmitResult {
+  recorded: boolean;
+  edited: boolean;
+  /**
+     * @minimum 0
+     * @maximum 1
+     */
+  editCount: number;
+}
+
+export interface MyMeetingReview {
+  /**
+     * @minimum 0
+     * @maximum 5
+     */
+  starRating: number;
+  vibeTags: string[];
+  /**
+     * @minimum 0
+     * @maximum 1
+     */
+  editCount: number;
+}
+
+export interface MyMeetingReviewResponse {
+  review: MyMeetingReview | null;
+  canSubmit: boolean;
+  canEdit: boolean;
+}
+
 export interface ConnectionInviteProfile {
   uid: string;
   displayName: string;

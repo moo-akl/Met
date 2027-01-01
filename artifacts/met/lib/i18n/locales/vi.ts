@@ -225,11 +225,11 @@ export const vi: LocaleTree = {
       "Điểm của bạn sẽ dần được hình thành khi có đánh giá từ những lần gặp gỡ thực tế.",
     trustInfoCalculationTitle: "Cách tính điểm",
     trustInfoCalculation:
-      "Điểm phản ánh đánh giá từ những lần gặp gỡ thực tế và kết quả so sánh ảnh được duyệt, còn hiệu lực. Đánh giá từ người có độ tin cậy cộng đồng cao hơn sẽ có ảnh hưởng lớn hơn; khi sửa đánh giá, nội dung mới thay thế bản cũ.",
+      "Điểm dựa trên đánh giá sau những lần gặp trực tiếp và kết quả so sánh ảnh đã duyệt, còn hiệu lực. Đánh giá từ người được cộng đồng tin cậy hơn có ảnh hưởng lớn hơn. Bạn có thể sửa mỗi đánh giá một lần; bản mới sẽ thay thế bản cũ.",
     trustInfoImproveTitle: "Cách cải thiện",
     trustInfoImprove:
       "Xây dựng niềm tin bằng cách tương tác chân thành, tôn trọng và nhận đánh giá có cân nhắc từ những người bạn đã gặp. Hãy giữ ảnh Hẹn hò luôn cập nhật; đổi ảnh sẽ cần so sánh lại.",
-    trustInfoVerifiedReviews: "Chỉ có thể đánh giá sau khi cuộc gặp được ghi nhận và bạn vừa ghé cùng một địa điểm.",
+    trustInfoVerifiedReviews: "Bạn chỉ có thể đánh giá sau khi Met ghi nhận cuộc gặp và cả hai vừa ghé cùng một địa điểm.",
     locationDenied: "Quyền truy cập vị trí đang tắt. Hãy bật để tìm người ở gần.",
     setupTitle: "Thiết lập hồ sơ hẹn hò",
     setupBody: "Hẹn hò là tùy chọn và chỉ dành cho người từ 18 tuổi. Ngày sinh của bạn luôn riêng tư.",
@@ -1035,7 +1035,7 @@ export const vi: LocaleTree = {
     getStarted: "Bắt đầu",
     slide1Title: "Khám phá người ở gần",
     slide1Body:
-      "Met dùng vị trí của bạn để tìm những người ở gần. Không còn lỡ duyên nữa.",
+      "Khám phá người ở gần và chọn người bạn muốn kết nối.",
     slide2Title: "Riêng tư & an toàn",
     slide2Body:
       "Chúng tôi không bao giờ chia sẻ vị trí chính xác. Chỉ ID gặp gỡ được trao đổi cục bộ.",
@@ -1048,6 +1048,15 @@ export const vi: LocaleTree = {
     slide5Title: "Tự tin tham gia",
     slide5Body:
       "Khám phá địa điểm, nhận phần thưởng khi check-in và xem đánh giá của chủ buổi gặp trước khi tham gia.",
+    slide6Title: "Hẹn hò đáng tin cậy",
+    slide6Body:
+      "Gặp gỡ người ở gần, kết nối khi cả hai cùng thích nhau và xây dựng niềm tin sau khi gặp trực tiếp.",
+    slide1Badge: "KHÁM PHÁ",
+    slide2Badge: "RIÊNG TƯ",
+    slide3Badge: "KẾT NỐI",
+    slide4Badge: "KẾ HOẠCH",
+    slide5Badge: "TIN CẬY",
+    slide6Badge: "HẸN HÒ",
     tapToChoose: "Chạm để chọn",
     infoTitle: "Một cái tên và một câu.",
     infoSub: "Hãy giữ phần giới thiệu ngắn. Càng ngắn, càng chân thật.",
@@ -1936,6 +1945,14 @@ export const vi: LocaleTree = {
     blurb: "Đánh giá trung thực của bạn định hình danh tiếng người khác và thưởng cho các tương tác chất lượng.",
     submit: "Gửi đánh giá",
     submitted: "Đã gửi đánh giá!",
+    editTitle: "Sửa đánh giá",
+    editAvailable: "Bạn có thể sửa đánh giá này một lần. Bản mới sẽ thay thế bản cũ.",
+    editUsed: "Bạn đã dùng lần sửa duy nhất.",
+    editReview: "Sửa đánh giá",
+    saveEdit: "Lưu thay đổi",
+    alreadySubmitted: "Bạn đã gửi đánh giá cho lần gặp này.",
+    notEligible: "Bạn có thể đánh giá sau khi Met ghi nhận cuộc gặp và cả hai vừa ghé cùng một địa điểm.",
+    loadError: "Không thể tải đánh giá. Hãy thử lại.",
     communityStanding: "Điểm tin cậy",
     notEnoughReviews: "Chưa đủ đánh giá",
     tag_friendly: "Thân thiện",
@@ -2046,7 +2063,7 @@ export const vi: LocaleTree = {
   valueTour: {
     slide1Title: "Tìm những người bạn đã gặp",
     slide1Sub:
-      "Met lắng nghe âm thầm ở chế độ nền. Bất kỳ ai gần đó cũng dùng ứng dụng sẽ hiện ra — không cần vuốt.",
+      "Tìm người bạn từng gặp hoặc vuốt xem hồ sơ hẹn hò ở gần.",
     slide2Title: "Ẩn danh cho đến khi cả hai sẵn sàng",
     slide2Sub:
       "Tên thật và mạng xã hội của bạn được ẩn cho đến khi cả hai chạm Tiết lộ. Bạn kiểm soát mọi bước.",

@@ -1704,6 +1704,7 @@ const ReviewBody = z.object({
   starRating: z.number().int().min(1).max(5),
   vibeTags: z.array(z.string().max(30)).max(5).optional().default([]),
   context: z.enum(["chat", "meeting"]).optional().default("chat"),
+  edit: z.boolean().optional().default(false),
 });
 
 // Co-location window — both users must have checked in to the same place
@@ -1716,6 +1717,130 @@ const CO_SESSION_DURATION_MS = 2 * 60 * 60 * 1000; // 2 h assumed session
 // Minimum cumulative interval overlap required to permit a review.
 const CO_MIN_OVERLAP_MS = 30 * 60 * 1000; // 30 min
 
+async function hasRecentCoLocation(
+  reviewerUid: string,
+  receiverUid: string,
+): Promise<boolean> {
+  const windowStart = new Date(Date.now() - CO_LOCATION_WINDOW_MS);
+  const reviewerCheckins = await db
+    .select({
+      placeId: hubCheckinsTable.placeId,
+      createdAt: hubCheckinsTable.createdAt,
+    })
+    .from(hubCheckinsTable)
+    .where(
+      and(
+        eq(hubCheckinsTable.userUid, reviewerUid),
+        gte(hubCheckinsTable.createdAt, windowStart),
+      ),
+    );
+  const reviewerPlaceIds = [...new Set(reviewerCheckins.map((row) => row.placeId))];
+  if (reviewerPlaceIds.length === 0) return false;
+
+  const receiverCheckins = await db
+    .select({
+      placeId: hubCheckinsTable.placeId,
+      createdAt: hubCheckinsTable.createdAt,
+    })
+    .from(hubCheckinsTable)
+    .where(
+      and(
+        eq(hubCheckinsTable.userUid, receiverUid),
+        gte(hubCheckinsTable.createdAt, windowStart),
+        inArray(hubCheckinsTable.placeId, reviewerPlaceIds),
+      ),
+    );
+  if (receiverCheckins.length === 0) return false;
+
+  type Interval = { start: number; end: number };
+  const reviewerByPlace = new Map<string, Interval[]>();
+  for (const checkin of reviewerCheckins) {
+    const start = checkin.createdAt.getTime();
+    const sessions = reviewerByPlace.get(checkin.placeId) ?? [];
+    sessions.push({ start, end: start + CO_SESSION_DURATION_MS });
+    reviewerByPlace.set(checkin.placeId, sessions);
+  }
+
+  let totalOverlapMs = 0;
+  for (const checkin of receiverCheckins) {
+    const receiverStart = checkin.createdAt.getTime();
+    const receiverEnd = receiverStart + CO_SESSION_DURATION_MS;
+    for (const reviewerSession of reviewerByPlace.get(checkin.placeId) ?? []) {
+      const overlapStart = Math.max(reviewerSession.start, receiverStart);
+      const overlapEnd = Math.min(reviewerSession.end, receiverEnd);
+      if (overlapEnd > overlapStart) {
+        totalOverlapMs += overlapEnd - overlapStart;
+      }
+    }
+  }
+  return totalOverlapMs >= CO_MIN_OVERLAP_MS;
+}
+
+router.get(
+  "/meeting-reviews/:receiverUid",
+  requireUid,
+  async (req, res): Promise<void> => {
+    const reviewerUid = req.uid!;
+    const { receiverUid } = req.params as { receiverUid: string };
+    if (reviewerUid === receiverUid) {
+      res.status(400).json({ message: "invalid_review_request" });
+      return;
+    }
+
+    try {
+      const encounterSnap = await adminDb()
+        .collection("users")
+        .doc(reviewerUid)
+        .collection("met_people")
+        .doc(receiverUid)
+        .get();
+      if (!encounterSnap.exists) {
+        res.status(403).json({ message: "encounter_required" });
+        return;
+      }
+    } catch (err) {
+      req.log.warn(
+        { err: (err as Error)?.message, reviewerUid, receiverUid },
+        "Firestore encounter check failed — denying review lookup",
+      );
+      res.status(403).json({ message: "encounter_required" });
+      return;
+    }
+
+    const [savedReview] = await db
+      .select({
+        starRating: reviewsTable.starRating,
+        vibeTags: reviewsTable.vibeTags,
+        editCount: reviewsTable.editCount,
+      })
+      .from(reviewsTable)
+      .where(
+        and(
+          eq(reviewsTable.reviewerUid, reviewerUid),
+          eq(reviewsTable.receiverUid, receiverUid),
+          eq(reviewsTable.context, "meeting"),
+        ),
+      )
+      .limit(1);
+
+    if (savedReview) {
+      res.json({
+        review: {
+          starRating: savedReview.starRating ?? 0,
+          vibeTags: savedReview.vibeTags ?? [],
+          editCount: savedReview.editCount,
+        },
+        canSubmit: false,
+        canEdit: savedReview.editCount < 1,
+      });
+      return;
+    }
+
+    const canSubmit = await hasRecentCoLocation(reviewerUid, receiverUid);
+    res.json({ review: null, canSubmit, canEdit: false });
+  },
+);
+
 router.post(
   "/reviews",
   requireUid,
@@ -1727,7 +1852,7 @@ router.post(
       res.status(400).json({ message: "starRating (1–5) and receiverUid are required" });
       return;
     }
-    const { receiverUid, starRating, vibeTags, context } = parsed.data;
+    const { receiverUid, starRating, vibeTags, context, edit } = parsed.data;
 
     if (reviewerUid === receiverUid) {
       res.status(400).json({ message: "Cannot review yourself" });
@@ -1769,11 +1894,41 @@ router.post(
       return;
     }
 
+    let existingMeetingReview: { editCount: number } | undefined;
+    if (context === "meeting") {
+      [existingMeetingReview] = await db
+        .select({ editCount: reviewsTable.editCount })
+        .from(reviewsTable)
+        .where(
+          and(
+            eq(reviewsTable.reviewerUid, reviewerUid),
+            eq(reviewsTable.receiverUid, receiverUid),
+            eq(reviewsTable.context, "meeting"),
+          ),
+        )
+        .limit(1);
+
+      if (edit && !existingMeetingReview) {
+        res.status(409).json({ message: "meeting_review_not_found" });
+        return;
+      }
+      if (edit && existingMeetingReview.editCount >= 1) {
+        res.status(409).json({ message: "meeting_review_edit_limit_reached" });
+        return;
+      }
+      if (!edit && existingMeetingReview) {
+        res.status(409).json({ message: "meeting_review_already_submitted" });
+        return;
+      }
+    }
+
     // Sanitise vibeTags — only allow known tag values
     const sanitisedVibeTags = vibeTags.filter((t) => ALLOWED_VIBE_TAGS.has(t));
 
     // ---------------------------------------------------------------------------
-    // Co-location validation — strictly enforced, no fail-open.
+    // First meeting reviews and chat reviews require current co-location.
+    // A one-time meeting-review edit relies on the already-saved eligible
+    // review and recorded encounter, so users can make that edit later.
     //
     // Requires that the reviewer and receiver have a cumulative session overlap
     // of at least CO_MIN_OVERLAP_MS (30 min) at the same place_id within the
@@ -1783,85 +1938,7 @@ router.post(
     // as a session of length CO_SESSION_DURATION_MS starting at createdAt.
     // Interval intersections are computed in memory from the fetched rows.
     // ---------------------------------------------------------------------------
-    const windowStart = new Date(Date.now() - CO_LOCATION_WINDOW_MS);
-
-    // 1. Fetch reviewer's check-ins with timestamps within the window.
-    const reviewerCheckins = await db
-      .select({
-        placeId: hubCheckinsTable.placeId,
-        createdAt: hubCheckinsTable.createdAt,
-      })
-      .from(hubCheckinsTable)
-      .where(
-        and(
-          eq(hubCheckinsTable.userUid, reviewerUid),
-          gte(hubCheckinsTable.createdAt, windowStart),
-        ),
-      );
-    const reviewerPlaceIds = [...new Set(reviewerCheckins.map((r) => r.placeId))];
-
-    // 2. Reviewer must have at least one recent check-in.
-    if (reviewerPlaceIds.length === 0) {
-      res.status(403).json({
-        message: "co_location_required",
-        detail: "You can only review someone you were at the same place as recently.",
-      });
-      return;
-    }
-
-    // 3. Fetch receiver's check-ins at the same venue(s) within the window.
-    const receiverCheckins = await db
-      .select({
-        placeId: hubCheckinsTable.placeId,
-        createdAt: hubCheckinsTable.createdAt,
-      })
-      .from(hubCheckinsTable)
-      .where(
-        and(
-          eq(hubCheckinsTable.userUid, receiverUid),
-          gte(hubCheckinsTable.createdAt, windowStart),
-          inArray(hubCheckinsTable.placeId, reviewerPlaceIds),
-        ),
-      );
-
-    if (receiverCheckins.length === 0) {
-      res.status(403).json({
-        message: "co_location_required",
-        detail: "You can only review someone you were at the same place as recently.",
-      });
-      return;
-    }
-
-    // 4. Build [start, end) session intervals per place for the reviewer.
-    type Interval = { start: number; end: number };
-    const reviewerByPlace = new Map<string, Interval[]>();
-    for (const rc of reviewerCheckins) {
-      const start = rc.createdAt.getTime();
-      const list = reviewerByPlace.get(rc.placeId) ?? [];
-      list.push({ start, end: start + CO_SESSION_DURATION_MS });
-      reviewerByPlace.set(rc.placeId, list);
-    }
-
-    // 5. Compute cumulative overlap across all shared venues.
-    //    Each (reviewer session, receiver session) pair contributes the length
-    //    of their intersection, capped so double-counted segments don't inflate
-    //    the total beyond what a real visit could produce.
-    let totalOverlapMs = 0;
-    for (const rv of receiverCheckins) {
-      const reviewerIntervals = reviewerByPlace.get(rv.placeId) ?? [];
-      const rvStart = rv.createdAt.getTime();
-      const rvEnd = rvStart + CO_SESSION_DURATION_MS;
-      for (const ri of reviewerIntervals) {
-        const overlapStart = Math.max(ri.start, rvStart);
-        const overlapEnd = Math.min(ri.end, rvEnd);
-        if (overlapEnd > overlapStart) {
-          totalOverlapMs += overlapEnd - overlapStart;
-        }
-      }
-    }
-
-    // 6. Enforce the minimum co-presence threshold.
-    if (totalOverlapMs < CO_MIN_OVERLAP_MS) {
+    if (!(context === "meeting" && edit) && !(await hasRecentCoLocation(reviewerUid, receiverUid))) {
       res.status(403).json({
         message: "co_location_required",
         detail: "You can only review someone you were at the same place as recently.",
@@ -1881,36 +1958,78 @@ router.post(
     const reviewerTrustScore = reviewerStats?.trustScore ?? 100;
 
     // ---------------------------------------------------------------------------
-    // Upsert the review row
+    // Meeting reviews have a one-create / one-edit lifecycle. The conditional
+    // update is atomic so simultaneous edit requests cannot exceed the limit.
     // ---------------------------------------------------------------------------
-    try {
-      await db.insert(reviewsTable).values({
-        reviewerUid,
-        receiverUid,
-        context,
-        starRating,
-        reviewerTrustScore,
-        vibeTags: sanitisedVibeTags,
-      });
-    } catch (err: unknown) {
-      const msg = (err as { message?: string })?.message ?? "";
-      if (msg.includes("reviews_reviewer_receiver_context_uniq")) {
-        await db
-          .update(reviewsTable)
-          .set({
-            starRating,
-            reviewerTrustScore,
-            vibeTags: sanitisedVibeTags,
-          })
-          .where(
-            and(
-              eq(reviewsTable.reviewerUid, reviewerUid),
-              eq(reviewsTable.receiverUid, receiverUid),
-              eq(reviewsTable.context, context),
-            ),
-          );
-      } else {
-        throw err;
+    if (context === "meeting" && edit) {
+      const updated = await db
+        .update(reviewsTable)
+        .set({
+          starRating,
+          reviewerTrustScore,
+          vibeTags: sanitisedVibeTags,
+          editCount: sql`${reviewsTable.editCount} + 1`,
+        })
+        .where(
+          and(
+            eq(reviewsTable.reviewerUid, reviewerUid),
+            eq(reviewsTable.receiverUid, receiverUid),
+            eq(reviewsTable.context, "meeting"),
+            eq(reviewsTable.editCount, 0),
+          ),
+        )
+        .returning({ id: reviewsTable.id });
+      if (updated.length === 0) {
+        res.status(409).json({ message: "meeting_review_edit_limit_reached" });
+        return;
+      }
+    } else if (context === "meeting") {
+      const inserted = await db
+        .insert(reviewsTable)
+        .values({
+          reviewerUid,
+          receiverUid,
+          context,
+          starRating,
+          reviewerTrustScore,
+          vibeTags: sanitisedVibeTags,
+        })
+        .onConflictDoNothing()
+        .returning({ id: reviewsTable.id });
+      if (inserted.length === 0) {
+        res.status(409).json({ message: "meeting_review_already_submitted" });
+        return;
+      }
+    } else {
+      try {
+        await db.insert(reviewsTable).values({
+          reviewerUid,
+          receiverUid,
+          context,
+          starRating,
+          reviewerTrustScore,
+          vibeTags: sanitisedVibeTags,
+        });
+      } catch (err: unknown) {
+        const msg = (err as { message?: string })?.message ?? "";
+        if (msg.includes("reviews_reviewer_receiver_context_uniq")) {
+          await db
+            .update(reviewsTable)
+            .set({
+              starRating,
+              reviewerTrustScore,
+              vibeTags: sanitisedVibeTags,
+            })
+            .where(
+              and(
+                eq(reviewsTable.reviewerUid, reviewerUid),
+                eq(reviewsTable.receiverUid, receiverUid),
+                eq(reviewsTable.context, context),
+              ),
+            );
+        } else {
+          throw err;
+        }
       }
     }
 
@@ -1918,7 +2037,11 @@ router.post(
     // so the same logic runs when a connection is removed via /connections/remove).
     await recalcUserRating(receiverUid);
 
-    res.json({ recorded: true });
+    res.json({
+      recorded: true,
+      edited: context === "meeting" && edit,
+      editCount: context === "meeting" && edit ? 1 : 0,
+    });
   },
 );
 

@@ -9,6 +9,34 @@ export const DATING_CANDIDATES_QUERY_KEY = ["datingCandidates"] as const;
 export const DATING_LIKES_QUERY_KEY = ["datingLikes"] as const;
 export const DATING_RECENT_PASSES_QUERY_KEY = ["datingRecentPasses"] as const;
 
+export function withoutPendingDatingCandidates<T extends { uid: string }>(
+  candidates: T[],
+  pendingUids: ReadonlySet<string>,
+): T[] {
+  return candidates.filter((candidate) => !pendingUids.has(candidate.uid));
+}
+
+export function updateDatingCandidateCache(
+  queryClient: QueryClient,
+  source: "discovery" | "likes",
+  candidate: DatingCandidate,
+  action: "remove" | "restore",
+): void {
+  const queryKey =
+    source === "likes" ? DATING_LIKES_QUERY_KEY : DATING_CANDIDATES_QUERY_KEY;
+  queryClient.setQueriesData<DatingCandidate[]>(
+    { queryKey },
+    (current) => {
+      if (!current) return current;
+      if (action === "remove") {
+        return current.filter((item) => item.uid !== candidate.uid);
+      }
+      if (current.some((item) => item.uid === candidate.uid)) return current;
+      return [candidate, ...current];
+    },
+  );
+}
+
 export function clearDatingLikesCache(queryClient: QueryClient): void {
   queryClient.removeQueries({ queryKey: DATING_LIKES_QUERY_KEY });
 }

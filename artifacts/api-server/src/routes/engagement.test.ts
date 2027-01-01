@@ -45,7 +45,11 @@ const dbMocks = vi.hoisted(() => {
 
 vi.mock("@workspace/db", () => ({
   db: dbMocks.chain,
-  hubCheckinsTable: {},
+  hubCheckinsTable: {
+    userUid: "col:hub_user_uid",
+    placeId: "col:hub_place_id",
+    createdAt: "col:hub_created_at",
+  },
   venueOwnerProfilesTable: {},
   venueQrVerificationsTable: {},
   // Provide column stubs for userStatsTable so that assertions on
@@ -57,7 +61,16 @@ vi.mock("@workspace/db", () => ({
     updatedAt: "col:updated_at",
   },
   profileViewsTable: {},
-  reviewsTable: {},
+  reviewsTable: {
+    id: "col:review_id",
+    reviewerUid: "col:reviewer_uid",
+    receiverUid: "col:receiver_uid",
+    context: "col:review_context",
+    starRating: "col:star_rating",
+    vibeTags: "col:vibe_tags",
+    reviewerTrustScore: "col:reviewer_trust_score",
+    editCount: "col:edit_count",
+  },
   profilesTable: {},
   monthlyChampionsTable: {},
   trophiesTable: {},
@@ -362,9 +375,11 @@ describe("POST /api/reviews — Firestore encounter guard", () => {
 
   it("accepts a meeting review only after encounter and overlapping check-ins", async () => {
     adminDbMocks.getMock.mockResolvedValueOnce({ exists: true });
+    dbMocks.chain.returning.mockResolvedValueOnce([{ id: 1 }]);
     const reviewerTime = new Date(Date.now() - 60 * 60 * 1000);
     const receiverTime = new Date(Date.now() - 55 * 60 * 1000);
     dbMocks.chain.where
+      .mockImplementationOnce(() => dbMocks.chain)
       .mockResolvedValueOnce([{ placeId: "venue-1", createdAt: reviewerTime }])
       .mockResolvedValueOnce([{ placeId: "venue-1", createdAt: receiverTime }]);
 
@@ -374,7 +389,11 @@ describe("POST /api/reviews — Firestore encounter guard", () => {
       .send(reviewBody({ context: "meeting" }));
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ recorded: true });
+    expect(res.body).toEqual({
+      recorded: true,
+      edited: false,
+      editCount: 0,
+    });
     expect(dbMocks.chain.values).toHaveBeenCalledWith({
       reviewerUid: "alice",
       receiverUid: "receiver-uid",
@@ -382,6 +401,88 @@ describe("POST /api/reviews — Firestore encounter guard", () => {
       starRating: 5,
       reviewerTrustScore: 100,
       vibeTags: ["kind"],
+    });
+  });
+
+  it("rejects a second meeting review instead of replacing the first", async () => {
+    adminDbMocks.getMock.mockResolvedValueOnce({ exists: true });
+    dbMocks.chain.limit.mockResolvedValueOnce([{ editCount: 0 }]);
+
+    const res = await request(app)
+      .post("/api/reviews")
+      .set("Authorization", AUTH_HEADER)
+      .send(reviewBody({ context: "meeting" }));
+
+    expect(res.status).toBe(409);
+    expect(res.body.message).toBe("meeting_review_already_submitted");
+    expect(dbMocks.chain.insert).not.toHaveBeenCalled();
+  });
+
+  it("allows one later edit without a new venue visit", async () => {
+    adminDbMocks.getMock.mockResolvedValueOnce({ exists: true });
+    dbMocks.chain.limit
+      .mockResolvedValueOnce([{ editCount: 0 }])
+      .mockResolvedValueOnce([{ trustScore: 125 }]);
+    dbMocks.chain.returning.mockResolvedValueOnce([{ id: 1 }]);
+
+    const res = await request(app)
+      .post("/api/reviews")
+      .set("Authorization", AUTH_HEADER)
+      .send(
+        reviewBody({
+          context: "meeting",
+          edit: true,
+          starRating: 4,
+          vibeTags: ["reliable"],
+        }),
+      );
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      recorded: true,
+      edited: true,
+      editCount: 1,
+    });
+    expect(dbMocks.chain.update).toHaveBeenCalled();
+    expect(dbMocks.chain.set).toHaveBeenCalledWith(
+      expect.objectContaining({
+        starRating: 4,
+        vibeTags: ["reliable"],
+      }),
+    );
+  });
+
+  it("blocks all edits after the single allowed meeting-review edit", async () => {
+    adminDbMocks.getMock.mockResolvedValueOnce({ exists: true });
+    dbMocks.chain.limit.mockResolvedValueOnce([{ editCount: 1 }]);
+
+    const res = await request(app)
+      .post("/api/reviews")
+      .set("Authorization", AUTH_HEADER)
+      .send(reviewBody({ context: "meeting", edit: true }));
+
+    expect(res.status).toBe(409);
+    expect(res.body.message).toBe("meeting_review_edit_limit_reached");
+    expect(dbMocks.chain.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("GET /api/meeting-reviews/:receiverUid", () => {
+  it("returns only the caller's saved review and edit availability", async () => {
+    adminDbMocks.getMock.mockResolvedValueOnce({ exists: true });
+    dbMocks.chain.limit.mockResolvedValueOnce([
+      { starRating: 4, vibeTags: ["kind"], editCount: 1 },
+    ]);
+
+    const res = await request(app)
+      .get("/api/meeting-reviews/receiver-uid")
+      .set("Authorization", AUTH_HEADER);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      review: { starRating: 4, vibeTags: ["kind"], editCount: 1 },
+      canSubmit: false,
+      canEdit: false,
     });
   });
 });

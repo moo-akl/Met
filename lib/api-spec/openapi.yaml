@@ -25,6 +25,68 @@ tags:
   - name: networks
     description: Community networks (university, work, neighborhood, custom)
 paths:
+  /reviews:
+    post:
+      operationId: submitPeerReview
+      summary: Submit or edit a review after a verified real-life encounter
+      security:
+        - MetUid: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PeerReviewInput"
+      responses:
+        "200":
+          description: Review saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PeerReviewSubmitResult"
+        "400":
+          description: Invalid review
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          description: A recorded encounter or recent shared visit is required
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Review already exists or its one edit was used
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /meeting-reviews/{receiverUid}:
+    get:
+      operationId: getMyMeetingReview
+      summary: Get the authenticated user's meeting review and eligibility
+      security:
+        - MetUid: []
+      parameters:
+        - name: receiverUid
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: The user's saved review or current review eligibility
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyMeetingReviewResponse"
+        "400":
+          description: Invalid review lookup
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          description: No recorded encounter with this person
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
   /saved-places:
     get:
       operationId: listSavedPlaces
@@ -7084,6 +7146,52 @@ components:
       name: met_venue_admin
       description: Signed Venue Admin session cookie
   schemas:
+    PeerReviewInput:
+      type: object
+      additionalProperties: false
+      required: [receiverUid, starRating]
+      properties:
+        receiverUid: { type: string, minLength: 1 }
+        starRating: { type: integer, minimum: 1, maximum: 5 }
+        vibeTags:
+          type: array
+          maxItems: 5
+          items:
+            type: string
+            enum: [kind, reliable, open, funny, professional]
+        context:
+          type: string
+          enum: [chat, meeting]
+          default: chat
+        edit:
+          type: boolean
+          default: false
+    PeerReviewSubmitResult:
+      type: object
+      required: [recorded, edited, editCount]
+      properties:
+        recorded: { type: boolean }
+        edited: { type: boolean }
+        editCount: { type: integer, minimum: 0, maximum: 1 }
+    MyMeetingReview:
+      type: object
+      required: [starRating, vibeTags, editCount]
+      properties:
+        starRating: { type: integer, minimum: 0, maximum: 5 }
+        vibeTags:
+          type: array
+          items: { type: string }
+        editCount: { type: integer, minimum: 0, maximum: 1 }
+    MyMeetingReviewResponse:
+      type: object
+      required: [review, canSubmit, canEdit]
+      properties:
+        review:
+          oneOf:
+            - $ref: "#/components/schemas/MyMeetingReview"
+            - type: "null"
+        canSubmit: { type: boolean }
+        canEdit: { type: boolean }
     ConnectionInviteProfile:
       type: object
       required: [uid, displayName, photoUrl]

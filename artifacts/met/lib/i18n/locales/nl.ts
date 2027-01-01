@@ -225,11 +225,11 @@ export const nl: LocaleTree = {
       "Je score groeit naarmate beoordelingen van echte ontmoetingen worden vastgelegd.",
     trustInfoCalculationTitle: "Hoe wordt de score berekend?",
     trustInfoCalculation:
-      "De score weerspiegelt beoordelingen van echte ontmoetingen en een goedgekeurde, actuele fotovergelijking. Beoordelingen van mensen met meer communityvertrouwen wegen zwaarder; een bewerkte beoordeling vervangt de eerdere versie.",
+      "De score is gebaseerd op beoordelingen van echte ontmoetingen en een goedgekeurde, recente fotovergelijking. Beoordelingen van mensen die de community meer vertrouwt tellen zwaarder. Je kunt elke beoordeling één keer aanpassen; de nieuwe versie vervangt de oude.",
     trustInfoImproveTitle: "Zo verbeter je de score",
     trustInfoImprove:
       "Bouw vertrouwen op met oprechte, respectvolle interacties en zorgvuldige beoordelingen van mensen die je hebt ontmoet. Houd je Datingfoto's actueel; wijzigingen vereisen een nieuwe vergelijking.",
-    trustInfoVerifiedReviews: "Beoordelingen zijn alleen mogelijk na een geregistreerde ontmoeting en een recent bezoek aan dezelfde locatie.",
+    trustInfoVerifiedReviews: "Je kunt pas beoordelen nadat Met jullie ontmoeting heeft vastgelegd en jullie onlangs dezelfde plek hebben bezocht.",
     locationDenied: "Locatietoegang staat uit. Zet deze aan om mensen in de buurt te vinden.",
     setupTitle: "Stel je datingprofiel in",
     setupBody: "Dating is optioneel en alleen voor volwassenen vanaf 18 jaar. Je geboortedatum blijft privé.",
@@ -1035,7 +1035,7 @@ export const nl: LocaleTree = {
     getStarted: "Beginnen",
     slide1Title: "Ontdek mensen in de buurt",
     slide1Body:
-      "Met gebruikt je locatie om anderen in de buurt te vinden. Geen gemiste ontmoetingen meer.",
+      "Ontdek mensen in de buurt en kies met wie je contact wilt maken.",
     slide2Title: "Privé & veilig",
     slide2Body:
       "We delen nooit je exacte locatie. Alleen je ontmoetings-ID wordt lokaal uitgewisseld.",
@@ -1048,6 +1048,15 @@ export const nl: LocaleTree = {
     slide5Title: "Ga met vertrouwen op pad",
     slide5Body:
       "Ontdek locaties, verdien beloningen met check-ins en bekijk beoordelingen van hosts voordat je meedoet.",
+    slide6Title: "Daten met vertrouwen",
+    slide6Body:
+      "Ontmoet mensen in de buurt, match als jullie elkaar allebei leuk vinden en bouw vertrouwen op na een ontmoeting in het echt.",
+    slide1Badge: "ONTDEKKEN",
+    slide2Badge: "PRIVACY",
+    slide3Badge: "SOCIAAL",
+    slide4Badge: "PLANNEN",
+    slide5Badge: "VERTROUWEN",
+    slide6Badge: "DATING",
     tapToChoose: "Tik om te kiezen",
     infoTitle: "Een naam en een zin.",
     infoSub: "Houd je bio kort. Hoe korter, hoe oprechter.",
@@ -1937,6 +1946,14 @@ export const nl: LocaleTree = {
     blurb: "Je eerlijke beoordeling bepaalt andermans reputatie en beloont kwaliteitsvolle interacties.",
     submit: "Beoordeling insturen",
     submitted: "Beoordeling ingediend!",
+    editTitle: "Beoordeling aanpassen",
+    editAvailable: "Je kunt deze beoordeling één keer aanpassen. De nieuwe versie vervangt de oude.",
+    editUsed: "Je hebt je enige wijziging al gebruikt.",
+    editReview: "Beoordeling aanpassen",
+    saveEdit: "Wijzigingen opslaan",
+    alreadySubmitted: "Je hebt deze ontmoeting al beoordeeld.",
+    notEligible: "Je kunt beoordelen nadat Met jullie ontmoeting heeft vastgelegd en jullie onlangs dezelfde plek hebben bezocht.",
+    loadError: "Je beoordeling kon niet worden geladen. Probeer het opnieuw.",
     communityStanding: "Vertrouwensscore",
     notEnoughReviews: "Nog niet genoeg beoordelingen",
     tag_friendly: "Vriendelijk",
@@ -2047,7 +2064,7 @@ export const nl: LocaleTree = {
   valueTour: {
     slide1Title: "Vind mensen die je bent tegengekomen",
     slide1Sub:
-      "Met luistert stil op de achtergrond. Iedereen in de buurt die ook de app gebruikt, verschijnt — zonder swipen.",
+      "Vind mensen die je bent tegengekomen of swipe door datingprofielen in de buurt.",
     slide2Title: "Anoniem totdat jullie allebei klaar zijn",
     slide2Sub:
       "Je echte naam en socials blijven verborgen totdat jullie allebei op Onthul drukken. Jij behoudt de controle bij elke stap.",

@@ -20,6 +20,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Location from "expo-location";
 import { LinearGradient } from "expo-linear-gradient";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import {
   Stack,
   useFocusEffect,
@@ -31,10 +32,8 @@ import {
   AppState,
   ActivityIndicator,
   Alert,
-  Animated,
   Linking,
   Modal,
-  PanResponder,
   Platform,
   Pressable,
   ScrollView,
@@ -46,6 +45,14 @@ import {
 } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
+import Reanimated from "react-native-reanimated";
 
 import { Avatar } from "@/components/Avatar";
 import { AppHeader } from "@/components/AppHeader";
@@ -69,6 +76,8 @@ import {
   DATING_RECENT_PASSES_QUERY_KEY,
   clearDatingLikesCache,
   refreshDatingQueries,
+  updateDatingCandidateCache,
+  withoutPendingDatingCandidates,
 } from "@/lib/datingQueries";
 
 const DATING_PASS_UNDO_WINDOW_MS = 10 * 60_000;
@@ -113,6 +122,7 @@ function DatingScreen() {
   const [reportDetails, setReportDetails] = useState("");
   const [isSubmittingReport, setIsSubmittingReport] = useState(false);
   const [isSubmittingSwipe, setIsSubmittingSwipe] = useState(false);
+  const [pendingSwipeIds, setPendingSwipeIds] = useState<Set<string>>(new Set());
   const [showMissedMatch, setShowMissedMatch] = useState(false);
   const [lastPassedCandidate, setLastPassedCandidate] = useState<{
     candidate: DatingCandidate;
@@ -121,6 +131,8 @@ function DatingScreen() {
   const [isUndoingPass, setIsUndoingPass] = useState(false);
   const autoLocationAttemptedRef = useRef(false);
   const locationInFlightRef = useRef(false);
+  const pendingSwipeIdsRef = useRef<Set<string>>(new Set());
+  const pendingLikeCountRef = useRef(0);
   const handledNotificationRouteRef = useRef<string | null>(null);
   const datingSetupAttemptedUidRef = useRef<string | null>(null);
 
@@ -267,7 +279,11 @@ function DatingScreen() {
       coords?.lat,
       coords?.lng,
     ],
-    queryFn: () => getDatingCandidates({ lat: coords!.lat, lng: coords!.lng }),
+    queryFn: async () =>
+      withoutPendingDatingCandidates(
+        await getDatingCandidates({ lat: coords!.lat, lng: coords!.lng }),
+        pendingSwipeIdsRef.current,
+      ),
     enabled: !!datingProfile?.isActive && !!coords && !!authedUid,
     staleTime: 60_000,
   });
@@ -390,51 +406,76 @@ function DatingScreen() {
   );
 
   const submitSwipe = useCallback(
-    async (candidate: DatingCandidate, direction: "like" | "pass") => {
-      if (isSubmittingSwipe) return;
-      if (
-        direction === "like" &&
-        isDatingLikeLimitReached(
-          datingProfile?.tier,
-          datingProfile?.likesRemaining,
-        )
-      ) {
-        showLikeLimit();
-        return;
+    async (
+      candidate: DatingCandidate,
+      direction: "like" | "pass",
+      source: "discovery" | "likes" = "discovery",
+    ) => {
+      if (pendingSwipeIdsRef.current.has(candidate.uid)) return;
+      let reservedLike = false;
+      if (direction === "like") {
+        const remaining =
+          typeof datingProfile?.likesRemaining === "number"
+            ? Math.max(
+                0,
+                datingProfile.likesRemaining - pendingLikeCountRef.current,
+              )
+            : datingProfile?.likesRemaining;
+        if (isDatingLikeLimitReached(datingProfile?.tier, remaining)) {
+          showLikeLimit();
+          return;
+        }
+        pendingLikeCountRef.current += 1;
+        reservedLike = true;
       }
+
+      const nextPending = new Set(pendingSwipeIdsRef.current);
+      nextPending.add(candidate.uid);
+      pendingSwipeIdsRef.current = nextPending;
+      setPendingSwipeIds(nextPending);
       setIsSubmittingSwipe(true);
+      updateDatingCandidateCache(queryClient, source, candidate, "remove");
       const swipeStartedAt = Date.now();
       try {
         const result = await swipeDatingCandidate({
           targetUid: candidate.uid,
           direction,
         });
-        setShowMissedMatch(direction === "pass");
-        setLastPassedCandidate(
-          direction === "pass"
-            ? {
-                candidate,
-                expiresAt: swipeStartedAt + DATING_PASS_UNDO_WINDOW_MS,
-              }
-            : null,
-        );
-        await Promise.all([
-          candidatesQuery.refetch(),
-          queryClient.invalidateQueries({ queryKey: DATING_LIKES_QUERY_KEY }),
+        if (direction === "pass") {
+          setShowMissedMatch(true);
+          setLastPassedCandidate({
+            candidate,
+            expiresAt: swipeStartedAt + DATING_PASS_UNDO_WINDOW_MS,
+          });
+        }
+        void Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: DATING_CANDIDATES_QUERY_KEY,
+          }),
+          queryClient.invalidateQueries({
+            queryKey: DATING_LIKES_QUERY_KEY,
+          }),
           queryClient.invalidateQueries({
             queryKey: DATING_RECENT_PASSES_QUERY_KEY,
           }),
           direction === "like"
             ? profileQuery.refetch()
             : Promise.resolve(undefined),
-        ]);
-        if (result.matched) {
-          await queryClient.invalidateQueries({
-            queryKey: getGetDatingMatchesQueryKey(),
-          });
-          if (direction === "like") setMatchedCandidate(candidate);
+          result.matched
+            ? queryClient.invalidateQueries({
+                queryKey: getGetDatingMatchesQueryKey(),
+              })
+            : Promise.resolve(undefined),
+        ]).catch(() => {});
+        if (result.matched && direction === "like") {
+          setMatchedCandidate(candidate);
         }
       } catch {
+        updateDatingCandidateCache(queryClient, source, candidate, "restore");
+        if (direction === "pass") {
+          setLastPassedCandidate(null);
+          setShowMissedMatch(false);
+        }
         if (direction === "like") {
           const latestProfile = await profileQuery.refetch();
           if (
@@ -447,15 +488,28 @@ function DatingScreen() {
             return;
           }
         }
-        await refreshDatingQueries(queryClient, { profile: true });
+        void queryClient.invalidateQueries({
+          queryKey:
+            source === "likes"
+              ? DATING_LIKES_QUERY_KEY
+              : DATING_CANDIDATES_QUERY_KEY,
+        });
         Alert.alert(t("common.error"), t("common.tryAgain"));
       } finally {
-        setIsSubmittingSwipe(false);
+        if (reservedLike) {
+          pendingLikeCountRef.current = Math.max(
+            0,
+            pendingLikeCountRef.current - 1,
+          );
+        }
+        const remainingPending = new Set(pendingSwipeIdsRef.current);
+        remainingPending.delete(candidate.uid);
+        pendingSwipeIdsRef.current = remainingPending;
+        setPendingSwipeIds(remainingPending);
+        setIsSubmittingSwipe(remainingPending.size > 0);
       }
     },
     [
-      isSubmittingSwipe,
-      candidatesQuery,
       datingProfile,
       profileQuery,
       queryClient,
@@ -851,7 +905,7 @@ function DatingScreen() {
                   onBlock={() => handleBlock(currentCandidate)}
                   onReport={() => handleReport(currentCandidate)}
                   onOpenProfile={() => setProfilePreviewCandidate(currentCandidate)}
-                  disabled={isSubmittingSwipe}
+                  disabled={pendingSwipeIds.has(currentCandidate.uid)}
                 />
               ) : (
                 <View style={[styles.cardPlaceholder, { borderColor: colors.border }]}>
@@ -922,30 +976,30 @@ function DatingScreen() {
         >
           <Pressable
             onPress={() => void submitSwipe(currentCandidate, "pass")}
-            disabled={isSubmittingSwipe}
+            disabled={pendingSwipeIds.has(currentCandidate.uid)}
             accessibilityRole="button"
             accessibilityLabel={t("dating.pass")}
-            accessibilityState={{ disabled: isSubmittingSwipe }}
+            accessibilityState={{ disabled: pendingSwipeIds.has(currentCandidate.uid) }}
             testID="dating-discovery-pass"
             hitSlop={14}
             style={({ pressed }) => [
               styles.discoveryAction,
-              { opacity: isSubmittingSwipe || pressed ? 0.55 : 1 },
+              { opacity: pendingSwipeIds.has(currentCandidate.uid) || pressed ? 0.55 : 1 },
             ]}
           >
             <Feather name="x" size={34} color={colors.destructive} />
           </Pressable>
           <Pressable
             onPress={() => void submitSwipe(currentCandidate, "like")}
-            disabled={isSubmittingSwipe}
+            disabled={pendingSwipeIds.has(currentCandidate.uid)}
             accessibilityRole="button"
             accessibilityLabel={t("dating.like")}
-            accessibilityState={{ disabled: isSubmittingSwipe }}
+            accessibilityState={{ disabled: pendingSwipeIds.has(currentCandidate.uid) }}
             testID="dating-discovery-like"
             hitSlop={14}
             style={({ pressed }) => [
               styles.discoveryAction,
-              { opacity: isSubmittingSwipe || pressed ? 0.55 : 1 },
+              { opacity: pendingSwipeIds.has(currentCandidate.uid) || pressed ? 0.55 : 1 },
             ]}
           >
             <Feather name="heart" size={30} color={colors.primary} />
@@ -1020,8 +1074,8 @@ function DatingScreen() {
                     disabled={isSubmittingSwipe}
                     colors={colors}
                     t={t}
-                    onLike={(candidate) => void submitSwipe(candidate, "like")}
-                    onPass={(candidate) => void submitSwipe(candidate, "pass")}
+                    onLike={(candidate) => void submitSwipe(candidate, "like", "likes")}
+                    onPass={(candidate) => void submitSwipe(candidate, "pass", "likes")}
                     onRetry={() => void likesYouQuery.refetch()}
                   />
                 ) : (
@@ -1073,7 +1127,7 @@ function DatingScreen() {
           t={t}
           topInset={insets.top}
           bottomInset={insets.bottom}
-          disabled={isSubmittingSwipe}
+          disabled={pendingSwipeIds.has(profilePreviewCandidate.uid)}
           onClose={() => setProfilePreviewCandidate(null)}
           onSwipe={(direction) => {
             const candidate = profilePreviewCandidate;
@@ -1143,9 +1197,8 @@ function CandidateCard({
   onOpenProfile: () => void;
   disabled: boolean;
 }) {
-  const pan = useRef(new Animated.ValueXY()).current;
-  const disabledRef = useRef(disabled);
-  disabledRef.current = disabled;
+  const translateX = useSharedValue(0);
+  const translateY = useSharedValue(0);
   const photoUrls =
     candidate.photoUrls?.length > 0
       ? candidate.photoUrls
@@ -1155,48 +1208,53 @@ function CandidateCard({
   const onSwipeRef = useRef(onSwipe);
   onSwipeRef.current = onSwipe;
   useEffect(() => {
-    pan.setValue({ x: 0, y: 0 });
-  }, [candidate.uid, pan]);
-  const responder = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_event, gesture) =>
-        !disabledRef.current &&
-        Math.abs(gesture.dx) > 8 &&
-        Math.abs(gesture.dx) > Math.abs(gesture.dy),
-      onPanResponderMove: Animated.event([null, { dx: pan.x, dy: pan.y }], {
-        useNativeDriver: false,
-      }),
-      onPanResponderRelease: (_event, gesture) => {
-        if (disabledRef.current) {
-          Animated.spring(pan, {
-            toValue: { x: 0, y: 0 },
-            useNativeDriver: true,
-          }).start();
-        } else if (gesture.dx > 100) {
-          Animated.timing(pan, {
-            toValue: { x: 420, y: gesture.dy },
-            duration: 160,
-            useNativeDriver: true,
-          }).start(() => onSwipeRef.current("like"));
-        } else if (gesture.dx < -100) {
-          Animated.timing(pan, {
-            toValue: { x: -420, y: gesture.dy },
-            duration: 160,
-            useNativeDriver: true,
-          }).start(() => onSwipeRef.current("pass"));
-        } else {
-          Animated.spring(pan, {
-            toValue: { x: 0, y: 0 },
-            useNativeDriver: true,
-            bounciness: 5,
-          }).start();
-        }
+    translateX.value = 0;
+    translateY.value = 0;
+  }, [candidate.uid, translateX, translateY]);
+  const dispatchSwipe = useCallback(
+    (direction: "like" | "pass") => onSwipeRef.current(direction),
+    [],
+  );
+  const cardStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: translateX.value },
+      { translateY: translateY.value },
+      {
+        rotate: `${Math.max(-8, Math.min(8, (translateX.value / 220) * 8))}deg`,
       },
-    }),
-  ).current;
-  const rotate = pan.x.interpolate({
-    inputRange: [-220, 0, 220],
-    outputRange: ["-8deg", "0deg", "8deg"],
+    ],
+  }));
+  const panGesture = Gesture.Pan()
+    .enabled(!disabled)
+    .activeOffsetX([-10, 10])
+    .failOffsetY([-18, 18])
+    .onUpdate((event) => {
+      translateX.value = event.translationX;
+      translateY.value = event.translationY;
+    })
+    .onEnd((event) => {
+      const direction =
+        event.translationX > 100 || event.velocityX > 900
+          ? "like"
+          : event.translationX < -100 || event.velocityX < -900
+            ? "pass"
+            : null;
+      if (!direction) {
+        translateX.value = withSpring(0, { damping: 18, stiffness: 180 });
+        translateY.value = withSpring(0, { damping: 18, stiffness: 180 });
+        return;
+      }
+
+      const x = direction === "like" ? 460 : -460;
+      translateX.value = withTiming(x, { duration: 180 }, (finished) => {
+        if (finished) runOnJS(dispatchSwipe)(direction);
+      });
+      translateY.value = withTiming(event.translationY, { duration: 180 });
+    })
+    .onFinalize((_event, success) => {
+      if (success) return;
+      translateX.value = withSpring(0, { damping: 18, stiffness: 180 });
+      translateY.value = withSpring(0, { damping: 18, stiffness: 180 });
   });
   const promptAnswers = candidate.prompts ?? [];
 
@@ -1340,15 +1398,8 @@ function CandidateCard({
   );
 
   return (
-    <Animated.View
-        {...responder.panHandlers}
-        style={[
-          styles.candidateCard,
-          {
-            transform: [...pan.getTranslateTransform(), { rotate }],
-          },
-        ]}
-      >
+    <GestureDetector gesture={panGesture}>
+      <Reanimated.View style={[styles.candidateCard, cardStyle]}>
         {renderPhoto(photoUrls[0], 0)}
         <View style={styles.candidateInfo}>
           {candidate.bio ? (
@@ -1378,7 +1429,8 @@ function CandidateCard({
         {promptAnswers.slice(Math.max(1, photoUrls.length)).map((prompt, index) =>
           renderPrompt(prompt, Math.max(1, photoUrls.length) + index),
         )}
-    </Animated.View>
+      </Reanimated.View>
+    </GestureDetector>
   );
 }
 

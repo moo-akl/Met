@@ -1094,9 +1094,33 @@ export const api = {
       starRating: number;
       vibeTags?: string[];
       context?: "chat" | "meeting";
+      edit?: boolean;
     },
   ) =>
-    request<{ recorded: boolean }>("POST", "/api/reviews", opts, input),
+    request<{ recorded: boolean; edited: boolean; editCount: number }>(
+      "POST",
+      "/api/reviews",
+      opts,
+      input,
+    ),
+  /**
+   * Fetch the authenticated user's meeting review and whether a new review
+   * or the one allowed edit is available.
+   */
+  getMeetingReview: (opts: ApiOptions, receiverUid: string) =>
+    request<{
+      review: {
+        starRating: number;
+        vibeTags: string[];
+        editCount: number;
+      } | null;
+      canSubmit: boolean;
+      canEdit: boolean;
+    }>(
+      "GET",
+      `/api/meeting-reviews/${encodeURIComponent(receiverUid)}`,
+      opts,
+    ),
   /**
    * Fetch aggregated review scores (v2 — Community Impact Score).
    * Returns weighted average star rating and vibe tag frequency breakdown.

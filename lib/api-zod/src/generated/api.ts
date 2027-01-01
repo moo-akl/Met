@@ -9,6 +9,66 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Submit or edit a review after a verified real-life encounter
+ */
+
+export const submitPeerReviewBodyStarRatingMax = 5;
+
+export const submitPeerReviewBodyVibeTagsMax = 5;
+
+export const submitPeerReviewBodyContextDefault = `chat`;
+export const submitPeerReviewBodyEditDefault = false;
+
+export const SubmitPeerReviewBody = zod.object({
+  "receiverUid": zod.string().min(1),
+  "starRating": zod.number().int().min(1).max(submitPeerReviewBodyStarRatingMax),
+  "vibeTags": zod.array(zod.enum(['kind', 'reliable', 'open', 'funny', 'professional'])).max(submitPeerReviewBodyVibeTagsMax).optional(),
+  "context": zod.enum(['chat', 'meeting']).default(submitPeerReviewBodyContextDefault),
+  "edit": zod.boolean().default(submitPeerReviewBodyEditDefault)
+})
+
+export const submitPeerReviewResponseEditCountMin = 0;
+export const submitPeerReviewResponseEditCountMax = 1;
+
+
+
+export const SubmitPeerReviewResponse = zod.object({
+  "recorded": zod.boolean(),
+  "edited": zod.boolean(),
+  "editCount": zod.number().int().min(submitPeerReviewResponseEditCountMin).max(submitPeerReviewResponseEditCountMax)
+})
+
+
+/**
+ * @summary Get the authenticated user's meeting review and eligibility
+ */
+
+
+
+export const GetMyMeetingReviewParams = zod.object({
+  "receiverUid": zod.coerce.string().min(1)
+})
+
+export const getMyMeetingReviewResponseReviewOneStarRatingMin = 0;
+export const getMyMeetingReviewResponseReviewOneStarRatingMax = 5;
+
+export const getMyMeetingReviewResponseReviewOneEditCountMin = 0;
+export const getMyMeetingReviewResponseReviewOneEditCountMax = 1;
+
+
+
+export const GetMyMeetingReviewResponse = zod.object({
+  "review": zod.union([zod.object({
+  "starRating": zod.number().int().min(getMyMeetingReviewResponseReviewOneStarRatingMin).max(getMyMeetingReviewResponseReviewOneStarRatingMax),
+  "vibeTags": zod.array(zod.string()),
+  "editCount": zod.number().int().min(getMyMeetingReviewResponseReviewOneEditCountMin).max(getMyMeetingReviewResponseReviewOneEditCountMax)
+}),zod.null()]),
+  "canSubmit": zod.boolean(),
+  "canEdit": zod.boolean()
+})
+
+
+/**
  * @summary List the authenticated user's saved venues
  */
 export const ListSavedPlacesResponseItem = zod.object({

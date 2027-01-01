@@ -224,11 +224,11 @@ export const es: LocaleTree = {
       "Tu puntuación se irá formando a medida que se registren reseñas de encuentros reales.",
     trustInfoCalculationTitle: "¿Cómo se calcula?",
     trustInfoCalculation:
-      "Refleja reseñas de encuentros reales y una comparación de fotos aprobada y vigente. Las reseñas de personas con mayor credibilidad en la comunidad influyen más, y al editar una reseña se sustituye su versión anterior.",
+      "Se basa en reseñas de encuentros reales y en una comparación de fotos aprobada y actual. Las reseñas de personas con mayor confianza en la comunidad cuentan más. Puedes editar cada reseña una vez; la nueva reemplaza la anterior.",
     trustInfoImproveTitle: "Cómo mejorarla",
     trustInfoImprove:
       "Construye confianza con interacciones auténticas y respetuosas y reseñas sinceras de personas que hayas conocido. Mantén actualizadas tus fotos de Citas; si las cambias, necesitarás otra comparación.",
-    trustInfoVerifiedReviews: "Solo se aceptan reseñas tras un encuentro registrado y una visita reciente al mismo lugar.",
+    trustInfoVerifiedReviews: "Solo puedes dejar una reseña después de que Met registre el encuentro y una visita reciente al mismo lugar.",
     locationDenied: "El acceso a la ubicación está desactivado. Actívalo para encontrar gente cercana.",
     setupTitle: "Configura tu perfil de citas",
     setupBody: "Las citas son opcionales y solo para mayores de 18 años. Tu fecha de nacimiento es privada.",
@@ -1032,7 +1032,7 @@ export const es: LocaleTree = {
     getStarted: "Empezar",
     slide1Title: "Descubre gente cerca",
     slide1Body:
-      "Met usa tu ubicación para encontrar a otras personas cerca. Adiós a los desencuentros.",
+      "Descubre personas cercanas y conecta con quien tú elijas.",
     slide2Title: "Privado y seguro",
     slide2Body:
       "Nunca compartimos tu ubicación exacta. Solo se intercambia tu ID de encuentro localmente.",
@@ -1045,6 +1045,15 @@ export const es: LocaleTree = {
     slide5Title: "Disfruta con confianza",
     slide5Body:
       "Explora locales, consigue recompensas al registrarte y consulta las valoraciones de anfitriones antes de unirte.",
+    slide6Title: "Citas con confianza",
+    slide6Body:
+      "Conoce a personas cercanas, hagan match si ambos se gustan y construyan confianza después de conocerse en persona.",
+    slide1Badge: "DESCUBRIR",
+    slide2Badge: "PRIVACIDAD",
+    slide3Badge: "SOCIAL",
+    slide4Badge: "PLANES",
+    slide5Badge: "CONFIANZA",
+    slide6Badge: "CITAS",
     tapToChoose: "Toca para elegir",
     infoTitle: "Un nombre y una frase.",
     infoSub: "Cuanto más corta sea tu bio, más sincera resulta.",
@@ -1928,6 +1937,14 @@ export const es: LocaleTree = {
     blurb: "Tu valoración honesta influye en la reputación de los demás y premia las interacciones de calidad.",
     submit: "Enviar reseña",
     submitted: "¡Reseña enviada!",
+    editTitle: "Edita tu reseña",
+    editAvailable: "Puedes editar esta reseña una vez. La nueva versión reemplaza la anterior.",
+    editUsed: "Ya has usado la única edición disponible.",
+    editReview: "Editar reseña",
+    saveEdit: "Guardar cambios",
+    alreadySubmitted: "Ya enviaste una reseña para este encuentro.",
+    notEligible: "Puedes reseñar después de que Met registre el encuentro y una visita reciente al mismo lugar.",
+    loadError: "No se pudo cargar tu reseña. Inténtalo de nuevo.",
     communityStanding: "Puntuación de confianza",
     notEnoughReviews: "Aún no hay suficientes reseñas",
     tag_friendly: "Amistoso",
@@ -2038,7 +2055,7 @@ export const es: LocaleTree = {
   valueTour: {
     slide1Title: "Encuentra a quienes te has cruzado",
     slide1Sub:
-      "Met escucha en silencio en segundo plano. Cualquier persona cercana que use la app aparece — sin deslizar.",
+      "Encuentra a personas que te has cruzado o desliza perfiles de citas cercanos.",
     slide2Title: "Anónimo hasta que estés listo",
     slide2Sub:
       "Tu nombre real y tus redes sociales permanecen ocultos hasta que ambos pulséis Revelar. Tú controlas cada paso.",

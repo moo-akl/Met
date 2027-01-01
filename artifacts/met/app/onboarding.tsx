@@ -125,6 +125,13 @@ function getSlides(primary: string, border: string): Slide[] {
       titleKey: "onboarding.slide5Title",
       bodyKey: "onboarding.slide5Body",
     },
+    {
+      icon: "heart",
+      iconColor: primary,
+      iconBg: border,
+      titleKey: "onboarding.slide6Title",
+      bodyKey: "onboarding.slide6Body",
+    },
   ];
 }
 
@@ -1218,8 +1225,22 @@ export default function OnboardingScreen() {
       { name: "facebook" as const, color: "#1877F2", angle: 206 },
     ];
 
-    const badges = ["PROXIMITY", "PRIVACY FIRST", "LINK UP", "MAKE PLANS", "GO WITH CONFIDENCE"];
-    const accentColors = [colors.primary, "#60A5FA", "#FBBF24", colors.primary, "#60A5FA"];
+    const badges = [
+      "onboarding.slide1Badge",
+      "onboarding.slide2Badge",
+      "onboarding.slide3Badge",
+      "onboarding.slide4Badge",
+      "onboarding.slide5Badge",
+      "onboarding.slide6Badge",
+    ];
+    const accentColors = [
+      colors.primary,
+      "#60A5FA",
+      "#FBBF24",
+      colors.primary,
+      "#60A5FA",
+      colors.primary,
+    ];
     const accent = accentColors[slide] ?? colors.primary;
 
     return (
@@ -1498,6 +1519,83 @@ export default function OnboardingScreen() {
               </View>
             </View>
           )}
+          {slide === 5 && (
+            <View style={{ width: 250, height: 250, alignItems: "center", justifyContent: "center" }}>
+              <View
+                style={{
+                  position: "absolute",
+                  width: 220,
+                  height: 220,
+                  borderRadius: 110,
+                  borderWidth: 1,
+                  borderColor: `${colors.primary}30`,
+                  backgroundColor: `${colors.primary}08`,
+                }}
+              />
+              <View
+                style={{
+                  width: 104,
+                  height: 104,
+                  borderRadius: 52,
+                  backgroundColor: colors.primary,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Feather name="heart" size={42} color={colors.primaryForeground} />
+              </View>
+              <View
+                style={{
+                  position: "absolute",
+                  left: 25,
+                  top: 58,
+                  width: 54,
+                  height: 54,
+                  borderRadius: 27,
+                  backgroundColor: colors.card,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Feather name="user" size={23} color={colors.primary} />
+              </View>
+              <View
+                style={{
+                  position: "absolute",
+                  right: 25,
+                  top: 58,
+                  width: 54,
+                  height: 54,
+                  borderRadius: 27,
+                  backgroundColor: colors.card,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Feather name="user" size={23} color={colors.primary} />
+              </View>
+              <View
+                style={{
+                  position: "absolute",
+                  bottom: 28,
+                  width: 52,
+                  height: 52,
+                  borderRadius: 26,
+                  backgroundColor: colors.card,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Feather name="shield" size={22} color="#60A5FA" />
+              </View>
+            </View>
+          )}
         </View>
 
         {/* Text content */}
@@ -1514,7 +1612,7 @@ export default function OnboardingScreen() {
             }}
           >
             <Text style={{ fontFamily: "Inter_700Bold", fontSize: 10, letterSpacing: 1.5, color: accent }}>
-              {badges[slide]}
+              {t(badges[slide])}
             </Text>
           </View>
 

@@ -7,7 +7,7 @@
  */
 
 import { Feather } from "@expo/vector-icons";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Modal,
@@ -104,6 +104,13 @@ interface Props {
   onDone: () => void;
 }
 
+type MeetingReviewLookup =
+  | { status: "idle" | "loading" | "error" }
+  | {
+      status: "ready";
+      data: Awaited<ReturnType<typeof api.getMeetingReview>>;
+    };
+
 export function ReviewModal({ visible, receiverUid, receiverName, context = "chat", onDone }: Props) {
   const colors = useColors();
   const { t } = useT();
@@ -115,8 +122,70 @@ export function ReviewModal({ visible, receiverUid, receiverName, context = "cha
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [meetingLookup, setMeetingLookup] = useState<MeetingReviewLookup>({
+    status: "idle",
+  });
+  const [editingMeetingReview, setEditingMeetingReview] = useState(false);
+  const [lookupRetry, setLookupRetry] = useState(0);
+  const requestIdRef = useRef(0);
 
-  const canSubmit = starRating > 0;
+  useEffect(() => {
+    setSubmitted(false);
+    setSubmitError(null);
+    setEditingMeetingReview(false);
+    setStarRating(0);
+    setSelectedTags(new Set());
+
+    if (!visible || context !== "meeting") {
+      setMeetingLookup({ status: "idle" });
+      return;
+    }
+    if (!authedUid) {
+      setMeetingLookup({ status: "error" });
+      return;
+    }
+
+    const requestId = ++requestIdRef.current;
+    setMeetingLookup({ status: "loading" });
+    void api
+      .getMeetingReview({ uid: authedUid }, receiverUid)
+      .then((data) => {
+        if (requestId !== requestIdRef.current) return;
+        setMeetingLookup({ status: "ready", data });
+      })
+      .catch((error: unknown) => {
+        if (requestId !== requestIdRef.current) return;
+        if (error instanceof ApiError && error.status === 403) {
+          setMeetingLookup({
+            status: "ready",
+            data: { review: null, canSubmit: false, canEdit: false },
+          });
+          return;
+        }
+        setMeetingLookup({ status: "error" });
+      });
+
+    return () => {
+      requestIdRef.current += 1;
+    };
+  }, [visible, context, receiverUid, authedUid, lookupRetry]);
+
+  const meetingData =
+    meetingLookup.status === "ready" ? meetingLookup.data : null;
+  const savedReview = meetingData?.review ?? null;
+  const canSubmit =
+    starRating > 0 &&
+    !submitting &&
+    (context !== "meeting" ||
+      (meetingLookup.status === "ready" &&
+        (editingMeetingReview
+          ? meetingLookup.data.canEdit
+          : !savedReview && meetingLookup.data.canSubmit)));
+  const showSavedReview =
+    context === "meeting" &&
+    meetingLookup.status === "ready" &&
+    savedReview !== null &&
+    !editingMeetingReview;
 
   const toggleTag = (tag: VibeTagKey) => {
     setSelectedTags((prev) => {
@@ -142,6 +211,7 @@ export function ReviewModal({ visible, receiverUid, receiverName, context = "cha
           starRating,
           vibeTags: Array.from(selectedTags),
           context,
+          ...(context === "meeting" && editingMeetingReview ? { edit: true } : {}),
         },
       );
       setSubmitted(true);
@@ -151,6 +221,15 @@ export function ReviewModal({ visible, receiverUid, receiverName, context = "cha
         error instanceof ApiError &&
         (error.message === "encounter_required" ||
           error.message === "co_location_required");
+      if (context === "meeting" && error instanceof ApiError && error.status === 409) {
+        setSubmitError(
+          error.message === "meeting_review_edit_limit_reached"
+            ? t("review.editUsed")
+            : t("review.alreadySubmitted"),
+        );
+        setLookupRetry((value) => value + 1);
+        return;
+      }
       setSubmitError(
         eligibilityDenied
           ? t("review.coLocationError")
@@ -163,6 +242,26 @@ export function ReviewModal({ visible, receiverUid, receiverName, context = "cha
 
   const handleSkip = () => {
     onDone();
+  };
+  const startEditing = () => {
+    if (
+      meetingLookup.status !== "ready" ||
+      !meetingLookup.data.review ||
+      !meetingLookup.data.canEdit
+    ) {
+      return;
+    }
+    const review = meetingLookup.data.review;
+    setStarRating(review.starRating);
+    setSelectedTags(
+      new Set(
+        review.vibeTags.filter((tag): tag is VibeTagKey =>
+          VIBE_TAG_KEYS.includes(tag as VibeTagKey),
+        ),
+      ),
+    );
+    setSubmitError(null);
+    setEditingMeetingReview(true);
   };
 
   return (
@@ -197,7 +296,9 @@ export function ReviewModal({ visible, receiverUid, receiverName, context = "cha
               <View style={styles.header}>
                 <View style={{ flex: 1, paddingRight: 12 }}>
                   <Text style={[styles.title, { color: colors.foreground }]}>
-                    {t("review.title")}
+                    {editingMeetingReview
+                      ? t("review.editTitle")
+                      : t("review.title")}
                   </Text>
                   <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
                     {t("review.subtitle", { name: receiverName })}
@@ -212,10 +313,98 @@ export function ReviewModal({ visible, receiverUid, receiverName, context = "cha
                 </Pressable>
               </View>
 
-              {/* Educational blurb */}
-              <Text style={[styles.blurb, { color: colors.mutedForeground }]}>
-                {t("review.blurb")}
-              </Text>
+              {context === "meeting" && meetingLookup.status === "loading" ? (
+                <ActivityIndicator
+                  color={colors.primary}
+                  style={{ marginVertical: 28 }}
+                />
+              ) : context === "meeting" && meetingLookup.status === "error" ? (
+                <View style={styles.lookupState}>
+                  <Text style={[styles.infoText, { color: colors.mutedForeground }]}>
+                    {t("review.loadError")}
+                  </Text>
+                  <Pressable
+                    onPress={() => setLookupRetry((value) => value + 1)}
+                    style={[styles.secondaryBtn, { borderColor: colors.border }]}
+                    accessibilityRole="button"
+                  >
+                    <Text style={[styles.secondaryBtnText, { color: colors.primary }]}>
+                      {t("common.retry")}
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : showSavedReview && meetingData && savedReview ? (
+                <View
+                  style={[
+                    styles.savedReviewCard,
+                    { backgroundColor: colors.muted, borderColor: colors.border },
+                  ]}
+                >
+                  <Text style={[styles.starLabel, { color: colors.foreground }]}>
+                    {t("review.starLabel")}
+                  </Text>
+                  <View style={styles.starRow} accessibilityLabel={t("review.starLabel")}>
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <Feather
+                        key={star}
+                        name="star"
+                        size={30}
+                        color={star <= savedReview.starRating ? "#FFD700" : colors.border}
+                        style={{ marginHorizontal: 3 }}
+                      />
+                    ))}
+                  </View>
+                  {savedReview.vibeTags.length > 0 ? (
+                    <View style={styles.tagsWrap}>
+                      {VIBE_TAG_KEYS.filter((tag) =>
+                        savedReview.vibeTags.includes(tag),
+                      ).map((tag) => (
+                        <View
+                          key={tag}
+                          style={[
+                            styles.tagChip,
+                            { backgroundColor: colors.primary, borderColor: colors.primary },
+                          ]}
+                        >
+                          <Text style={[styles.tagChipText, { color: "#fff" }]}>
+                            {t(`review.vibeTags.${tag}`)}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
+                  <Text style={[styles.infoText, { color: colors.mutedForeground }]}>
+                    {meetingData.canEdit
+                      ? t("review.editAvailable")
+                      : t("review.editUsed")}
+                  </Text>
+                  {meetingData.canEdit ? (
+                    <Pressable
+                      onPress={startEditing}
+                      style={[styles.secondaryBtn, { borderColor: colors.border }]}
+                      accessibilityRole="button"
+                    >
+                      <Text style={[styles.secondaryBtnText, { color: colors.primary }]}>
+                        {t("review.editReview")}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              ) : context === "meeting" &&
+                meetingLookup.status === "ready" &&
+                !meetingLookup.data.canSubmit ? (
+                <View style={styles.lookupState}>
+                  <Text style={[styles.infoText, { color: colors.mutedForeground }]}>
+                    {t("review.notEligible")}
+                  </Text>
+                </View>
+              ) : (
+                <>
+                  <Text style={[styles.blurb, { color: colors.mutedForeground }]}>
+                    {editingMeetingReview
+                      ? t("review.editAvailable")
+                      : t("review.blurb")}
+                  </Text>
               {submitError ? (
                 <Text
                   accessibilityRole="alert"
@@ -270,17 +459,20 @@ export function ReviewModal({ visible, receiverUid, receiverName, context = "cha
               {/* Submit */}
               <Pressable
                 onPress={handleSubmit}
-                disabled={!canSubmit || submitting}
+                disabled={!canSubmit}
                 style={[
                   styles.submitBtn,
                   {
-                    backgroundColor:
-                      canSubmit && !submitting ? colors.primary : colors.muted,
+                    backgroundColor: canSubmit ? colors.primary : colors.muted,
                   },
                 ]}
                 accessibilityRole="button"
-                accessibilityLabel={t("review.submit")}
-                accessibilityState={{ disabled: !canSubmit || submitting }}
+                accessibilityLabel={
+                  editingMeetingReview
+                    ? t("review.saveEdit")
+                    : t("review.submit")
+                }
+                accessibilityState={{ disabled: !canSubmit }}
               >
                 {submitting ? (
                   <ActivityIndicator color="#fff" size="small" />
@@ -291,10 +483,28 @@ export function ReviewModal({ visible, receiverUid, receiverName, context = "cha
                       { color: canSubmit ? "#fff" : colors.mutedForeground },
                     ]}
                   >
-                    {t("review.submit")}
+                    {editingMeetingReview
+                      ? t("review.saveEdit")
+                      : t("review.submit")}
                   </Text>
                 )}
               </Pressable>
+
+              {editingMeetingReview ? (
+                <Pressable
+                  onPress={() => {
+                    setEditingMeetingReview(false);
+                    setSubmitError(null);
+                  }}
+                  style={styles.skipBtn}
+                >
+                  <Text style={[styles.skipText, { color: colors.mutedForeground }]}>
+                    {t("common.cancel")}
+                  </Text>
+                </Pressable>
+              ) : null}
+                </>
+              )}
 
               <Pressable onPress={handleSkip} style={styles.skipBtn}>
                 <Text style={[styles.skipText, { color: colors.mutedForeground }]}>
@@ -412,6 +622,38 @@ const styles = StyleSheet.create({
   skipBtn: {
     alignItems: "center",
     paddingVertical: 8,
+  },
+  lookupState: {
+    alignItems: "center",
+    gap: 14,
+    paddingVertical: 14,
+  },
+  infoText: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 13,
+    lineHeight: 19,
+    textAlign: "center",
+  },
+  savedReviewCard: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 16,
+    alignItems: "center",
+    gap: 14,
+    marginBottom: 8,
+  },
+  secondaryBtn: {
+    minHeight: 42,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  secondaryBtnText: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 14,
   },
   skipText: {
     fontFamily: "Inter_400Regular",

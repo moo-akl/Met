@@ -10,7 +10,44 @@ import {
   DATING_RECENT_PASSES_QUERY_KEY,
   clearDatingLikesCache,
   refreshDatingQueries,
+  updateDatingCandidateCache,
+  withoutPendingDatingCandidates,
 } from "../datingQueries";
+
+const candidate = (uid: string) => ({
+  uid,
+  displayName: uid,
+  photoUrl: null,
+  bio: null,
+  age: 25,
+  interests: [],
+  approximateDistanceKm: 1,
+  isSpotlight: false,
+  isPhotoVerified: false,
+});
+
+describe("dating swipe cache helpers", () => {
+  it("hides candidates with a swipe request in flight", () => {
+    expect(
+      withoutPendingDatingCandidates(
+        [candidate("a"), candidate("b")],
+        new Set(["a"]),
+      ).map((item) => item.uid),
+    ).toEqual(["b"]);
+  });
+
+  it("restores a failed swipe without duplicating the candidate", () => {
+    const client = new QueryClient();
+    const key = [...DATING_CANDIDATES_QUERY_KEY, "uid-alice", 13.75, 100.5];
+    client.setQueryData(key, [candidate("b")]);
+
+    updateDatingCandidateCache(client, "discovery", candidate("a"), "restore");
+    updateDatingCandidateCache(client, "discovery", candidate("a"), "restore");
+
+    expect(client.getQueryData(key)).toEqual([candidate("a"), candidate("b")]);
+    client.clear();
+  });
+});
 
 describe("clearDatingLikesCache", () => {
   it("removes private liked-user data from every account's query cache", () => {

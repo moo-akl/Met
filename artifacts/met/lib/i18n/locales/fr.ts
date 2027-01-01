@@ -225,11 +225,11 @@ export const fr: LocaleTree = {
       "Votre score se construira au fil des avis issus de rencontres réelles.",
     trustInfoCalculationTitle: "Comment est-il calculé ?",
     trustInfoCalculation:
-      "Il reflète les avis issus de rencontres réelles et une comparaison photo approuvée et toujours valide. Les avis de personnes ayant une meilleure crédibilité dans la communauté ont davantage d’influence ; modifier un avis remplace sa version précédente.",
+      "Il s’appuie sur les avis de rencontres réelles et une comparaison photo approuvée et récente. Les avis des personnes davantage reconnues par la communauté comptent plus. Vous pouvez modifier chaque avis une fois ; la nouvelle version remplace l’ancienne.",
     trustInfoImproveTitle: "Comment l’améliorer",
     trustInfoImprove:
       "Renforcez la confiance grâce à des échanges sincères et respectueux et à des avis réfléchis de personnes rencontrées. Gardez vos photos Rencontres à jour ; les modifier nécessite une nouvelle comparaison.",
-    trustInfoVerifiedReviews: "Les avis sont acceptés après une rencontre enregistrée et une visite récente du même lieu.",
+    trustInfoVerifiedReviews: "Vous pouvez laisser un avis seulement après que Met a enregistré votre rencontre et une visite récente du même lieu.",
     locationDenied: "L’accès à la position est désactivé. Autorisez-le pour trouver des personnes à proximité.",
     setupTitle: "Créez votre profil Rencontres",
     setupBody: "Les rencontres sont facultatives et réservées aux adultes de 18 ans et plus. Votre date de naissance reste privée.",
@@ -1040,7 +1040,7 @@ export const fr: LocaleTree = {
     getStarted: "Commencer",
     slide1Title: "Découvrez les gens à proximité",
     slide1Body:
-      "Met utilise votre position pour trouver d'autres personnes proches. Fini les rencontres manquées.",
+      "Découvrez les personnes près de vous et choisissez avec qui échanger.",
     slide2Title: "Privé & sécurisé",
     slide2Body:
       "Nous ne partageons jamais votre position exacte. Seul votre identifiant de rencontre est échangé localement.",
@@ -1053,6 +1053,15 @@ export const fr: LocaleTree = {
     slide5Title: "Sortez en confiance",
     slide5Body:
       "Explorez des lieux, gagnez des récompenses en vous enregistrant et consultez les avis sur les hôtes avant de rejoindre une sortie.",
+    slide6Title: "Rencontres en confiance",
+    slide6Body:
+      "Rencontrez des personnes près de vous, matchez si vous vous plaisez tous les deux et créez un lien de confiance après une rencontre réelle.",
+    slide1Badge: "DÉCOUVERTE",
+    slide2Badge: "VIE PRIVÉE",
+    slide3Badge: "SOCIAL",
+    slide4Badge: "SORTIES",
+    slide5Badge: "CONFIANCE",
+    slide6Badge: "RENCONTRES",
     tapToChoose: "Touchez pour choisir",
     infoTitle: "Un nom et une phrase.",
     infoSub: "Gardez votre bio courte. Plus c'est court, plus c'est sincère.",
@@ -1945,6 +1954,14 @@ export const fr: LocaleTree = {
     blurb: "Votre note honnête influence la réputation des autres et récompense les interactions de qualité.",
     submit: "Soumettre l'avis",
     submitted: "Avis soumis !",
+    editTitle: "Modifier votre avis",
+    editAvailable: "Vous pouvez modifier cet avis une fois. La nouvelle version remplace l’ancienne.",
+    editUsed: "Vous avez déjà utilisé votre modification.",
+    editReview: "Modifier l’avis",
+    saveEdit: "Enregistrer",
+    alreadySubmitted: "Vous avez déjà laissé un avis sur cette rencontre.",
+    notEligible: "Vous pouvez laisser un avis après que Met a enregistré votre rencontre et une visite récente au même lieu.",
+    loadError: "Impossible de charger votre avis. Réessayez.",
     communityStanding: "Score de confiance",
     notEnoughReviews: "Pas encore assez d'avis",
     tag_friendly: "Sympa",
@@ -2055,7 +2072,7 @@ export const fr: LocaleTree = {
   valueTour: {
     slide1Title: "Retrouve ceux que tu as croisés",
     slide1Sub:
-      "Met écoute discrètement en arrière-plan. Toute personne à proximité sur l'appli apparaît — sans swiper.",
+      "Retrouvez les personnes croisées ou faites défiler les profils Dating à proximité.",
     slide2Title: "Anonyme jusqu'à ce que vous soyez prêts",
     slide2Sub:
       "Ton vrai nom et tes réseaux restent cachés jusqu'à ce que vous appuyiez tous les deux sur Révéler. Tu gardes le contrôle à chaque étape.",

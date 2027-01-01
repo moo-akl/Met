@@ -385,7 +385,9 @@ export function routeNotifTap(data: NotifData, router: NotifRouter): boolean {
   }
   if (data.type === "reencounter") {
     if (!data.encounterId) return false;
-    router.push(`/connection/${encodeURIComponent(data.encounterId)}?fromNotification=1`);
+    router.push(
+      `/connection/${encodeURIComponent(data.encounterId)}?fromNotification=1&promptMeetingReview=1`,
+    );
     return true;
   }
   // Only known encounter types may use the encounter fallback. Unknown
@@ -393,7 +395,13 @@ export function routeNotifTap(data: NotifData, router: NotifRouter): boolean {
   if (data.type !== "reveal_request" && data.type !== "encounter") return false;
   const peerUid = data.encounterId ?? data.fromUid;
   if (!peerUid) return false;
-  router.push(`/encounter/${encodeURIComponent(peerUid)}?fromNotification=1`);
+  const promptMeetingReview =
+    data.type === "encounter" && Boolean(data.encounterId);
+  router.push(
+    `/encounter/${encodeURIComponent(peerUid)}?fromNotification=1${
+      promptMeetingReview ? "&promptMeetingReview=1" : ""
+    }`,
+  );
   return true;
 }
 

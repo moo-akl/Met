@@ -163,6 +163,9 @@ export const reviewsTable = pgTable(
       .notNull()
       .default(100),
     vibeTags: jsonb("vibe_tags").$type<string[]>(),
+    // Meeting reviews can be edited once. The server increments this
+    // atomically so concurrent edit requests cannot exceed the limit.
+    editCount: integer("edit_count").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

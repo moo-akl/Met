@@ -3,7 +3,7 @@ import { Feather } from "@expo/vector-icons";
 import { Image } from "@/components/MetImage";
 
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActionSheet } from "@/components/ActionSheet";
 import { ReputationRadar, StarDisplay } from "@/components/ReputationRadar";
 import { Avatar } from "@/components/Avatar";
+import { ReviewModal } from "@/components/ReviewModal";
 import { UserNameHeader } from "@/components/UserNameHeader";
 import { PhotoLightbox } from "@/components/PhotoLightbox";
 import { SocialChip } from "@/components/SocialChip";
@@ -40,12 +41,17 @@ function ConnectionScreen() {
   const params = useLocalSearchParams<{
     id: string | string[];
     fromNotification?: string | string[];
+    promptMeetingReview?: string | string[];
   }>();
   const id = Array.isArray(params.id) ? params.id[0] : params.id;
   const fromNotification =
     (Array.isArray(params.fromNotification)
       ? params.fromNotification[0]
       : params.fromNotification) === "1";
+  const promptMeetingReview =
+    (Array.isArray(params.promptMeetingReview)
+      ? params.promptMeetingReview[0]
+      : params.promptMeetingReview) === "1";
   const {
     allEncounters,
     ready,
@@ -86,6 +92,8 @@ function ConnectionScreen() {
     | { status: "available"; encounter: import("@/lib/types").Encounter }
   >({ status: "idle" });
   const [notificationRetry, setNotificationRetry] = useState(0);
+  const [meetingReviewPromptOpen, setMeetingReviewPromptOpen] = useState(false);
+  const reviewPromptHandledRef = useRef(false);
 
   const localEncounter = useMemo(
     () => allEncounters.find((e) => e.id === id),
@@ -139,6 +147,21 @@ function ConnectionScreen() {
       : refreshed;
   }, [fromNotification, localEncounter, notificationEncounterState]);
 
+  useEffect(() => {
+    if (
+      reviewPromptHandledRef.current ||
+      !promptMeetingReview ||
+      !fromNotification ||
+      isStoreDemoEnabled() ||
+      !encounter ||
+      !authedUid
+    ) {
+      return;
+    }
+    reviewPromptHandledRef.current = true;
+    setMeetingReviewPromptOpen(true);
+  }, [promptMeetingReview, fromNotification, encounter, authedUid]);
+
   // If we land here with a non-connected encounter (race conditions, deep
   // links, etc.) bounce to the encounter screen so the right CTAs show.
   useEffect(() => {
@@ -146,11 +169,13 @@ function ConnectionScreen() {
     if (encounter.status !== "connected") {
       router.replace(
         fromNotification
-          ? `/encounter/${encodeURIComponent(encounter.id)}?fromNotification=1`
+          ? `/encounter/${encodeURIComponent(encounter.id)}?fromNotification=1${
+              promptMeetingReview ? "&promptMeetingReview=1" : ""
+            }`
           : `/encounter/${encodeURIComponent(encounter.id)}`,
       );
     }
-  }, [encounter, fromNotification, router]);
+  }, [encounter, fromNotification, promptMeetingReview, router]);
 
   // Fetch the peer's live profile so interests are always up-to-date,
   // even if the cached encounter pre-dates the peer adding interests.
@@ -633,6 +658,13 @@ function ConnectionScreen() {
           onClose={() => setLightboxOpen(false)}
         />
       ) : null}
+      <ReviewModal
+        visible={meetingReviewPromptOpen}
+        receiverUid={encounter.id}
+        receiverName={encounter.realName}
+        context="meeting"
+        onDone={() => setMeetingReviewPromptOpen(false)}
+      />
     </View>
   );
 }
