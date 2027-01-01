@@ -376,6 +376,9 @@ export const vi: LocaleTree = {
     mutualMatch: "Hai bạn đều thích nhau",
     matchedTitle: "Đã kết đôi",
     matchedBody: "Bạn và {{name}} đều thích nhau. Hãy gửi lời chào.",
+    chatStartersTitle: "Thử bắt đầu từ một chủ đề này",
+    openerPromptDraft: "Mình thích câu trả lời của bạn về “{{answer}}”. Chuyện đó thế nào?",
+    openerInterestDraft: "Mình thấy bạn thích {{interest}}. Bạn bắt đầu thích từ khi nào?",
   },
   tabs: {
     home: "Trang chủ",

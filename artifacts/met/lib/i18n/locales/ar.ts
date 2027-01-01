@@ -368,6 +368,9 @@ export const ar: LocaleTree = {
     mutualMatch: "أُعجب كل منكما بالآخر",
     matchedTitle: "حدث تطابق",
     matchedBody: "أُعجبت أنت و{{name}} ببعضكما. ابدأ بالتحية.",
+    chatStartersTitle: "جرّب إحدى هذه البدايات",
+    openerPromptDraft: "أعجبتني إجابتك عن «{{answer}}». ما قصتها؟",
+    openerInterestDraft: "رأيت أنك تحب {{interest}}. كيف بدأت؟",
   },
   tabs: {
     home: "الرئيسية",

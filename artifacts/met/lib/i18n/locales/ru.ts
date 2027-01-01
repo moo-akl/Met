@@ -376,6 +376,9 @@ export const ru: LocaleTree = {
     mutualMatch: "Вы понравились друг другу",
     matchedTitle: "У вас пара",
     matchedBody: "Вы понравились {{name}}. Поздоровайтесь.",
+    chatStartersTitle: "Попробуйте начать с одной из этих тем",
+    openerPromptDraft: "Мне понравился ваш ответ про «{{answer}}». Расскажете подробнее?",
+    openerInterestDraft: "Вижу, вам нравится {{interest}}. Как вы этим увлеклись?",
   },
   tabs: {
     home: "Главная",

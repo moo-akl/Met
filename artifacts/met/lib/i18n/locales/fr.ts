@@ -376,6 +376,9 @@ export const fr: LocaleTree = {
     mutualMatch: "Vous vous êtes aimés mutuellement",
     matchedTitle: "C’est un match",
     matchedBody: "{{name}} et vous vous êtes aimés. Dites bonjour.",
+    chatStartersTitle: "Essayez une de ces idées pour commencer",
+    openerPromptDraft: "J’ai aimé ta réponse sur «{{answer}}». Quelle est l’histoire ?",
+    openerInterestDraft: "J’ai vu que tu aimes {{interest}}. Comment as-tu commencé ?",
   },
   tabs: {
     home: "Accueil",

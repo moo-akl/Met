@@ -371,6 +371,9 @@ export const zh: LocaleTree = {
     mutualMatch: "你们互相喜欢",
     matchedTitle: "匹配成功",
     matchedBody: "你和 {{name}} 互相喜欢，打个招呼吧。",
+    chatStartersTitle: "试试从这些话题开始",
+    openerPromptDraft: "我喜欢你关于“{{answer}}”的回答。可以多说一点吗？",
+    openerInterestDraft: "我看到你喜欢{{interest}}。你是怎么开始喜欢它的？",
   },
   tabs: {
     home: "首页",

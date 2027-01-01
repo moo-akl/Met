@@ -361,6 +361,9 @@ export const th = {
     "mutualMatch": "คุณทั้งคู่ถูกใจกัน",
     "matchedTitle": "จับคู่สำเร็จ",
     "matchedBody": "คุณกับ {{name}} ถูกใจกัน ลองทักทายกันสิ",
+    "chatStartersTitle": "ลองเริ่มบทสนทนาด้วยเรื่องเหล่านี้",
+    "openerPromptDraft": "ฉันชอบคำตอบของคุณเรื่อง “{{answer}}” เล่าเพิ่มได้ไหม?",
+    "openerInterestDraft": "เห็นว่าคุณชอบ {{interest}} อะไรทำให้เริ่มสนใจ?",
   },
   "tabs": {
     "home": "หน้าหลัก",

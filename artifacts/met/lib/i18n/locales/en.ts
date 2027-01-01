@@ -398,6 +398,9 @@ export const en = {
     mutualMatch: "You both liked each other",
     matchedTitle: "It's a match",
     matchedBody: "You and {{name}} liked each other. Say hello.",
+    chatStartersTitle: "Try one of these conversation starters",
+    openerPromptDraft: "I liked your answer about “{{answer}}”. What’s the story?",
+    openerInterestDraft: "I saw you like {{interest}}. What got you into it?",
   },
   tabs: {
     home: "Home",

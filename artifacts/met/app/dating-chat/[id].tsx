@@ -3,6 +3,8 @@ import {
   getDatingMatches,
   getGetDatingMatchesQueryKey,
   unmatchDatingUser,
+  useEndMyMeetingReview,
+  useGetMyMeetingReview,
   type DatingMatchItem,
 } from "@workspace/api-client-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -26,9 +28,11 @@ import { Avatar } from "@/components/Avatar";
 import { ActionSheet } from "@/components/ActionSheet";
 import { DatingFullProfileModal } from "@/components/DatingFullProfileModal";
 import { DatingQueryError } from "@/components/DatingQueryError";
+import { ReviewModal } from "@/components/ReviewModal";
 import { useApp } from "@/contexts/AppContext";
 import { useColors } from "@/hooks/useColors";
 import { useT } from "@/lib/i18n";
+import { isStoreDemoEnabled } from "@/lib/storeDemo";
 import { runDatingUnmatchFlow } from "@/lib/datingUnmatch";
 import { refreshDatingQueries } from "@/lib/datingQueries";
 import { getDatingChatMatchState } from "@/lib/datingQueryState";
@@ -41,6 +45,18 @@ import {
 } from "@/lib/firestore/chat";
 
 const MAX_MESSAGE_LENGTH = 500;
+
+function getHttpStatus(error: unknown): number | undefined {
+  if (
+    !error ||
+    typeof error !== "object" ||
+    !("status" in error) ||
+    typeof error.status !== "number"
+  ) {
+    return undefined;
+  }
+  return error.status;
+}
 
 export default function DatingChatScreen() {
   const colors = useColors();
@@ -73,7 +89,27 @@ export default function DatingChatScreen() {
   const [chatOptionsOpen, setChatOptionsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const listRef = useRef<FlatList<ChatMessage>>(null);
+  const composerRef = useRef<TextInput>(null);
   const myUid = authedUid ?? "";
+  const meetingReviewQuery = useGetMyMeetingReview(peerUid ?? "", {
+    query: {
+      enabled: Boolean(myUid && peerUid && match && !isStoreDemoEnabled()),
+      retry: false,
+      staleTime: 30_000,
+    },
+  });
+  const [meetingReviewPromptOpen, setMeetingReviewPromptOpen] = useState(false);
+  const endMeetingReviewMutation = useEndMyMeetingReview({
+    mutation: {
+      onSuccess: async () => {
+        await meetingReviewQuery.refetch();
+        setMeetingReviewPromptOpen(true);
+      },
+      onError: () => {
+        Alert.alert(t("common.error"), t("common.tryAgain"));
+      },
+    },
+  });
 
   useEffect(() => {
     if (!myUid || !peerUid || !match) return;
@@ -131,6 +167,53 @@ export default function DatingChatScreen() {
       return;
     }
     setText("");
+  };
+
+  const savedMeetingReview = meetingReviewQuery.data?.review;
+  const meetingReviewActionLabel = savedMeetingReview
+    ? meetingReviewQuery.data?.canEdit
+      ? t("review.editReview")
+      : t("review.submitted")
+    : meetingReviewQuery.data?.ended
+      ? t("connection.reviewInteraction")
+      : t("connection.endMeeting");
+  const meetingReviewActionDisabled =
+    meetingReviewQuery.isLoading ||
+    endMeetingReviewMutation.isPending ||
+    Boolean(savedMeetingReview && !meetingReviewQuery.data?.canEdit);
+  const meetingReviewLookupFailed =
+    meetingReviewQuery.isError &&
+    getHttpStatus(meetingReviewQuery.error) !== 403;
+  const showMeetingReviewControls =
+    Boolean(meetingReviewQuery.data) || meetingReviewLookupFailed;
+  const handleMeetingReviewAction = () => {
+    if (meetingReviewLookupFailed) {
+      void meetingReviewQuery.refetch();
+      return;
+    }
+    if (meetingReviewQuery.data?.ended || meetingReviewQuery.data?.review) {
+      setMeetingReviewPromptOpen(true);
+      return;
+    }
+    endMeetingReviewMutation.mutate({ receiverUid: peerUid ?? "" });
+  };
+
+  const promptStarters = (match?.prompts ?? []).filter((prompt) =>
+    prompt.answer.trim(),
+  );
+  const interestStarters =
+    promptStarters.length === 0
+      ? (match?.interests ?? [])
+          .filter((interest) => interest.trim())
+          .slice(0, 3)
+      : [];
+  const usePromptStarter = (answer: string) => {
+    setText(t("dating.openerPromptDraft", { answer }));
+    requestAnimationFrame(() => composerRef.current?.focus());
+  };
+  const useInterestStarter = (interest: string) => {
+    setText(t("dating.openerInterestDraft", { interest }));
+    requestAnimationFrame(() => composerRef.current?.focus());
   };
 
   const handleUnmatch = () => {
@@ -275,6 +358,76 @@ export default function DatingChatScreen() {
         </Pressable>
       </View>
 
+      {!isStoreDemoEnabled() && showMeetingReviewControls ? (
+        <View
+          style={[
+            styles.meetingReviewCard,
+            { backgroundColor: colors.muted, borderColor: colors.border },
+          ]}
+          testID="dating-chat-meeting-review"
+        >
+          <View style={styles.meetingReviewPrivacyRow}>
+            <Feather name="lock" size={15} color={colors.primary} />
+            <Text
+              style={[
+                styles.meetingReviewPrivacyText,
+                { color: colors.mutedForeground },
+              ]}
+            >
+              {t("connection.privateMeetingPrompt")}
+            </Text>
+          </View>
+          <Pressable
+            onPress={handleMeetingReviewAction}
+            disabled={meetingReviewActionDisabled}
+            testID="dating-chat-end-meeting"
+            accessibilityRole="button"
+            accessibilityState={{ disabled: meetingReviewActionDisabled }}
+            style={({ pressed }) => [
+              styles.meetingReviewButton,
+              {
+                backgroundColor: meetingReviewActionDisabled
+                  ? colors.border
+                  : colors.primary,
+                opacity: pressed && !meetingReviewActionDisabled ? 0.85 : 1,
+              },
+            ]}
+          >
+            {endMeetingReviewMutation.isPending ? (
+              <ActivityIndicator color={colors.primaryForeground} size="small" />
+            ) : meetingReviewLookupFailed ? (
+              <Feather
+                name="refresh-cw"
+                size={16}
+                color={colors.primaryForeground}
+              />
+            ) : (
+              <Feather
+                name={savedMeetingReview ? "edit-3" : "check-circle"}
+                size={17}
+                color={
+                  meetingReviewActionDisabled
+                    ? colors.mutedForeground
+                    : colors.primaryForeground
+                }
+              />
+            )}
+            <Text
+              style={[
+                styles.meetingReviewButtonText,
+                {
+                  color: meetingReviewActionDisabled
+                    ? colors.mutedForeground
+                    : colors.primaryForeground,
+                },
+              ]}
+            >
+              {meetingReviewLookupFailed ? t("common.retry") : meetingReviewActionLabel}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
+
       <FlatList
         ref={listRef}
         data={messages}
@@ -289,6 +442,100 @@ export default function DatingChatScreen() {
             <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
               {t("dating.matchedBody", { name: match.displayName })}
             </Text>
+            {!text.trim() && promptStarters.length > 0 ? (
+              <View style={styles.starterList}>
+                <Text
+                  style={[
+                    styles.starterHeading,
+                    { color: colors.foreground },
+                  ]}
+                >
+                  {t("dating.chatStartersTitle")}
+                </Text>
+                {promptStarters.slice(0, 3).map((prompt, index) => (
+                  <Pressable
+                    key={`${prompt.questionId}-${index}`}
+                    onPress={() => usePromptStarter(prompt.answer.trim())}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t(`dating.prompts.${prompt.questionId}`)}: ${prompt.answer}`}
+                    testID={`dating-chat-starter-${index}`}
+                    style={({ pressed }) => [
+                      styles.starterCard,
+                      {
+                        backgroundColor: colors.card,
+                        borderColor: colors.border,
+                        opacity: pressed ? 0.82 : 1,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.starterQuestion,
+                        { color: colors.primary },
+                      ]}
+                    >
+                      {t(`dating.prompts.${prompt.questionId}`)}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.starterAnswer,
+                        { color: colors.foreground },
+                      ]}
+                      numberOfLines={3}
+                    >
+                      {prompt.answer}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+            {!text.trim() && interestStarters.length > 0 ? (
+              <View style={styles.starterList}>
+                <Text
+                  style={[
+                    styles.starterHeading,
+                    { color: colors.foreground },
+                  ]}
+                >
+                  {t("dating.chatStartersTitle")}
+                </Text>
+                {interestStarters.map((interest, index) => (
+                  <Pressable
+                    key={`${interest}-${index}`}
+                    onPress={() => useInterestStarter(interest)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t("dating.prompts.askMeAbout")} ${interest}`}
+                    testID={`dating-chat-interest-starter-${index}`}
+                    style={({ pressed }) => [
+                      styles.starterCard,
+                      {
+                        backgroundColor: colors.card,
+                        borderColor: colors.border,
+                        opacity: pressed ? 0.82 : 1,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.starterQuestion,
+                        { color: colors.primary },
+                      ]}
+                    >
+                      {t("dating.prompts.askMeAbout")}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.starterAnswer,
+                        { color: colors.foreground },
+                      ]}
+                      numberOfLines={2}
+                    >
+                      {interest}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
           </View>
         }
         renderItem={({ item }) => {
@@ -330,9 +577,11 @@ export default function DatingChatScreen() {
         ]}
       >
         <TextInput
+          ref={composerRef}
           value={text}
           onChangeText={setText}
           maxLength={MAX_MESSAGE_LENGTH}
+          testID="dating-chat-input"
           placeholder={t("dating.chat")}
           placeholderTextColor={colors.mutedForeground}
           style={[
@@ -418,6 +667,16 @@ export default function DatingChatScreen() {
           onClose={() => setProfileOpen(false)}
         />
       ) : null}
+      <ReviewModal
+        visible={meetingReviewPromptOpen}
+        receiverUid={peerUid ?? ""}
+        receiverName={match.displayName}
+        context="meeting"
+        onDone={() => {
+          setMeetingReviewPromptOpen(false);
+          void meetingReviewQuery.refetch();
+        }}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -435,8 +694,18 @@ const styles = StyleSheet.create({
   messageRow: { flexDirection: "row", marginBottom: 8 },
   messageBubble: { maxWidth: "82%", paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, borderWidth: 1 },
   messageText: { fontFamily: "Inter_400Regular", fontSize: 15, lineHeight: 21 },
-  emptyConversation: { paddingHorizontal: 36, paddingVertical: 24, alignItems: "center" },
+  emptyConversation: { paddingHorizontal: 24, paddingVertical: 24, gap: 18 },
   emptyText: { fontFamily: "Inter_400Regular", fontSize: 14, lineHeight: 20, textAlign: "center" },
+  starterList: { gap: 10, marginTop: 4 },
+  starterHeading: { fontFamily: "Inter_600SemiBold", fontSize: 14 },
+  starterCard: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, gap: 5 },
+  starterQuestion: { fontFamily: "Inter_600SemiBold", fontSize: 12 },
+  starterAnswer: { fontFamily: "Inter_400Regular", fontSize: 14, lineHeight: 19 },
+  meetingReviewCard: { marginHorizontal: 14, marginTop: 10, gap: 10, padding: 12, borderWidth: StyleSheet.hairlineWidth, borderRadius: 16 },
+  meetingReviewPrivacyRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  meetingReviewPrivacyText: { flex: 1, fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 17 },
+  meetingReviewButton: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 14, borderRadius: 999 },
+  meetingReviewButtonText: { fontFamily: "Inter_600SemiBold", fontSize: 14 },
   composer: { minHeight: 66, borderTopWidth: 1, paddingHorizontal: 14, paddingTop: 10, flexDirection: "row", alignItems: "flex-end", gap: 10 },
   input: { flex: 1, minHeight: 44, maxHeight: 120, borderRadius: 22, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10, fontFamily: "Inter_400Regular", fontSize: 15 },
   sendButton: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", marginBottom: 1 },

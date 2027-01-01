@@ -376,6 +376,9 @@ export const nl: LocaleTree = {
     mutualMatch: "Jullie hebben elkaar geliket",
     matchedTitle: "Het is een match",
     matchedBody: "Jij en {{name}} hebben elkaar geliket. Zeg hallo.",
+    chatStartersTitle: "Probeer een van deze gespreksstarters",
+    openerPromptDraft: "Je antwoord over “{{answer}}” viel me op. Wat is het verhaal?",
+    openerInterestDraft: "Ik zag dat je {{interest}} leuk vindt. Hoe ben je ermee begonnen?",
   },
   tabs: {
     home: "Start",

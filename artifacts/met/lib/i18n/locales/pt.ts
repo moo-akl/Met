@@ -376,6 +376,9 @@ export const pt: LocaleTree = {
     mutualMatch: "Vocês curtiram um ao outro",
     matchedTitle: "Deu match",
     matchedBody: "Você e {{name}} curtiram um ao outro. Diga oi.",
+    chatStartersTitle: "Comece com uma destas ideias",
+    openerPromptDraft: "Gostei da sua resposta sobre “{{answer}}”. Qual é a história?",
+    openerInterestDraft: "Vi que você gosta de {{interest}}. Como começou?",
   },
   tabs: {
     home: "Início",
