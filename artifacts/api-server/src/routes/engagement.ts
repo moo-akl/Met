@@ -41,6 +41,7 @@ import {
   recalcUserRating,
 } from "../lib/reviewRecalc";
 import { getVerifiedExplorerStatuses } from "../lib/verifiedExplorer";
+import { isProfileViewNotificationSubscriber } from "../lib/profileViewNotifications";
 
 const router: IRouter = Router();
 
@@ -1666,13 +1667,28 @@ router.post(
         .where(eq(profilesTable.uid, targetUid))
         .limit(1);
 
+      const [targetSubscription] = await db
+        .select({
+          tier: subscriptionsTable.tier,
+          status: subscriptionsTable.status,
+          expiryDate: subscriptionsTable.expiryDate,
+        })
+        .from(subscriptionsTable)
+        .where(eq(subscriptionsTable.userUid, targetUid))
+        .limit(1);
+
       const prefs = target?.notificationPrefs as
         | { notifyNewEncounters?: boolean; notifyReencounter?: boolean; notifyChat?: boolean }
         | null
         | undefined;
 
-      // Use notifyNewEncounters as the gate for discovery-type pushes
-      if (target?.pushToken && prefs?.notifyNewEncounters !== false) {
+      // Profile-view alerts are a paid feature, in addition to respecting
+      // the user's existing discovery notification setting.
+      if (
+        target?.pushToken &&
+        isProfileViewNotificationSubscriber(targetSubscription) &&
+        prefs?.notifyNewEncounters !== false
+      ) {
         await sendPush(target.pushToken, {
           title: "Someone's checking you out 👀",
           body: "Someone viewed your profile. Say hi?",

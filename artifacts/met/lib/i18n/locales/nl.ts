@@ -2080,6 +2080,19 @@ export const nl: LocaleTree = {
     cooldownRemaining: "Check opnieuw in over {{time}}",
   },
 
+  featureGuide: {
+    title: "Korte uitleg over Met",
+    datingTitle: "Dating",
+    datingBody: "Kies je voorkeuren en bekijk Dating-profielen in de buurt.",
+    trustTitle: "Vertrouwen",
+    trustBody: "Fotocontroles en privébeoordelingen laten zien hoe mensen met elkaar omgaan.",
+    meetingTitle: "Beëindig een ontmoeting",
+    meetingBody: "Tik na een echte ontmoeting in je Dating-chat op Ontmoeting beëindigen om privé feedback te geven.",
+    next: "Volgende",
+    done: "Begrepen",
+    skip: "Overslaan",
+    step: "Stap {{current}} van {{total}}",
+  },
   valueTour: {
     slide1Title: "Vind mensen die je bent tegengekomen",
     slide1Sub:

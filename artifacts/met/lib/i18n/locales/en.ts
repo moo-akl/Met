@@ -2136,6 +2136,19 @@ export const en = {
     cooldownRemaining: "Check in again in {{time}}",
   },
 
+  featureGuide: {
+    title: "A quick guide to Met",
+    datingTitle: "Dating",
+    datingBody: "Set your preferences, then swipe through nearby Dating profiles.",
+    trustTitle: "Trust",
+    trustBody: "Photo checks and private reviews help show how people treat each other.",
+    meetingTitle: "End a meeting",
+    meetingBody: "After meeting in real life, tap End meeting in your Dating chat to leave a private review.",
+    next: "Next",
+    done: "Got it",
+    skip: "Skip",
+    step: "Step {{current}} of {{total}}",
+  },
   valueTour: {
     slide1Title: "See who's around you",
     slide1Sub:

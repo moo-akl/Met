@@ -2079,6 +2079,19 @@ export const vi: LocaleTree = {
     cooldownRemaining: "Check-in lại sau {{time}}",
   },
 
+  featureGuide: {
+    title: "Hướng dẫn nhanh về Met",
+    datingTitle: "Hẹn hò",
+    datingBody: "Chọn tùy chọn của bạn rồi xem hồ sơ hẹn hò ở gần.",
+    trustTitle: "Sự tin cậy",
+    trustBody: "Xác minh ảnh và đánh giá riêng tư giúp mọi người hiểu cách bạn đối xử với nhau.",
+    meetingTitle: "Kết thúc cuộc gặp",
+    meetingBody: "Sau khi gặp ngoài đời, nhấn Kết thúc cuộc gặp trong cuộc trò chuyện để gửi đánh giá riêng tư.",
+    next: "Tiếp",
+    done: "Đã hiểu",
+    skip: "Bỏ qua",
+    step: "Bước {{current}} trên {{total}}",
+  },
   valueTour: {
     slide1Title: "Tìm những người bạn đã gặp",
     slide1Sub:

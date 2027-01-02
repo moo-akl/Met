@@ -17,7 +17,11 @@ jest.mock("@react-native-async-storage/async-storage", () => ({
 }));
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { loadPreferences } from "../storage";
+import {
+  loadFeatureGuideSeen,
+  loadPreferences,
+  saveFeatureGuideSeen,
+} from "../storage";
 
 describe("loadPreferences notification migration", () => {
   beforeEach(async () => {
@@ -68,5 +72,20 @@ describe("loadPreferences notification migration", () => {
       notifyCrownDefense: false,
       notifyRewardUpdates: false,
     });
+  });
+});
+
+describe("feature guide first-use state", () => {
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+  });
+
+  it("stores first-use state separately for each signed-in account", async () => {
+    expect(await loadFeatureGuideSeen("uid-one")).toBe(false);
+
+    await saveFeatureGuideSeen("uid-one");
+
+    expect(await loadFeatureGuideSeen("uid-one")).toBe(true);
+    expect(await loadFeatureGuideSeen("uid-two")).toBe(false);
   });
 });

@@ -2088,6 +2088,19 @@ export const fr: LocaleTree = {
     cooldownRemaining: "Reviens dans {{time}}",
   },
 
+  featureGuide: {
+    title: "Guide rapide de Met",
+    datingTitle: "Rencontres",
+    datingBody: "Choisissez vos préférences, puis parcourez les profils proches.",
+    trustTitle: "Confiance",
+    trustBody: "La vérification des photos et les avis privés montrent comment les personnes se comportent.",
+    meetingTitle: "Terminer une rencontre",
+    meetingBody: "Après vous être vus, appuyez sur Terminer la rencontre dans votre chat pour laisser un avis privé.",
+    next: "Suivant",
+    done: "Compris",
+    skip: "Passer",
+    step: "Étape {{current}} sur {{total}}",
+  },
   valueTour: {
     slide1Title: "Retrouve ceux que tu as croisés",
     slide1Sub:

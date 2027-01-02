@@ -2071,6 +2071,19 @@ export const es: LocaleTree = {
     cooldownRemaining: "Vuelve a hacer check-in en {{time}}",
   },
 
+  featureGuide: {
+    title: "Guía rápida de Met",
+    datingTitle: "Citas",
+    datingBody: "Elige tus preferencias y desliza perfiles de Citas cercanos.",
+    trustTitle: "Confianza",
+    trustBody: "La revisión de fotos y las reseñas privadas ayudan a mostrar cómo se comporta cada persona.",
+    meetingTitle: "Termina el encuentro",
+    meetingBody: "Después de veros en persona, pulsa Terminar encuentro en el chat para dejar una reseña privada.",
+    next: "Siguiente",
+    done: "Entendido",
+    skip: "Omitir",
+    step: "Paso {{current}} de {{total}}",
+  },
   valueTour: {
     slide1Title: "Encuentra a quienes te has cruzado",
     slide1Sub:

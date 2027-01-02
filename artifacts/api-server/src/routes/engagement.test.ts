@@ -62,7 +62,12 @@ vi.mock("@workspace/db", () => ({
     lastWeeklyRecapAt: "col:last_weekly_recap_at",
     updatedAt: "col:updated_at",
   },
-  profileViewsTable: {},
+  profileViewsTable: {
+    id: "col:profile_view_id",
+    viewerUid: "col:profile_viewer_uid",
+    targetUid: "col:profile_target_uid",
+    createdAt: "col:profile_view_created_at",
+  },
   reviewsTable: {
     id: "col:review_id",
     reviewerUid: "col:reviewer_uid",
@@ -73,10 +78,19 @@ vi.mock("@workspace/db", () => ({
     reviewerTrustScore: "col:reviewer_trust_score",
     editCount: "col:edit_count",
   },
-  profilesTable: {},
+  profilesTable: {
+    uid: "col:profile_uid",
+    pushToken: "col:profile_push_token",
+    notificationPrefs: "col:profile_notification_prefs",
+  },
   monthlyChampionsTable: {},
   trophiesTable: {},
-  subscriptionsTable: {},
+  subscriptionsTable: {
+    userUid: "col:subscription_user_uid",
+    tier: "col:subscription_tier",
+    status: "col:subscription_status",
+    expiryDate: "col:subscription_expiry_date",
+  },
   revealRequestsTable: {},
 }));
 
@@ -267,6 +281,57 @@ describe("subscription synchronization", () => {
         expiryDate,
       }),
     );
+  });
+});
+
+describe("POST /api/profile-views subscriber notifications", () => {
+  async function recordProfileView(targetSubscription: {
+    tier: string;
+    status: string;
+    expiryDate: Date | null;
+  }) {
+    dbMocks.chain.limit
+      // Viewer subscription
+      .mockResolvedValueOnce([{ tier: "plus", status: "active", expiryDate: null }])
+      // New view row query and previous-view dedup query
+      .mockResolvedValueOnce([{ id: 1 }])
+      .mockResolvedValueOnce([])
+      // Target push preferences and subscription
+      .mockResolvedValueOnce([{
+        pushToken: "target-push-token",
+        notificationPrefs: null,
+      }])
+      .mockResolvedValueOnce([targetSubscription]);
+
+    return request(app)
+      .post("/api/profile-views")
+      .set("Authorization", AUTH_HEADER)
+      .send({ targetUid: "target-user" });
+  }
+
+  it("sends profile-view alerts to active subscribers", async () => {
+    const response = await recordProfileView({
+      tier: "plus",
+      status: "active",
+      expiryDate: null,
+    });
+
+    expect(response.status).toBe(200);
+    expect(sendPush).toHaveBeenCalledWith(
+      "target-push-token",
+      expect.objectContaining({ data: { type: "encounter", fromUid: "alice" } }),
+    );
+  });
+
+  it("does not send profile-view alerts to Free users", async () => {
+    const response = await recordProfileView({
+      tier: "free",
+      status: "active",
+      expiryDate: null,
+    });
+
+    expect(response.status).toBe(200);
+    expect(sendPush).not.toHaveBeenCalled();
   });
 });
 

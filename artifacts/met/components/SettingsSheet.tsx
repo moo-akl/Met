@@ -31,6 +31,7 @@ import { DatingPhotoVerificationCard } from "@/components/DatingPhotoVerificatio
 import { SheetHandle } from "@/components/SheetHandle";
 import { TierBadge } from "@/components/TierBadge";
 import { useApp } from "@/contexts/AppContext";
+import { useFeatureGuide } from "@/contexts/FeatureGuideContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { api, type DatingBlockSummary } from "@/lib/api/client";
 import {
@@ -292,6 +293,7 @@ export function SettingsSheet({
   const queryClient = useQueryClient();
   const webBot = Platform.OS === "web" ? 34 : 0;
   const { t, lang } = useT();
+  const { openFeatureGuide } = useFeatureGuide();
   const {
     profile,
     setProfile,
@@ -1486,6 +1488,18 @@ export function SettingsSheet({
                 label={t("settings.aboutMet")}
                 sub={t("settings.aboutVersion", { version: appVersion })}
                 onPress={() => setView("about")}
+                colors={colors}
+              />
+
+              <NavRow
+                icon="book-open"
+                testID="settings-replay-feature-guide"
+                label={t("settings.replayTour")}
+                sub={t("settings.replayTourSub")}
+                onPress={() => {
+                  close();
+                  setTimeout(openFeatureGuide, 250);
+                }}
                 colors={colors}
               />
 

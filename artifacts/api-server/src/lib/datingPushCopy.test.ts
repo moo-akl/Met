@@ -16,6 +16,17 @@ describe("getDatingPushCopy", () => {
     );
   });
 
+  it("reminds matched users to end a real-life meeting before leaving a private review", () => {
+    const englishMatch = getDatingPushCopy("match", "en");
+    expect(englishMatch.body).toContain("If you meet");
+    expect(englishMatch.body).toContain("End meeting");
+    expect(englishMatch.body).toContain("private review");
+
+    for (const locale of ["ar", "es", "fr", "nl", "pt", "ru", "th", "vi", "zh"]) {
+      expect(getDatingPushCopy("match", locale).body).not.toBe(englishMatch.body);
+    }
+  });
+
   it("localizes Dating photo review decisions for every app locale", () => {
     for (const locale of ["ar", "en", "es", "fr", "nl", "pt", "ru", "th", "vi", "zh"]) {
       const approved = getDatingPushCopy("photoVerificationApproved", locale);

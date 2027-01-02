@@ -2071,6 +2071,19 @@ export const ar: LocaleTree = {
     cooldownRemaining: "سجّل حضورك مرة أخرى بعد {{time}}",
   },
 
+  featureGuide: {
+    title: "دليل سريع إلى Met",
+    datingTitle: "المواعدة",
+    datingBody: "اختر تفضيلاتك، ثم تصفح ملفات المواعدة القريبة.",
+    trustTitle: "الثقة",
+    trustBody: "يساعد التحقق من الصور والتقييمات الخاصة على توضيح طريقة تعامل الأشخاص مع بعضهم.",
+    meetingTitle: "إنهاء اللقاء",
+    meetingBody: "بعد اللقاء وجهًا لوجه، اضغط على إنهاء اللقاء في دردشة المواعدة لترك تقييم خاص.",
+    next: "التالي",
+    done: "فهمت",
+    skip: "تخطي",
+    step: "الخطوة {{current}} من {{total}}",
+  },
   valueTour: {
     slide1Title: "اعثر على من تقاطعت مساراتهم معك",
     slide1Sub:

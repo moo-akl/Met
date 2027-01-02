@@ -36,6 +36,8 @@ var mockLang = "en";
 // eslint-disable-next-line no-var
 var mockSubmitAppFeedback = jest.fn();
 // eslint-disable-next-line no-var
+var mockOpenFeatureGuide = jest.fn();
+// eslint-disable-next-line no-var
 var mockSettingsQueryClient = {
   invalidateQueries: jest.fn().mockResolvedValue(undefined),
   setQueriesData: jest.fn(),
@@ -50,6 +52,10 @@ jest.mock("react-native-safe-area-context", () => ({
 
 jest.mock("expo-image-picker", () => ({
   launchImageLibraryAsync: jest.fn(),
+}));
+
+jest.mock("@/contexts/FeatureGuideContext", () => ({
+  useFeatureGuide: () => ({ openFeatureGuide: mockOpenFeatureGuide }),
 }));
 
 jest.mock("@tanstack/react-query", () => ({
@@ -450,6 +456,23 @@ function mockDeviceTimeZone(timeZone: string) {
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
 describe("SettingsSheet — profile and preferences NavRow", () => {
+  it("replays the feature guide only from Settings", async () => {
+    const onClose = jest.fn();
+    await renderSheet(onClose);
+    await expandSettingsSection("account");
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("settings-replay-feature-guide"));
+    });
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(mockOpenFeatureGuide).not.toHaveBeenCalled();
+    await act(async () => {
+      jest.advanceTimersByTime(300);
+    });
+    expect(mockOpenFeatureGuide).toHaveBeenCalledTimes(1);
+  });
+
   it("opens the Dating settings section for photo review notifications", async () => {
     await renderSheet(jest.fn(), false, true);
 

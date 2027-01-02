@@ -11,6 +11,7 @@ const DISCLOSURE_LOCATION_KEY = "met:disclosure:location:v1";
 const DISCLOSURE_BLUETOOTH_KEY = "met:disclosure:bluetooth:v1";
 const PUSH_TOKEN_KEY = "met:pushToken:v1";
 const DRAG_HINT_DISMISSED_KEY = "met:interestsDragHintDismissed:v1";
+const FEATURE_GUIDE_SEEN_KEY = "met:featureGuideSeen:v1";
 
 export type DisclosureKindStorage = "location" | "bluetooth";
 
@@ -253,6 +254,20 @@ export async function saveDragHintDismissed(): Promise<void> {
 
 export async function clearDragHintDismissed(): Promise<void> {
   await AsyncStorage.removeItem(DRAG_HINT_DISMISSED_KEY);
+}
+
+function featureGuideSeenKey(uid: string): string {
+  return `${FEATURE_GUIDE_SEEN_KEY}:${uid}`;
+}
+
+export async function loadFeatureGuideSeen(uid: string): Promise<boolean> {
+  if (!uid) return false;
+  return (await AsyncStorage.getItem(featureGuideSeenKey(uid))) === "1";
+}
+
+export async function saveFeatureGuideSeen(uid: string): Promise<void> {
+  if (!uid) return;
+  await AsyncStorage.setItem(featureGuideSeenKey(uid), "1");
 }
 
 function profileBannerDismissedKey(uid: string): string {

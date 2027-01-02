@@ -2018,6 +2018,19 @@ export const zh: LocaleTree = {
     cooldownRemaining: "{{time}}后可再次签到",
   },
 
+  featureGuide: {
+    title: "Met 快速指南",
+    datingTitle: "约会",
+    datingBody: "设置你的偏好，然后浏览附近的约会资料。",
+    trustTitle: "信任",
+    trustBody: "照片审核和私密评价能帮助大家了解彼此的相处方式。",
+    meetingTitle: "结束见面",
+    meetingBody: "见面后，在约会聊天中点“结束见面”，留下私密评价。",
+    next: "下一步",
+    done: "知道了",
+    skip: "跳过",
+    step: "第 {{current}} 步，共 {{total}} 步",
+  },
   valueTour: {
     slide1Title: "找到与你有缘相遇的人",
     slide1Sub:

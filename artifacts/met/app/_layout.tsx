@@ -53,6 +53,7 @@ import {
 } from "@/components/ChatMessageBanner";
 import { EventWelcomeNoteReturnVisitController } from "@/components/EventWelcomeNoteReturnVisitController";
 import { AppProvider, useApp } from "@/contexts/AppContext";
+import { FeatureGuideProvider } from "@/contexts/FeatureGuideContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { initializeFirestore } from "@/lib/firestore/client";
 import { initI18n } from "@/lib/i18n";
@@ -963,7 +964,9 @@ export default function RootLayout() {
                   <PushTokenRegistrar />
                   <ProfileGate />
                   <VenueOwnerLifecycleGate />
-                  <RootLayoutNav />
+                  <FeatureGuideProvider>
+                    <RootLayoutNav />
+                  </FeatureGuideProvider>
                   <EventWelcomeNoteReturnVisitController />
                   <ChatBannerController
                     pathnameRef={pathnameRef}

@@ -48,6 +48,10 @@ jest.mock("expo-web-browser", () => ({
   openBrowserAsync: jest.fn().mockResolvedValue(undefined),
 }));
 
+jest.mock("@/contexts/FeatureGuideContext", () => ({
+  useFeatureGuide: () => ({ openFeatureGuide: jest.fn() }),
+}));
+
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: jest.fn() }),
 }));

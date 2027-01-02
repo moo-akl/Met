@@ -1075,6 +1075,7 @@ describe("Dating API safety checks", () => {
       "token-a",
       expect.objectContaining({
         title: "It's a match!",
+        body: expect.stringContaining("End meeting"),
         data: { type: "dating_match", chatPeerUid: "dating-user-b" },
       }),
     );
@@ -1082,6 +1083,7 @@ describe("Dating API safety checks", () => {
       "token-b",
       expect.objectContaining({
         title: "It's a match!",
+        body: expect.stringContaining("End meeting"),
         data: { type: "dating_match", chatPeerUid: "dating-user-a" },
       }),
     );

@@ -18,7 +18,7 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
     },
     match: {
       title: "It's a match!",
-      body: "You both liked each other. Start chatting on Met.",
+      body: "Enjoy getting to know each other. If you meet, tap End meeting afterward to leave a private review.",
     },
     photoVerificationApproved: {
       title: "Dating photo review complete",
@@ -45,7 +45,7 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
     },
     match: {
       title: "¡Hicieron match!",
-      body: "Se gustaron mutuamente. Empiecen a chatear en Met.",
+      body: "Disfrutad de conoceros. Si quedáis, pulsa «Terminar encuentro» al acabar para dejar una reseña privada.",
     },
     photoVerificationApproved: {
       title: "Revisión de fotos de Citas completada",
@@ -72,7 +72,7 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
     },
     match: {
       title: "C'est un match !",
-      body: "Vous vous êtes plu tous les deux. Commencez à discuter sur Met.",
+      body: "Prenez le temps de faire connaissance. Si vous vous rencontrez, appuyez sur « Terminer la rencontre » après pour laisser un avis privé.",
     },
     photoVerificationApproved: {
       title: "Vérification des photos Rencontres terminée",
@@ -99,7 +99,7 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
     },
     match: {
       title: "Deu match!",
-      body: "Vocês curtiram um ao outro. Comecem a conversar no Met.",
+      body: "Aproveitem para se conhecer. Se vocês se encontrarem, toquem em “Encerrar encontro” depois para deixar uma avaliação privada.",
     },
     photoVerificationApproved: {
       title: "Revisão das fotos de Dating concluída",
@@ -126,7 +126,7 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
     },
     match: {
       title: "Jullie hebben een match!",
-      body: "Jullie vinden elkaar leuk. Begin een gesprek op Met.",
+      body: "Leer elkaar rustig kennen. Als jullie afspreken, tik daarna op ‘Ontmoeting beëindigen’ voor een privébeoordeling.",
     },
     photoVerificationApproved: {
       title: "Dating-fotobeoordeling afgerond",
@@ -153,7 +153,7 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
     },
     match: {
       title: "У вас взаимная симпатия!",
-      body: "Вы понравились друг другу. Начните общаться в Met.",
+      body: "Узнавайте друг друга без спешки. Если встретитесь, нажмите «Завершить встречу», чтобы оставить личный отзыв.",
     },
     photoVerificationApproved: {
       title: "Проверка фото для знакомств завершена",
@@ -180,7 +180,7 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
     },
     match: {
       title: "Hai bạn đã thích nhau!",
-      body: "Cả hai đều thích nhau. Bắt đầu trò chuyện trên Met.",
+      body: "Hãy dành thời gian tìm hiểu nhau. Nếu gặp mặt, hãy nhấn “Kết thúc cuộc gặp” sau đó để gửi đánh giá riêng tư.",
     },
     photoVerificationApproved: {
       title: "Đã hoàn tất xét duyệt ảnh hẹn hò",
@@ -207,7 +207,7 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
     },
     match: {
       title: "你们互相喜欢！",
-      body: "你们都喜欢对方。现在就去 Met 聊聊吧。",
+      body: "慢慢了解彼此。如果你们见面，结束后请点“结束见面”留下私密评价。",
     },
     photoVerificationApproved: {
       title: "约会照片审核已完成",
@@ -234,7 +234,7 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
     },
     match: {
       title: "إعجاب متبادل!",
-      body: "أعجب كل منكما بالآخر. ابدآ الدردشة على Met.",
+      body: "استمتعا بالتعرف إلى بعضكما. إذا التقيتما، اضغطا على «إنهاء اللقاء» بعده لكتابة تقييم خاص.",
     },
     photoVerificationApproved: {
       title: "اكتملت مراجعة صور التعارف",
@@ -261,7 +261,7 @@ const COPY: Record<string, Record<DatingPushKind, Copy>> = {
     },
     match: {
       title: "คุณถูกใจกันและกัน!",
-      body: "ทั้งคู่ถูกใจกันแล้ว เริ่มแชทบน Met ได้เลย",
+      body: "ค่อย ๆ ทำความรู้จักกัน หากได้พบกัน อย่าลืมกด “จบการพบกัน” หลังจากนั้นเพื่อเขียนรีวิวแบบส่วนตัว",
     },
     photoVerificationApproved: {
       title: "ตรวจสอบรูปโปรไฟล์หาคู่เสร็จแล้ว",
